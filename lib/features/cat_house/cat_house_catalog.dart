@@ -5,6 +5,7 @@ enum RoomSlot {
   window('Окно', Icons.window_rounded),
   rug('Коврик', Icons.layers_rounded),
   bed('Лежанка', Icons.bed_rounded),
+  accessory('Наряды', Icons.checkroom_rounded),
   toy('Игрушка', Icons.toys_rounded),
   plant('Уют', Icons.local_florist_rounded),
   bowl('Мисочка', Icons.rice_bowl_rounded);
@@ -24,6 +25,7 @@ class RoomItem {
     required this.subtitle,
     required this.price,
     required this.swatch,
+    this.previewAsset,
     this.isDefault = false,
   });
 
@@ -33,6 +35,7 @@ class RoomItem {
   final String subtitle;
   final int price;
   final Color swatch;
+  final String? previewAsset;
   final bool isDefault;
 }
 
@@ -49,6 +52,7 @@ class CatHouseCatalog {
       subtitle: 'Тёплый свет и облака',
       price: 0,
       swatch: Color(0xFF9AD9FA),
+      previewAsset: 'assets/icons/room_day.jpg',
       isDefault: true,
     ),
     RoomItem(
@@ -58,6 +62,7 @@ class CatHouseCatalog {
       subtitle: 'Солнце и персиковый свет',
       price: 40,
       swatch: Color(0xFFFFA573),
+      previewAsset: 'assets/icons/room_sunset.jpg',
     ),
     RoomItem(
       id: 'win_snow',
@@ -66,6 +71,7 @@ class CatHouseCatalog {
       subtitle: 'Живой снег за стеклом',
       price: 90,
       swatch: Color(0xFFBBDDF2),
+      previewAsset: 'assets/icons/room_snow.jpg',
     ),
     RoomItem(
       id: 'win_rain',
@@ -74,6 +80,7 @@ class CatHouseCatalog {
       subtitle: 'Капли на стекле',
       price: 90,
       swatch: Color(0xFF7B9EB8),
+      previewAsset: 'assets/icons/room_rain.jpg',
     ),
     RoomItem(
       id: 'win_sakura',
@@ -82,6 +89,7 @@ class CatHouseCatalog {
       subtitle: 'Лепестки за окном',
       price: 110,
       swatch: Color(0xFFF6B7C9),
+      previewAsset: 'assets/icons/room_sakura.jpg',
     ),
 
     // --- RUG ---
@@ -101,14 +109,16 @@ class CatHouseCatalog {
       subtitle: 'Мягкий с бахромой',
       price: 35,
       swatch: Color(0xFFF5B7CB),
+      previewAsset: 'assets/icons/rug_pink.png',
     ),
     RoomItem(
       id: 'rug_meadow',
       slot: RoomSlot.rug,
       name: 'Лужайка',
-      subtitle: 'Зелёная травка',
+      subtitle: 'С ромашками',
       price: 55,
       swatch: Color(0xFF9CD18E),
+      previewAsset: 'assets/icons/rug_meadow.png',
     ),
     RoomItem(
       id: 'rug_cloud',
@@ -125,6 +135,7 @@ class CatHouseCatalog {
       subtitle: 'Тёплая мозаика',
       price: 110,
       swatch: Color(0xFFE8A45D),
+      previewAsset: 'assets/icons/rug_patchwork.png',
     ),
     RoomItem(
       id: 'rug_tartan',
@@ -133,6 +144,7 @@ class CatHouseCatalog {
       subtitle: 'Уютная карамель',
       price: 95,
       swatch: Color(0xFFC97A63),
+      previewAsset: 'assets/icons/rug_tartan.png',
     ),
 
     // --- BED ---
@@ -143,6 +155,7 @@ class CatHouseCatalog {
       subtitle: 'Лучший друг котика',
       price: 0,
       swatch: Color(0xFFD1A475),
+      previewAsset: 'assets/icons/furn_box.png',
       isDefault: true,
     ),
     RoomItem(
@@ -152,6 +165,7 @@ class CatHouseCatalog {
       subtitle: 'Лавандовый бархат',
       price: 45,
       swatch: Color(0xFFC3A6E3),
+      previewAsset: 'assets/icons/furn_pillow.png',
     ),
     RoomItem(
       id: 'bed_basket',
@@ -160,6 +174,7 @@ class CatHouseCatalog {
       subtitle: 'С тёплым пледом',
       price: 75,
       swatch: Color(0xFFC89B6B),
+      previewAsset: 'assets/icons/furn_basket.png',
     ),
     RoomItem(
       id: 'bed_royal',
@@ -168,6 +183,7 @@ class CatHouseCatalog {
       subtitle: 'С золотой кисточкой',
       price: 130,
       swatch: Color(0xFFD86C8C),
+      previewAsset: 'assets/icons/furn_royal.png',
     ),
     RoomItem(
       id: 'bed_tent',
@@ -176,6 +192,54 @@ class CatHouseCatalog {
       subtitle: 'Уютная палатка',
       price: 145,
       swatch: Color(0xFFE8CEAF),
+      previewAsset: 'assets/icons/furn_tent.png',
+    ),
+
+    // --- ACCESSORY (ON CATS!) ---
+    RoomItem(
+      id: 'acc_none',
+      slot: RoomSlot.accessory,
+      name: 'Без наряда',
+      subtitle: 'Естественная шубка',
+      price: 0,
+      swatch: Color(0xFFE6DCD2),
+      isDefault: true,
+    ),
+    RoomItem(
+      id: 'acc_daisy',
+      slot: RoomSlot.accessory,
+      name: 'Ромашка',
+      subtitle: 'Нежный цветочек на ушке',
+      price: 50,
+      swatch: Color(0xFFFFE58F),
+      previewAsset: 'assets/icons/acc_daisy.png',
+    ),
+    RoomItem(
+      id: 'acc_bow',
+      slot: RoomSlot.accessory,
+      name: 'Бантик',
+      subtitle: 'Коралловая ленточка',
+      price: 55,
+      swatch: Color(0xFFEF9286),
+      previewAsset: 'assets/icons/acc_bow.png',
+    ),
+    RoomItem(
+      id: 'acc_scarf',
+      slot: RoomSlot.accessory,
+      name: 'Вязаный шарфик',
+      subtitle: 'Тёплый мятный узор',
+      price: 75,
+      swatch: Color(0xFF9EB99A),
+      previewAsset: 'assets/icons/acc_scarf.png',
+    ),
+    RoomItem(
+      id: 'acc_crown',
+      slot: RoomSlot.accessory,
+      name: 'Золотая корона',
+      subtitle: 'Для самых важных котиков',
+      price: 120,
+      swatch: Color(0xFFF3C86A),
+      previewAsset: 'assets/icons/acc_crown.png',
     ),
 
     // --- TOY ---
@@ -192,17 +256,19 @@ class CatHouseCatalog {
       id: 'toy_tower',
       slot: RoomSlot.toy,
       name: 'Когтеточка-домик',
-      subtitle: 'С мягкой площадкой',
+      subtitle: 'Котики прыгают наверх',
       price: 70,
       swatch: Color(0xFFD4B596),
+      previewAsset: 'assets/icons/furn_tower.png',
     ),
     RoomItem(
       id: 'toy_aquarium',
       slot: RoomSlot.toy,
       name: 'Аквариум с рыбками',
-      subtitle: 'Акварельные рыбки',
+      subtitle: 'Нажмите — пузырьки!',
       price: 110,
       swatch: Color(0xFF5DC4E8),
+      previewAsset: 'assets/icons/furn_aquarium.png',
     ),
     RoomItem(
       id: 'toy_butterfly',
@@ -226,7 +292,7 @@ class CatHouseCatalog {
       id: 'plant_none',
       slot: RoomSlot.plant,
       name: 'Минимализм',
-      subtitle: 'Чистый уголок',
+      subtitle: 'Снять весь доп. декор',
       price: 0,
       swatch: Color(0xFFE6DCD2),
       isDefault: true,
@@ -238,6 +304,7 @@ class CatHouseCatalog {
       subtitle: 'С маленьким цветочком',
       price: 30,
       swatch: Color(0xFF77BD74),
+      previewAsset: 'assets/icons/furn_cactus.png',
     ),
     RoomItem(
       id: 'plant_monstera',
@@ -246,12 +313,13 @@ class CatHouseCatalog {
       subtitle: 'Большой горшок',
       price: 60,
       swatch: Color(0xFF4C9A63),
+      previewAsset: 'assets/icons/furn_monstera.png',
     ),
     RoomItem(
       id: 'plant_lights',
       slot: RoomSlot.plant,
       name: 'Гирлянда',
-      subtitle: 'Тёплые огоньки',
+      subtitle: 'Тёплые огоньки под потолком',
       price: 85,
       swatch: Color(0xFFFFD873),
     ),
@@ -262,14 +330,16 @@ class CatHouseCatalog {
       subtitle: 'Акварельный ящичек с цветами',
       price: 100,
       swatch: Color(0xFFEAA0B5),
+      previewAsset: 'assets/icons/furn_flowerbox.png',
     ),
     RoomItem(
       id: 'plant_fireplace',
       slot: RoomSlot.plant,
       name: 'Каминчик',
-      subtitle: 'Живой тёплый огонёк',
+      subtitle: 'Нажмите — летят искры!',
       price: 150,
       swatch: Color(0xFFE07A48),
+      previewAsset: 'assets/icons/furn_fireplace.png',
     ),
 
     // --- BOWL ---
@@ -280,15 +350,17 @@ class CatHouseCatalog {
       subtitle: 'Корм и вода на коврике',
       price: 0,
       swatch: Color(0xFFA2B39C),
+      previewAsset: 'assets/icons/furn_bowls.png',
       isDefault: true,
     ),
     RoomItem(
       id: 'bowl_fountain',
       slot: RoomSlot.bowl,
       name: 'Фонтанчик-поилка',
-      subtitle: 'С живыми брызгами',
+      subtitle: 'Нажмите — брызги воды!',
       price: 95,
       swatch: Color(0xFF66D1D1),
+      previewAsset: 'assets/icons/furn_fountain.png',
     ),
     RoomItem(
       id: 'bowl_sakura',
@@ -297,6 +369,7 @@ class CatHouseCatalog {
       subtitle: 'С тёплым молочком',
       price: 75,
       swatch: Color(0xFFF4A9C1),
+      previewAsset: 'assets/icons/furn_sakura_bowl.png',
     ),
   ];
 

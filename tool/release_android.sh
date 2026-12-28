@@ -4,6 +4,7 @@ set -euo pipefail
 # Meowdoku — 1-command Android release & Supabase publish pipeline.
 # Usage:
 #   ./tool/release_android.sh "Краткое описание изменений"
+#   ./tool/release_android.sh --bump patch "Краткое описание изменений"
 #   ./tool/release_android.sh --skip-build --skip-tests "Описание"
 #   ./tool/release_android.sh --force "Критическое обновление"
 #   ./tool/release_android.sh --keep 2 "Сохранить 2 последних APK в бакете"
@@ -17,6 +18,8 @@ SKIP_BUILD=false
 SKIP_TESTS=false
 FORCE_UPDATE=false
 DRY_RUN=false
+BUMP_MODE=""
+AUTO_TAG=false
 KEEP_RELEASES_ARG=""
 CHANGELOG=""
 
@@ -26,9 +29,11 @@ while [[ $# -gt 0 ]]; do
     --skip-tests) SKIP_TESTS=true; shift ;;
     --force) FORCE_UPDATE=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
+    --tag) AUTO_TAG=true; shift ;;
+    --bump) BUMP_MODE="$2"; shift 2 ;;
     --keep) KEEP_RELEASES_ARG="$2"; shift 2 ;;
     -h|--help)
-      sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -55,6 +60,39 @@ SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-sb_publishable_e9QTSceNbj_8-JZKfUnN5Q_dP
 SUPABASE_SERVICE_ROLE_KEY="${SUPABASE_SERVICE_ROLE_KEY:-}"
 RELEASE_BUCKET="${RELEASE_BUCKET:-releases}"
 KEEP_RELEASES="${KEEP_RELEASES_ARG:-${KEEP_RELEASES:-1}}"
+
+# 1b. Optional automatic version bump across pubspec.yaml + app_update_service.dart!
+if [[ -n "$BUMP_MODE" ]]; then
+  if [[ "$BUMP_MODE" != "patch" && "$BUMP_MODE" != "minor" && "$BUMP_MODE" != "major" ]]; then
+    echo "ERROR: --bump must be one of: patch, minor, major" >&2
+    exit 1
+  fi
+  python3 -c "
+import re, sys
+mode = sys.argv[1]
+pub = open('pubspec.yaml', encoding='utf-8').read()
+m = re.search(r'^version:\s*([0-9]+)\.([0-9]+)\.([0-9]+)\+([0-9]+)\s*$', pub, re.M)
+if not m:
+    sys.exit('ERROR: Could not parse version in pubspec.yaml')
+maj, mino, pat, bld = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+if mode == 'major':
+    maj += 1; mino = 0; pat = 0
+elif mode == 'minor':
+    mino += 1; pat = 0
+else:
+    pat += 1
+bld += 1
+new_name = f'{maj}.{mino}.{pat}'
+pub_new = re.sub(r'^version:\s*[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+', f'version: {new_name}+{bld}', pub, count=1, flags=re.M)
+open('pubspec.yaml', 'w', encoding='utf-8').write(pub_new)
+
+svc = open('lib/core/update/app_update_service.dart', encoding='utf-8').read()
+svc_new = re.sub(r\"static const String name = '[^']+';\", f\"static const String name = '{new_name}';\", svc, count=1)
+svc_new = re.sub(r'static const int buildNumber = [0-9]+;', f'static const int buildNumber = {bld};', svc_new, count=1)
+open('lib/core/update/app_update_service.dart', 'w', encoding='utf-8').write(svc_new)
+print(f'✓ Bumped version ({mode}): {new_name}+{bld}')
+" "$BUMP_MODE"
+fi
 
 # 2. Extract version from pubspec.yaml & verify AppVersion matches.
 VERSION_RAW="$(python3 -c "
@@ -282,5 +320,16 @@ if to_delete:
   else
     echo "⚠️  Warning: could not list bucket for cleanup (HTTP $LIST_CODE)" >&2
     rm -f "$LIST_BODY"
+  fi
+fi
+
+# 12. Optional git tag after successful publish.
+if [[ "$AUTO_TAG" == true ]]; then
+  TAG_NAME="v${VERSION_NAME}"
+  if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+    echo "ℹ️  Tag $TAG_NAME already exists, skipping."
+  else
+    git tag -a "$TAG_NAME" -m "Release v${VERSION_NAME}+${BUILD_NUMBER}: ${CHANGELOG}"
+    echo "✓ Created git tag: $TAG_NAME"
   fi
 fi

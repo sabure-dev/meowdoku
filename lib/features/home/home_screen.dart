@@ -23,6 +23,7 @@ class HomeScreen extends StatelessWidget {
     this.onOpenOnline,
     this.onOpenCatHouse,
     this.onOpenStarBattle,
+    this.onOpenMarathon,
   });
 
   final AppSettingsController settings;
@@ -34,6 +35,7 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback? onOpenOnline;
   final VoidCallback? onOpenCatHouse;
   final VoidCallback? onOpenStarBattle;
+  final VoidCallback? onOpenMarathon;
 
   @override
   Widget build(BuildContext context) {
@@ -324,6 +326,19 @@ class HomeScreen extends StatelessWidget {
                                 ),
                               ),
                           ],
+                        ),
+                      ],
+                      if (onOpenMarathon != null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: _SecondaryCardButton(
+                            icon: Icons.bolt_rounded,
+                            label: 'Кошачий экспресс  •  3 ур. (+90 🐾)',
+                            surfaceColor: const Color(0xFFEAF7EE),
+                            textColor: const Color(0xFF2D6A4F),
+                            onTap: onOpenMarathon!,
+                          ),
                         ),
                       ],
                       if (onOpenOnline != null) ...<Widget>[

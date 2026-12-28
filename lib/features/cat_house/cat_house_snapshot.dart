@@ -1,0 +1,68 @@
+import '../settings/app_settings_controller.dart';
+import 'cat_house_catalog.dart';
+
+/// Compact serializable snapshot of a player's **Кото-дом** shared with
+/// friends via Supabase `profiles.room_snapshot` (~220 bytes).
+class CatHouseSnapshot {
+  const CatHouseSnapshot({
+    this.windowId = 'win_sunny',
+    this.rugId = 'rug_cream',
+    this.bedId = 'bed_box',
+    this.bowlId = 'bowl_basic',
+    this.accessoryId = 'acc_none',
+    this.toys = const <String>{'toy_yarn'},
+    this.plants = const <String>{},
+    this.likes = 0,
+  });
+
+  final String windowId;
+  final String rugId;
+  final String bedId;
+  final String bowlId;
+  final String accessoryId;
+  final Set<String> toys;
+  final Set<String> plants;
+  final int likes;
+
+  factory CatHouseSnapshot.fromSettings(AppSettingsController s) {
+    return CatHouseSnapshot(
+      windowId: s.equippedItemFor(RoomSlot.window),
+      rugId: s.equippedItemFor(RoomSlot.rug),
+      bedId: s.equippedItemFor(RoomSlot.bed),
+      bowlId: s.equippedItemFor(RoomSlot.bowl),
+      accessoryId: s.equippedItemFor(RoomSlot.accessory),
+      toys: Set<String>.of(s.equippedToys),
+      plants: Set<String>.of(s.equippedPlants),
+    );
+  }
+
+  factory CatHouseSnapshot.fromJson(Map<String, Object?> json, {int likes = 0}) {
+    Set<String> parseSet(Object? raw, Set<String> fallback) {
+      if (raw is List) {
+        return raw.whereType<String>().where((e) => e.isNotEmpty).toSet();
+      }
+      return fallback;
+    }
+
+    return CatHouseSnapshot(
+      windowId: json['window'] as String? ?? 'win_sunny',
+      rugId: json['rug'] as String? ?? 'rug_cream',
+      bedId: json['bed'] as String? ?? 'bed_box',
+      bowlId: json['bowl'] as String? ?? 'bowl_basic',
+      accessoryId: json['accessory'] as String? ?? 'acc_none',
+      toys: parseSet(json['toys'], const <String>{'toy_yarn'}),
+      plants: parseSet(json['plants'], const <String>{}),
+      likes: likes,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'window': windowId,
+    'rug': rugId,
+    'bed': bedId,
+    'bowl': bowlId,
+    'accessory': accessoryId,
+    'toys': toys.toList(growable: false),
+    'plants': plants.toList(growable: false),
+  };
+}

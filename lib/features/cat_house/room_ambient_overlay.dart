@@ -2,8 +2,27 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Lightweight live accents painted behind the furniture PNGs and cats —
-/// rugs, ceiling fairy lights, fireplace glow, rolling yarn ball & wind-up mouse.
+/// Interactive particle burst spawned when tapping furniture (bubbles, sparks, splashes).
+enum RoomFxKind { bubble, spark, droplet }
+
+class RoomFxParticle {
+  RoomFxParticle({
+    required this.kind,
+    required this.origin,
+    required this.vx,
+    required this.vy,
+    required this.radius,
+  });
+
+  final RoomFxKind kind;
+  Offset origin;
+  double vx;
+  double vy;
+  final double radius;
+  double age = 0; // 0..1
+
+  bool get done => age >= 1.0;
+}
 class RoomAmbientOverlayPainter extends CustomPainter {
   const RoomAmbientOverlayPainter({
     required this.t,
@@ -56,93 +75,22 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     _paintMovingToys(canvas, imgRect, w, floorY);
   }
 
-  /// Exact pixel-aligned oval tint sitting flush on the woven cream rug!
+  /// Subtle fluffy cloud rug tint (the other 4 rugs are full hand-painted watercolor PNGs!).
   void _paintRugOverlay(Canvas canvas, Rect imgRect) {
-    if (rugId == 'rug_cream') return;
+    if (rugId != 'rug_cloud') return;
     final rugRect = Rect.fromCenter(
       center: _pt(imgRect, 0.499, 0.820),
       width: imgRect.width * 0.908,
       height: imgRect.height * 0.172,
     );
-    final tint = switch (rugId) {
-      'rug_pink' => const Color(0xFFF2A9BE),
-      'rug_meadow' => const Color(0xFF9AC988),
-      'rug_cloud' => const Color(0xFFF2F7FF),
-      'rug_patchwork' => const Color(0xFFE7A96D),
-      'rug_tartan' => const Color(0xFFC97B63),
-      _ => null,
-    };
-    if (tint == null) return;
-
     canvas.save();
     canvas.clipPath(Path()..addOval(rugRect));
     canvas.drawOval(
       rugRect,
-      Paint()
-        ..color = tint.withValues(alpha: rugId == 'rug_cloud' ? 0.82 : 0.62),
+      Paint()..color = const Color(0xFFF6FAFF).withValues(alpha: 0.88),
     );
-    if (rugId == 'rug_meadow') {
-      for (var i = 0; i < 6; i++) {
-        final dx = (i - 2.5) * (rugRect.width * 0.12);
-        final dy = i.isEven ? -rugRect.height * 0.16 : rugRect.height * 0.15;
-        final c = rugRect.center.translate(dx, dy);
-        canvas.drawCircle(
-          c,
-          4.2,
-          Paint()..color = Colors.white.withValues(alpha: 0.94),
-        );
-        canvas.drawCircle(c, 2.0, Paint()..color = const Color(0xFFF2CA5B));
-      }
-    } else if (rugId == 'rug_patchwork') {
-      const patches = <Color>[
-        Color(0xFF7CB8C4),
-        Color(0xFFF0A9B8),
-        Color(0xFF9EC98B),
-        Color(0xFFF2D27C),
-      ];
-      for (var i = 0; i < 4; i++) {
-        canvas.drawCircle(
-          rugRect.center.translate(
-            (i - 1.5) * rugRect.width * 0.19,
-            i.isEven ? -rugRect.height * 0.10 : rugRect.height * 0.10,
-          ),
-          rugRect.width * 0.085,
-          Paint()..color = patches[i].withValues(alpha: 0.48),
-        );
-      }
-    } else if (rugId == 'rug_tartan') {
-      final sA = Paint()
-        ..color = const Color(0xFF6B3E2E).withValues(alpha: 0.24)
-        ..strokeWidth = 7.5;
-      final sB = Paint()
-        ..color = const Color(0xFFFFEBC2).withValues(alpha: 0.36)
-        ..strokeWidth = 3.2;
-      for (double dx = -rugRect.width * 0.5;
-          dx <= rugRect.width * 0.5;
-          dx += 32) {
-        canvas.drawLine(
-          Offset(rugRect.center.dx + dx, rugRect.top),
-          Offset(rugRect.center.dx + dx, rugRect.bottom),
-          sA,
-        );
-        canvas.drawLine(
-          Offset(rugRect.center.dx + dx + 12, rugRect.top),
-          Offset(rugRect.center.dx + dx + 12, rugRect.bottom),
-          sB,
-        );
-      }
-      for (double dy = -rugRect.height * 0.45;
-          dy <= rugRect.height * 0.45;
-          dy += 24) {
-        canvas.drawLine(
-          Offset(rugRect.left, rugRect.center.dy + dy),
-          Offset(rugRect.right, rugRect.center.dy + dy),
-          sA,
-        );
-      }
-    }
     canvas.restore();
-    canvas.drawOval(rugRect.deflate(1.0), _strokeInk(1.3));
+    canvas.drawOval(rugRect.deflate(1.0), _strokeInk(1.1));
   }
 
   void _paintLightEffects(
@@ -298,60 +246,106 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       old.yarnOffsetX != yarnOffsetX;
 }
 
-/// Foreground flying accents rendered ABOVE furniture PNGs and cats so they
-/// never get occluded behind the aquarium, fireplace, or beds.
+/// Foreground flying accents & interactive furniture bursts rendered ABOVE
+/// furniture PNGs and cats (butterfly, bubbles, fireplace sparks, droplets).
 class RoomForegroundOverlayPainter extends CustomPainter {
   const RoomForegroundOverlayPainter({
     required this.t,
     required this.activeToys,
+    this.particles = const <RoomFxParticle>[],
   });
 
   final double t;
   final Set<String> activeToys;
+  final List<RoomFxParticle> particles;
 
   static const Color _ink = Color(0xFF5A4035);
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!activeToys.contains('toy_butterfly')) return;
-    final imgRect = RoomAmbientOverlayPainter.coverRect(size);
-    final bx = size.width * (0.50 + sin(t * 2 * pi) * 0.30);
-    final by = imgRect.top +
-        imgRect.height * 0.50 +
-        sin(t * 2 * pi * 2) * (imgRect.height * 0.045);
-    final flap = 0.50 + 0.50 * sin(t * 2 * pi * 9).abs();
+    if (activeToys.contains('toy_butterfly')) {
+      final imgRect = RoomAmbientOverlayPainter.coverRect(size);
+      final bx = size.width * (0.50 + sin(t * 2 * pi) * 0.30);
+      final by = imgRect.top +
+          imgRect.height * 0.50 +
+          sin(t * 2 * pi * 2) * (imgRect.height * 0.045);
+      final flap = 0.50 + 0.50 * sin(t * 2 * pi * 9).abs();
 
-    canvas.save();
-    canvas.translate(bx, by);
-    // Tiny soft flutter shadow dot beneath the wings.
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, 12), width: 10, height: 3),
-      Paint()..color = _ink.withValues(alpha: 0.12),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(-6.5 * flap, -3),
-        width: 13 * flap,
-        height: 9.5,
-      ),
-      Paint()..color = const Color(0xFFB5A4EB).withValues(alpha: 0.94),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(6.5 * flap, -3),
-        width: 13 * flap,
-        height: 9.5,
-      ),
-      Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.94),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: 3.2, height: 10),
-      Paint()..color = _ink,
-    );
-    canvas.restore();
+      canvas.save();
+      canvas.translate(bx, by);
+      canvas.drawOval(
+        Rect.fromCenter(center: const Offset(0, 12), width: 10, height: 3),
+        Paint()..color = _ink.withValues(alpha: 0.12),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(-6.5 * flap, -3),
+          width: 13 * flap,
+          height: 9.5,
+        ),
+        Paint()..color = const Color(0xFFB5A4EB).withValues(alpha: 0.94),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(6.5 * flap, -3),
+          width: 13 * flap,
+          height: 9.5,
+        ),
+        Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.94),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 3.2, height: 10),
+        Paint()..color = _ink,
+      );
+      canvas.restore();
+    }
+
+    for (final pt in particles) {
+      final alpha = (1.0 - pt.age).clamp(0.0, 1.0);
+      if (pt.kind == RoomFxKind.bubble) {
+        canvas.drawCircle(
+          pt.origin,
+          pt.radius,
+          Paint()..color = const Color(0xFFD6F4FF).withValues(alpha: alpha * 0.72),
+        );
+        canvas.drawCircle(
+          pt.origin,
+          pt.radius,
+          Paint()
+            ..color = const Color(0xFF66B8D9).withValues(alpha: alpha * 0.85)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2,
+        );
+        canvas.drawCircle(
+          pt.origin.translate(-pt.radius * 0.3, -pt.radius * 0.3),
+          pt.radius * 0.25,
+          Paint()..color = Colors.white.withValues(alpha: alpha),
+        );
+      } else if (pt.kind == RoomFxKind.spark) {
+        canvas.drawCircle(
+          pt.origin,
+          pt.radius * (1.0 - pt.age * 0.4),
+          Paint()..color = const Color(0xFFFFB23F).withValues(alpha: alpha),
+        );
+        canvas.drawCircle(
+          pt.origin,
+          pt.radius * 0.45,
+          Paint()..color = const Color(0xFFFFF5B8).withValues(alpha: alpha),
+        );
+      } else {
+        canvas.drawCircle(
+          pt.origin,
+          pt.radius,
+          Paint()..color = const Color(0xFF83D3EC).withValues(alpha: alpha * 0.9),
+        );
+      }
+    }
   }
 
   @override
   bool shouldRepaint(covariant RoomForegroundOverlayPainter old) =>
-      old.t != t || old.activeToys != activeToys;
+      old.t != t ||
+      old.activeToys != activeToys ||
+      old.particles.isNotEmpty ||
+      particles.isNotEmpty;
 }

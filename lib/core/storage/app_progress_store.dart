@@ -51,6 +51,7 @@ class SavedProgress {
     this.profileAvatarB64,
     this.profileFrameId = 'gold',
     this.savedSessionsJson,
+    this.activityCounts = const <String, int>{},
   });
 
   final Set<int> completedLevels;
@@ -99,6 +100,7 @@ class SavedProgress {
   final String? profileAvatarB64;
   final String profileFrameId;
   final String? savedSessionsJson;
+  final Map<String, int> activityCounts;
 }
 
 /// Local storage wrapper backed by `shared_preferences`.
@@ -151,6 +153,7 @@ class AppProgressStore {
   static const String _kProfileAvatarB64 = 'profile_avatar_b64';
   static const String _kProfileFrame = 'profile_frame';
   static const String _kSavedSessions = 'saved_level_sessions_json';
+  static const String _kActivityCounts = 'activity_counts_json';
 
   Future<SavedProgress> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -202,6 +205,16 @@ class AppProgressStore {
         .map(int.tryParse)
         .whereType<int>()
         .toSet();
+    final activityCounts = <String, int>{};
+    final actRaw = prefs.getString(_kActivityCounts);
+    if (actRaw != null && actRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(actRaw) as Map<String, Object?>;
+        for (final e in decoded.entries) {
+          if (e.value is num) activityCounts[e.key] = (e.value! as num).toInt();
+        }
+      } catch (_) {}
+    }
 
     return SavedProgress(
       completedLevels: completed,
@@ -251,6 +264,7 @@ class AppProgressStore {
       profileAvatarB64: prefs.getString(_kProfileAvatarB64),
       profileFrameId: prefs.getString(_kProfileFrame) ?? 'gold',
       savedSessionsJson: prefs.getString(_kSavedSessions),
+      activityCounts: activityCounts,
     );
   }
 
@@ -430,6 +444,11 @@ class AppProgressStore {
   Future<void> saveSessionsJson(String json) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kSavedSessions, json);
+  }
+
+  Future<void> saveActivityCounts(Map<String, int> counts) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kActivityCounts, jsonEncode(counts));
   }
 
   Future<void> resetProgress() async {

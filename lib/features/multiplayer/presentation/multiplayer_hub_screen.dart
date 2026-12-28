@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/pets/pet_skin.dart';
 import '../../../core/feedback/feedback_service.dart';
+import '../../cat_house/cat_house_screen.dart';
 import '../../game/domain/domain.dart';
 import '../../profile/avatar_frame.dart';
 import '../../settings/app_settings_controller.dart';
@@ -690,15 +691,40 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
         for (final rel in accepted) ...<Widget>[
           _PlayerRow(
             player: rel.profile,
-            trailing: IconButton(
-              tooltip: 'Удалить из друзей',
-              onPressed: () =>
-                  _confirmRemoveFriend(rel.profile, isRequest: false),
-              icon: const Icon(
-                Icons.person_remove_outlined,
-                size: 19,
-                color: AppColors.textSecondary,
-              ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton.filledTonal(
+                  tooltip: 'В гости в Кото-дом',
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFF2DF),
+                    foregroundColor: const Color(0xFFB36E18),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CatHouseScreen(
+                          settings: widget.settings,
+                          feedback: widget.feedback,
+                          visitFriendId: rel.profile.id,
+                          visitFriendName: rel.profile.nickname,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.cottage_rounded, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Удалить из друзей',
+                  onPressed: () =>
+                      _confirmRemoveFriend(rel.profile, isRequest: false),
+                  icon: const Icon(
+                    Icons.person_remove_outlined,
+                    size: 19,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),

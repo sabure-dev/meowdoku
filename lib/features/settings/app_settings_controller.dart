@@ -70,7 +70,8 @@ class AppSettingsController extends ChangeNotifier {
        _profileAvatarSkinId = initial.profileAvatarSkinId,
        _profileAvatarBytes = _decodeB64(initial.profileAvatarB64),
        _profileFrame = AvatarFrame.byName(initial.profileFrameId),
-       _savedSessions = _decodeSessions(initial.savedSessionsJson);
+       _savedSessions = _decodeSessions(initial.savedSessionsJson),
+       _activityCounts = Map<String, int>.from(initial.activityCounts);
 
   final AppProgressStore _store;
 
@@ -116,6 +117,7 @@ class AppSettingsController extends ChangeNotifier {
   int _petMood;
   final Set<int> _starBattleCompleted;
   final Set<int> _cleanNoHintLevels;
+  final Map<String, int> _activityCounts;
   String _profileName;
   String _profileAvatarSkinId;
   Uint8List? _profileAvatarBytes;
@@ -160,6 +162,8 @@ class AppSettingsController extends ChangeNotifier {
   int get petMood => _petMood;
   Set<int> get starBattleCompleted =>
       Set<int>.unmodifiable(_starBattleCompleted);
+  Map<String, int> get activityCounts =>
+      Map<String, int>.unmodifiable(_activityCounts);
   bool isCleanNoHint(int levelId) => _cleanNoHintLevels.contains(levelId);
 
   Future<void> setBgmMode(String mode) async {
@@ -423,6 +427,9 @@ class AppSettingsController extends ChangeNotifier {
     _savedSessions
       ..clear()
       ..addAll(_decodeSessions(saved.savedSessionsJson));
+    _activityCounts
+      ..clear()
+      ..addAll(saved.activityCounts);
     notifyListeners();
   }
 
@@ -445,6 +452,8 @@ class AppSettingsController extends ChangeNotifier {
       _dailyStreak = 1;
     }
     _lastPlayedDate = today;
+    _activityCounts[today] = (_activityCounts[today] ?? 0) + 1;
+    _store.saveActivityCounts(_activityCounts);
     if (_dailyStreak > _bestStreak) _bestStreak = _dailyStreak;
   }
 
@@ -555,6 +564,16 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     await _saveProgressSnapshot();
     await _store.saveStarBattleCompleted(_starBattleCompleted);
+    await _persistCatHouse();
+  }
+
+  /// Awards bonus paws & keeps streak after completing a 3-level Cat Express marathon.
+  Future<void> recordMarathonCompleted({required int totalScoreEarned}) async {
+    _totalScore += totalScoreEarned;
+    _paws += 90;
+    _bumpStreakForToday();
+    notifyListeners();
+    await _saveProgressSnapshot();
     await _persistCatHouse();
   }
 

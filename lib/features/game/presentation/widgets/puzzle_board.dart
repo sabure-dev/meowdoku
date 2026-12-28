@@ -88,6 +88,10 @@ class _PuzzleBoardState extends State<PuzzleBoard>
   // Tracks cells currently playing a brief pet burst after placement.
   final Set<CellCoord> _prevPets = <CellCoord>{};
   final Map<CellCoord, int> _burstPulse = <CellCoord, int>{};
+  // Tracks completed rows/regions to trigger a subtle shimmer micro-feedback!
+  final Set<int> _prevDoneRows = <int>{};
+  final Set<int> _prevDoneRegions = <int>{};
+  final Map<CellCoord, int> _shimmerPulse = <CellCoord, int>{};
 
   // Stable per-cell cat assignments for random mix mode (never repeats twice in a row).
   final Random _mixRng = Random();
@@ -131,12 +135,50 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     if (boardChanged) {
       _introController.forward(from: 0);
       _burstPulse.clear();
+      _prevDoneRows.clear();
+      _prevDoneRegions.clear();
+      _shimmerPulse.clear();
     } else {
       for (final pet in widget.pets) {
         if (!_prevPets.contains(pet)) {
           _burstPulse[pet] = (_burstPulse[pet] ?? 0) + 1;
         }
       }
+      final sz = widget.puzzle.size;
+      final rowCounts = <int, int>{};
+      final regCounts = <int, int>{};
+      for (final p in widget.pets) {
+        rowCounts[p.row] = (rowCounts[p.row] ?? 0) + 1;
+        final rg = widget.puzzle.regionAt(p.row, p.col);
+        regCounts[rg] = (regCounts[rg] ?? 0) + 1;
+      }
+      final doneRows = rowCounts.entries
+          .where((e) => e.value >= widget.petsPerRegion)
+          .map((e) => e.key)
+          .toSet();
+      final doneRegs = regCounts.entries
+          .where((e) => e.value >= widget.petsPerRegion)
+          .map((e) => e.key)
+          .toSet();
+      final freshRows = doneRows.difference(_prevDoneRows);
+      final freshRegs = doneRegs.difference(_prevDoneRegions);
+      if (freshRows.isNotEmpty || freshRegs.isNotEmpty) {
+        for (var r = 0; r < sz; r++) {
+          for (var c = 0; c < sz; c++) {
+            final rg = widget.puzzle.regionAt(r, c);
+            if (freshRows.contains(r) || freshRegs.contains(rg)) {
+              final coord = CellCoord(r, c);
+              _shimmerPulse[coord] = (_shimmerPulse[coord] ?? 0) + 1;
+            }
+          }
+        }
+      }
+      _prevDoneRows
+        ..clear()
+        ..addAll(doneRows);
+      _prevDoneRegions
+        ..clear()
+        ..addAll(doneRegs);
     }
     _syncRandomCatAssignments(reset: boardChanged);
     _prevPets
@@ -362,6 +404,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       isError: widget.errorCell == coord,
       errorPulseId: widget.errorPulseId,
       burstId: _burstPulse[coord] ?? 0,
+      shimmerId: _shimmerPulse[coord] ?? 0,
       hasConflict: widget.conflictCells.contains(coord),
       isHintTarget: widget.hintTarget == coord,
       hintKind: widget.hintKind,
@@ -398,6 +441,7 @@ class _BoardTile extends StatelessWidget {
     required this.isError,
     required this.errorPulseId,
     required this.burstId,
+    this.shimmerId = 0,
     required this.hasConflict,
     required this.isHintTarget,
     required this.hintKind,
@@ -419,6 +463,7 @@ class _BoardTile extends StatelessWidget {
   final bool isError;
   final int errorPulseId;
   final int burstId;
+  final int shimmerId;
   final bool hasConflict;
   final bool isHintTarget;
   final HintKind? hintKind;
@@ -613,7 +658,38 @@ class _BoardTile extends StatelessWidget {
                         color: const Color(0xFFFFB703).withValues(alpha: 0.22),
                       )
                     : null),
-          child: content,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              content,
+              if (shimmerId > 0)
+                IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey<String>('shim_$shimmerId'),
+                    tween: Tween<double>(begin: 1.0, end: 0.0),
+                    duration: const Duration(milliseconds: 520),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => Opacity(
+                      opacity: v * 0.48,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(radius),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: <Color>[
+                              Color(0xFFFFFFFF),
+                              Color(0xFFFFF4C2),
+                              Color(0xFFFFFFFF),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

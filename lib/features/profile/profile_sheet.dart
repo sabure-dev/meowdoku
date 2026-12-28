@@ -7,7 +7,9 @@ import '../../core/pets/pet_media_widgets.dart';
 import '../../core/pets/pet_skin.dart';
 import '../achievements/achievements.dart';
 import '../settings/app_settings_controller.dart';
+import 'activity_calendar_card.dart';
 import 'avatar_frame.dart';
+import 'postcards_sheet.dart';
 
 /// Bottom sheet for customizing the player profile (nickname, avatar, frame)
 /// and viewing daily streak stats.
@@ -182,6 +184,26 @@ class _ProfileSheetState extends State<ProfileSheet> {
             ),
             const SizedBox(height: 14),
             _StatsGrid(settings: widget.settings, themeColor: theme.textPrimary, subColor: theme.textSecondary, cardColor: theme.surfaceSoft),
+            const SizedBox(height: 12),
+            ActivityCalendarCard(settings: widget.settings),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => PostcardsSheet.show(context, widget.settings),
+                icon: const Icon(Icons.photo_library_rounded, size: 18),
+                label: const Text(
+                  'Коллекция открыток',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
             const SizedBox(height: 14),
             Text(
               'Достижения',

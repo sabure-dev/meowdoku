@@ -169,20 +169,38 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                         child: Row(
                           children: <Widget>[
                             Container(
-                              width: 44,
-                              height: 44,
+                              width: 50,
+                              height: 50,
+                              clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
-                                color: item.swatch,
-                                borderRadius: BorderRadius.circular(12),
+                                color: item.previewAsset != null
+                                    ? const Color(0xFFFFF8EC)
+                                    : item.swatch,
+                                borderRadius: BorderRadius.circular(13),
                                 border: Border.all(
                                   color: Colors.black.withValues(alpha: 0.08),
                                 ),
                               ),
-                              child: Icon(
-                                _slot.icon,
-                                color: Colors.white.withValues(alpha: 0.92),
-                                size: 22,
-                              ),
+                              child: item.previewAsset != null
+                                  ? Padding(
+                                      padding: item.slot == RoomSlot.window
+                                          ? EdgeInsets.zero
+                                          : const EdgeInsets.all(4),
+                                      child: Image.asset(
+                                        item.previewAsset!,
+                                        fit: item.slot == RoomSlot.window
+                                            ? BoxFit.cover
+                                            : BoxFit.contain,
+                                        gaplessPlayback: true,
+                                      ),
+                                    )
+                                  : Icon(
+                                      _slot.icon,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.92,
+                                      ),
+                                      size: 22,
+                                    ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(

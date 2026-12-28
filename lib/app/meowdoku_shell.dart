@@ -11,6 +11,7 @@ import '../features/game/presentation/game_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/levels/level_repository.dart';
 import '../features/levels/levels_screen.dart';
+import '../features/marathon/marathon_screen.dart';
 import '../features/multiplayer/local_demo_multiplayer_repository.dart';
 import '../features/multiplayer/multiplayer_repository.dart';
 import '../features/multiplayer/multiplayer_service.dart';
@@ -156,6 +157,17 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     );
   }
 
+  void _openMarathon(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MarathonScreen(
+          settings: _settings,
+          feedback: _feedback,
+        ),
+      ),
+    );
+  }
+
   void _openRandom(BuildContext navContext) {
     if (_levels.isEmpty) return;
     final uncompletedIndices = <int>[
@@ -259,6 +271,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                   onPlayRandom: () => _openRandom(navContext),
                   onOpenDaily: () => _openDaily(navContext),
                   onOpenStarBattle: () => _openStarBattle(navContext),
+                  onOpenMarathon: () => _openMarathon(navContext),
                 ),
               };
               return Scaffold(

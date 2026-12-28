@@ -11,6 +11,8 @@ import '../../core/pets/pet_skin.dart';
 import '../game/presentation/widgets/confetti_overlay.dart';
 import '../settings/app_settings_controller.dart';
 import 'cat_house_catalog.dart';
+import 'cat_house_snapshot.dart';
+import 'cat_house_social_service.dart';
 import 'room_ambient_overlay.dart';
 import 'room_shop_sheet.dart';
 
@@ -203,11 +205,19 @@ class CatHouseScreen extends StatefulWidget {
     required this.settings,
     this.feedback,
     this.embedded = false,
+    this.visitFriendId,
+    this.visitFriendName,
+    this.initialSnapshot,
   });
 
   final AppSettingsController settings;
   final FeedbackService? feedback;
   final bool embedded;
+  final String? visitFriendId;
+  final String? visitFriendName;
+  final CatHouseSnapshot? initialSnapshot;
+
+  bool get isVisiting => visitFriendId != null;
 
   @override
   State<CatHouseScreen> createState() => _CatHouseScreenState();
@@ -243,6 +253,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     'Пррр!',
   ];
 
+  // Interactive furniture particle bursts & visit mode state.
+  final List<RoomFxParticle> _fxParticles = <RoomFxParticle>[];
+  CatHouseSnapshot? _visitSnapshot;
+  int _visitLikes = 0;
+  bool _likedThisVisit = false;
+
   bool _nightLampOn = true;
   bool _showConfetti = false;
   int _pettingBonusCount = 0;
@@ -257,6 +273,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     )..repeat();
 
     _initPets();
+    if (widget.isVisiting) {
+      _visitSnapshot = widget.initialSnapshot ?? const CatHouseSnapshot();
+      _visitLikes = _visitSnapshot!.likes;
+      _loadFriendRoom();
+    } else {
+      // Gently keep our shared Supabase room snapshot up-to-date.
+      CatHouseSocialService.publishMyRoom(
+        CatHouseSnapshot.fromSettings(widget.settings),
+      );
+    }
     _motionTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
       _tickPhysics();
     });
@@ -291,6 +317,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/furn_monstera.png',
       'assets/icons/furn_cactus.png',
       'assets/icons/furn_flowerbox.png',
+      'assets/icons/rug_pink.png',
+      'assets/icons/rug_meadow.png',
+      'assets/icons/rug_patchwork.png',
+      'assets/icons/rug_tartan.png',
+      'assets/icons/acc_bow.png',
+      'assets/icons/acc_crown.png',
+      'assets/icons/acc_scarf.png',
+      'assets/icons/acc_daisy.png',
     ]) {
       precacheImage(AssetImage(bg), context);
     }
@@ -398,14 +432,112 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       dirty = true;
     }
 
+    // 4. Interactive furniture particle bursts (bubbles, sparks, splashes).
+    if (_fxParticles.isNotEmpty) {
+      for (final pt in _fxParticles) {
+        pt.origin = pt.origin.translate(pt.vx, pt.vy);
+        if (pt.kind == RoomFxKind.droplet) {
+          pt.vy += 0.25;
+        } else {
+          pt.vx += sin(pt.age * 10 + pt.radius) * 0.14;
+        }
+        pt.age += 0.038;
+      }
+      _fxParticles.removeWhere((p) => p.done);
+      dirty = true;
+    }
+
     if (dirty) setState(() {});
   }
+
+  Future<void> _loadFriendRoom() async {
+    final fid = widget.visitFriendId;
+    if (fid == null) return;
+    final snap = await CatHouseSocialService.fetchFriendRoom(fid);
+    if (!mounted) return;
+    setState(() {
+      _visitSnapshot = snap;
+      _visitLikes = snap.likes;
+    });
+  }
+
+  Future<void> _sendFriendLike() async {
+    if (_likedThisVisit || widget.visitFriendId == null) return;
+    widget.feedback?.placePetSuccess(streak: 5, skinId: widget.settings.activeSkin.id);
+    setState(() {
+      _likedThisVisit = true;
+      _visitLikes++;
+      _showConfetti = true;
+      _statusToast = 'Вы оставили ♥ и получили +1 🐾 за визит!';
+      for (final p in _pets) {
+        p.wantsSleep = false;
+        p.sleeping = false;
+        p.hopVel = 0.18;
+        p.bubble = '♥';
+      }
+    });
+    await widget.settings.addPaws(1);
+    final serverLikes = await CatHouseSocialService.likeFriendRoom(
+      widget.visitFriendId!,
+    );
+    if (mounted && serverLikes != null) {
+      setState(() => _visitLikes = serverLikes);
+    }
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showConfetti = false);
+    });
+  }
+
+  void _spawnBurst(Offset center, RoomFxKind kind, int count) {
+    for (var i = 0; i < count; i++) {
+      final vx = (_rng.nextDouble() - 0.5) * (kind == RoomFxKind.droplet ? 4.4 : 2.2);
+      final vy = kind == RoomFxKind.droplet
+          ? -(2.4 + _rng.nextDouble() * 2.2)
+          : -(1.4 + _rng.nextDouble() * 1.9);
+      _fxParticles.add(
+        RoomFxParticle(
+          kind: kind,
+          origin: center.translate(
+            (_rng.nextDouble() - 0.5) * 26,
+            (_rng.nextDouble() - 0.5) * 14,
+          ),
+          vx: vx,
+          vy: vy,
+          radius: kind == RoomFxKind.bubble
+              ? 4.0 + _rng.nextDouble() * 4.5
+              : 2.5 + _rng.nextDouble() * 2.8,
+        ),
+      );
+    }
+  }
+
+  String get _curWindowId => widget.isVisiting
+      ? (_visitSnapshot?.windowId ?? 'win_sunny')
+      : widget.settings.equippedItemFor(RoomSlot.window);
+  String get _curRugId => widget.isVisiting
+      ? (_visitSnapshot?.rugId ?? 'rug_cream')
+      : widget.settings.equippedItemFor(RoomSlot.rug);
+  String get _curBedId => widget.isVisiting
+      ? (_visitSnapshot?.bedId ?? 'bed_box')
+      : widget.settings.equippedItemFor(RoomSlot.bed);
+  String get _curBowlId => widget.isVisiting
+      ? (_visitSnapshot?.bowlId ?? 'bowl_basic')
+      : widget.settings.equippedItemFor(RoomSlot.bowl);
+  String get _curAccessoryId => widget.isVisiting
+      ? (_visitSnapshot?.accessoryId ?? 'acc_none')
+      : widget.settings.equippedItemFor(RoomSlot.accessory);
+  Set<String> get _curToys => widget.isVisiting
+      ? (_visitSnapshot?.toys ?? const <String>{'toy_yarn'})
+      : widget.settings.equippedToys;
+  Set<String> get _curPlants => widget.isVisiting
+      ? (_visitSnapshot?.plants ?? const <String>{})
+      : widget.settings.equippedPlants;
 
   void _pickNextBehavior() {
     if (!mounted || _pets.isEmpty) return;
     final p = _pets[_rng.nextInt(_pets.length)];
     final roll = _rng.nextDouble();
-    final hasTower = widget.settings.isToyEquipped('toy_tower');
+    final hasTower = _curToys.contains('toy_tower');
     setState(() {
       if (roll < 0.25) {
         // Trot to the cozy bed FIRST; only curl up to sleep upon arrival!
@@ -414,8 +546,15 @@ class _CatHouseScreenState extends State<CatHouseScreen>
         p.targetX = 0.80 + (_rng.nextDouble() - 0.5) * 0.08;
         p.targetY = 0.725;
         p.bubble = '🥱';
-      } else if (roll < 0.45 &&
-          widget.settings.isToyEquipped('toy_aquarium')) {
+      } else if (roll < 0.40 && hasTower) {
+        // Hop happily right up onto the cat tower perch!
+        p.wantsSleep = false;
+        p.sleeping = false;
+        p.targetX = 0.115;
+        p.targetY = 0.470;
+        p.hopVel = 0.16;
+        p.bubble = '😸';
+      } else if (roll < 0.55 && _curToys.contains('toy_aquarium')) {
         p.wantsSleep = false;
         p.sleeping = false;
         p.targetX = (hasTower ? 0.33 : 0.16) + (_rng.nextDouble() - 0.5) * 0.06;
@@ -546,15 +685,80 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   }
 
   void _handleRoomTapUp(Offset local) {
-    // 1. Tapping upper window toggles cozy night lamp.
+    final imgRect = RoomAmbientOverlayPainter.coverRect(
+      Size(_roomWidth, _roomHeight),
+    );
+    Offset imgPt(double nx, double ny) =>
+        Offset(imgRect.left + nx * imgRect.width, imgRect.top + ny * imgRect.height);
+
+    // 1. Interactive furniture taps!
+    if (_curToys.contains('toy_aquarium')) {
+      final leftN = _curToys.contains('toy_tower') ? 0.232 : 0.055;
+      final aqRect = Rect.fromLTWH(
+        imgRect.left + leftN * imgRect.width,
+        imgRect.top + 0.47 * imgRect.height,
+        0.198 * imgRect.width,
+        0.23 * imgRect.height,
+      );
+      if (aqRect.contains(local)) {
+        widget.feedback?.uiPop();
+        setState(() {
+          _spawnBurst(imgPt(leftN + 0.10, 0.55), RoomFxKind.bubble, 9);
+          _statusToast = 'Буль-буль! Рыбки поплыли к стеклу 🫧';
+          if (_pets.isNotEmpty) {
+            final p = _pets.last;
+            p.wantsSleep = false;
+            p.sleeping = false;
+            p.targetX = (leftN + 0.10).clamp(0.14, 0.86);
+            p.targetY = 0.735;
+            p.bubble = '🐟';
+          }
+        });
+        return;
+      }
+    }
+    if (_curPlants.contains('plant_fireplace')) {
+      final fpRect = Rect.fromLTWH(
+        imgRect.left + 0.505 * imgRect.width,
+        imgRect.top + 0.46 * imgRect.height,
+        0.205 * imgRect.width,
+        0.24 * imgRect.height,
+      );
+      if (fpRect.contains(local)) {
+        widget.feedback?.uiPop();
+        setState(() {
+          _spawnBurst(imgPt(0.605, 0.62), RoomFxKind.spark, 11);
+          _statusToast = 'Тепло и уютно! Камин потрескивает ✨';
+        });
+        return;
+      }
+    }
+    if (_curBowlId == 'bowl_fountain') {
+      final fnRect = Rect.fromLTWH(
+        imgRect.left + 0.028 * imgRect.width,
+        imgRect.top + 0.66 * imgRect.height,
+        0.155 * imgRect.width,
+        0.14 * imgRect.height,
+      );
+      if (fnRect.contains(local)) {
+        widget.feedback?.uiPop();
+        setState(() {
+          _spawnBurst(imgPt(0.10, 0.72), RoomFxKind.droplet, 9);
+          _statusToast = 'Свежая водичка зажурчала 💧';
+        });
+        return;
+      }
+    }
+
+    // 2. Tapping upper window toggles cozy night lamp.
     if (local.dy < _roomHeight * 0.45) {
       setState(() => _nightLampOn = !_nightLampOn);
       widget.feedback?.uiPop();
       return;
     }
 
-    // 2. Only kick/roll the yarn ball if tapping NEAR the ball itself!
-    if (widget.settings.isToyEquipped('toy_yarn')) {
+    // 3. Only kick/roll the yarn ball if tapping NEAR the ball itself!
+    if (_curToys.contains('toy_yarn')) {
       final imgRect = RoomAmbientOverlayPainter.coverRect(
         Size(_roomWidth, _roomHeight),
       );
@@ -688,7 +892,9 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
                                     Text(
-                                      'Кото-дом',
+                                      widget.isVisiting
+                                          ? 'В гостях: ${widget.visitFriendName ?? "Друг"}'
+                                          : 'Кото-дом',
                                       style: TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.w800,
@@ -696,9 +902,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       ),
                                     ),
                                     Text(
-                                      _laserMode
-                                          ? 'Водите пальцем — котики охотятся за лазером!'
-                                          : 'Настроение: $mood% • Уют: ${widget.settings.ownedRoomItems.length}/${CatHouseCatalog.all.length}',
+                                      widget.isVisiting
+                                          ? 'Погладьте котиков друга • ♥ $_visitLikes'
+                                          : (_laserMode
+                                                ? 'Водите пальцем — котики охотятся за лазером!'
+                                                : 'Настроение: $mood% • Уют: ${widget.settings.ownedRoomItems.length}/${CatHouseCatalog.all.length}'),
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
@@ -743,18 +951,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   _roomHeight = constraints.maxHeight;
                                   final w = _roomWidth;
                                   final h = _roomHeight;
-                                  final windowId = widget.settings
-                                      .equippedItemFor(RoomSlot.window);
-                                  final rugId = widget.settings
-                                      .equippedItemFor(RoomSlot.rug);
-                                  final bedId = widget.settings
-                                      .equippedItemFor(RoomSlot.bed);
-                                  final activeToys =
-                                      widget.settings.equippedToys;
-                                  final activePlants =
-                                      widget.settings.equippedPlants;
-                                  final bowlId = widget.settings
-                                      .equippedItemFor(RoomSlot.bowl);
+                                  final windowId = _curWindowId;
+                                  final rugId = _curRugId;
+                                  final bedId = _curBedId;
+                                  final activeToys = _curToys;
+                                  final activePlants = _curPlants;
+                                  final bowlId = _curBowlId;
                                   final showNightRoom =
                                       _sleepMode || !_nightLampOn;
                                   final dayRoomAsset = switch (windowId) {
@@ -814,6 +1016,25 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           ),
                                         ),
                                         // 2. Live rugs, fairy lights, fireplace glow, mouse & yarn!
+                                        if (rugId == 'rug_pink' ||
+                                            rugId == 'rug_meadow' ||
+                                            rugId == 'rug_patchwork' ||
+                                            rugId == 'rug_tartan')
+                                          Positioned(
+                                            left: imgRect.left +
+                                                imgRect.width * 0.036,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.728,
+                                            width: imgRect.width * 0.928,
+                                            height: imgRect.height * 0.186,
+                                            child: IgnorePointer(
+                                              child: Image.asset(
+                                                'assets/icons/$rugId.png',
+                                                fit: BoxFit.fill,
+                                                gaplessPlayback: true,
+                                              ),
+                                            ),
+                                          ),
                                         AnimatedBuilder(
                                           animation: _ambient,
                                           builder: (_, _) => CustomPaint(
@@ -964,7 +1185,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               ),
                                             ),
                                           ),
-                                        if (canGift)
+                                        if (canGift && !widget.isVisiting)
                                           Positioned(
                                             left: w * 0.46,
                                             top: h * 0.56,
@@ -1015,8 +1236,9 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         for (final p in List<_RoamingPet>.of(_pets)
                                           ..sort((a, b) => a.y.compareTo(b.y)))
                                           _buildRoomPet(p, w, h),
-                                        // Foreground butterfly flies ABOVE furniture & cats!
-                                        if (activeToys.contains('toy_butterfly'))
+                                        // Foreground butterfly & interactive furniture bursts!
+                                        if (activeToys.contains('toy_butterfly') ||
+                                            _fxParticles.isNotEmpty)
                                           IgnorePointer(
                                             child: AnimatedBuilder(
                                               animation: _ambient,
@@ -1026,6 +1248,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                     RoomForegroundOverlayPainter(
                                                   t: _ambient.value,
                                                   activeToys: activeToys,
+                                                  particles: _fxParticles,
                                                 ),
                                               ),
                                             ),
@@ -1063,7 +1286,42 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                           ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
-                          child: Row(
+                          child: widget.isVisiting
+                              ? SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
+                                      backgroundColor: _likedThisVisit
+                                          ? const Color(0xFF5D9E4E)
+                                          : const Color(0xFFD85B7B),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    onPressed: _likedThisVisit
+                                        ? null
+                                        : _sendFriendLike,
+                                    icon: Icon(
+                                      _likedThisVisit
+                                          ? Icons.favorite_rounded
+                                          : Icons.favorite_border_rounded,
+                                    ),
+                                    label: Text(
+                                      _likedThisVisit
+                                          ? 'Лайк оставлен! (♥ $_visitLikes)'
+                                          : 'Нравится домик! Оставить ♥ (+1 🐾)',
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Row(
                             children: <Widget>[
                               Expanded(
                                 child: OutlinedButton.icon(
@@ -1183,6 +1441,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       feedback: widget.feedback,
                                     );
                                     if (!mounted) return;
+                                    // Always sync our shared room snapshot after closing shop!
+                                    CatHouseSocialService.publishMyRoom(
+                                      CatHouseSnapshot.fromSettings(
+                                        widget.settings,
+                                      ),
+                                    );
                                     if (widget.settings.ownedRoomItems.length >
                                         beforeOwned) {
                                       setState(() {
@@ -1411,6 +1675,64 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                     );
                   }
 
+                  final accId = _curAccessoryId;
+                  Widget withAcc = visual;
+                  if (spriteSet != null &&
+                      accId != 'acc_none' &&
+                      !p.sleeping) {
+                    withAcc = Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        visual,
+                        if (accId == 'acc_crown')
+                          Positioned(
+                            top: 3,
+                            right: 26,
+                            child: Image.asset(
+                              'assets/icons/acc_crown.png',
+                              width: 24,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            ),
+                          )
+                        else if (accId == 'acc_daisy')
+                          Positioned(
+                            top: 12,
+                            right: 20,
+                            child: Image.asset(
+                              'assets/icons/acc_daisy.png',
+                              width: 20,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            ),
+                          )
+                        else if (accId == 'acc_bow')
+                          Positioned(
+                            top: 44,
+                            right: 24,
+                            child: Image.asset(
+                              'assets/icons/acc_bow.png',
+                              width: 22,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            ),
+                          )
+                        else if (accId == 'acc_scarf')
+                          Positioned(
+                            top: 40,
+                            right: 19,
+                            child: Image.asset(
+                              'assets/icons/acc_scarf.png',
+                              width: 34,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            ),
+                          ),
+                      ],
+                    );
+                  }
+
                   return Transform.translate(
                     offset: Offset(0, -lift + bobY),
                     child: Transform.flip(
@@ -1422,7 +1744,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                           alignment: Alignment.bottomCenter,
                           scaleX: scaleX,
                           scaleY: scaleY,
-                          child: visual,
+                          child: withAcc,
                         ),
                       ),
                     ),
