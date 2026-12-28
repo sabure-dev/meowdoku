@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,7 @@ class GameScreen extends StatefulWidget {
     this.initialIndex = 0,
     this.isRandomMode = false,
     this.isDailyMode = false,
+    this.pickRandomNext = false,
     this.onGenerateNextRandom,
     this.onOpenMenu,
     this.repository = const LevelRepository(),
@@ -43,6 +45,7 @@ class GameScreen extends StatefulWidget {
   final int initialIndex;
   final bool isRandomMode;
   final bool isDailyMode;
+  final bool pickRandomNext;
   final Puzzle Function()? onGenerateNextRandom;
   final VoidCallback? onOpenMenu;
   final LevelRepository repository;
@@ -55,6 +58,7 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
+  final Random _random = Random();
   List<Puzzle> _levels = const <Puzzle>[];
   int _index = 0;
   GameController? _controller;
@@ -231,7 +235,22 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
     if (_levels.isEmpty) return;
-    _index = (_index + 1) % _levels.length;
+    if (widget.pickRandomNext) {
+      final settings = widget.settings;
+      final candidates = <int>[
+        for (var i = 0; i < _levels.length; i++)
+          if (i != _index &&
+              (settings == null || !settings.isLevelCompleted(_levels[i].id)))
+            i,
+      ];
+      if (candidates.isNotEmpty) {
+        _index = candidates[_random.nextInt(candidates.length)];
+      } else {
+        _index = _random.nextInt(_levels.length);
+      }
+    } else {
+      _index = (_index + 1) % _levels.length;
+    }
     final nextPuzzle = _levels[_index];
     widget.settings?.setLastLevelId(nextPuzzle.id);
     ctrl.loadPuzzle(nextPuzzle, resetScore: false);

@@ -143,8 +143,42 @@ def synth_pet_note(pet: str, base_freq: float) -> list[float]:
     return buf
 
 
+import random
+
+
 def make_sfx_tap() -> list[float]:
-    return bell_tone(560.0, 0.075, vol=0.38, decay=42.0)
+    """Realistic cozy two-stroke felt-tip/pencil X cross-out sound ('shk-shk!')."""
+    rng = random.Random(42)
+    dur = 0.145
+    n = int(SAMPLE_RATE * dur)
+    buf = [0.0] * n
+
+    def add_stroke(start_s: float, length_s: float, hp: float, lp: float, vol: float) -> None:
+        start = int(start_s * SAMPLE_RATE)
+        length = int(length_s * SAMPLE_RATE)
+        prev = 0.0
+        lp_state = 0.0
+        for i in range(length):
+            idx = start + i
+            if idx >= n:
+                break
+            u = i / max(1, length - 1)
+            # Smooth brisk pen-stroke envelope (quick catch, crisp tail).
+            env = math.sin(math.pi * u) ** 0.72
+            # Subtle paper-grain amplitude texture.
+            grain = 0.8 + 0.2 * math.sin(2 * math.pi * 110 * u)
+            white = rng.uniform(-1.0, 1.0)
+            # Simple 1-pole high-pass + low-pass band filter for crisp paper scratch.
+            hp_sig = white - hp * prev
+            prev = white
+            lp_state = lp_state + lp * (hp_sig - lp_state)
+            buf[idx] += lp_state * env * grain * vol
+
+    # First diagonal stroke (slightly lower/softer).
+    add_stroke(0.0, 0.056, hp=0.72, lp=0.38, vol=0.52)
+    # Second crossing stroke (tiny pause, slightly brighter).
+    add_stroke(0.068, 0.058, hp=0.78, lp=0.45, vol=0.56)
+    return buf
 
 
 def make_sfx_pet() -> list[float]:

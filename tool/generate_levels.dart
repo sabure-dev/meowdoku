@@ -8,7 +8,7 @@ import 'package:meowdoku/features/game/domain/domain.dart';
 ///
 /// Usage: `dart run tool/generate_levels.dart`
 void main() {
-  const totalLevels = 1000;
+  const totalLevels = 1100;
   const outputPath = 'assets/levels/campaign.json';
 
   final generator = PuzzleGenerator(random: Random(20261228));
@@ -68,11 +68,12 @@ void main() {
   stdout.writeln('Difficulties: $difficultyCounts');
 }
 
-/// Progressive size curve across 1,000 levels.
+/// Progressive size curve across 1,100 levels (1..1000 unchanged, 1001..1100 = 10x10).
 int _sizeForCampaignLevel(int level) {
   if (level <= 15) return 5;
   if (level <= 50) return 6;
   if (level <= 150) return 7;
   if (level <= 400) return 8;
-  return 9;
+  if (level <= 1000) return 9;
+  return 10;
 }

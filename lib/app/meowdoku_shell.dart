@@ -112,7 +112,11 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     return idx >= 0 ? idx : 0;
   }
 
-  void _openLevel(BuildContext navContext, int index) {
+  void _openLevel(
+    BuildContext navContext,
+    int index, {
+    bool pickRandomNext = false,
+  }) {
     final clamped = index.clamp(0, _levels.length - 1);
     _settings.setLastLevelId(_levels[clamped].id);
     Navigator.of(navContext).push(
@@ -120,6 +124,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
         builder: (_) => GameScreen(
           levels: _levels,
           initialIndex: clamped,
+          pickRandomNext: pickRandomNext,
           settings: _settings,
           feedback: _feedback,
         ),
@@ -149,9 +154,6 @@ class _MeowdokuShellState extends State<MeowdokuShell>
 
   void _openRandom(BuildContext navContext) {
     if (_levels.isEmpty) return;
-    // Pick a real uncompleted level from the 1,000-level campaign catalog
-    // (or any level if all 1,000 are done) so its real #ID is displayed and
-    // beating it counts directly toward campaign progress!
     final uncompletedIndices = <int>[
       for (var i = 0; i < _levels.length; i++)
         if (!_settings.isLevelCompleted(_levels[i].id)) i,
@@ -159,7 +161,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     final pickedIndex = uncompletedIndices.isNotEmpty
         ? uncompletedIndices[_random.nextInt(uncompletedIndices.length)]
         : _random.nextInt(_levels.length);
-    _openLevel(navContext, pickedIndex);
+    _openLevel(navContext, pickedIndex, pickRandomNext: true);
   }
 
   void _openDaily(BuildContext navContext) {

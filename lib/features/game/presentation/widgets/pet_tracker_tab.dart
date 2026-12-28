@@ -27,6 +27,7 @@ class PetTrackerTab extends StatelessWidget {
   /// Exact icon size for a given [regionCount], shared with [PuzzleBoard]
   /// so the tab never overlaps the top row of colored tiles.
   static double iconSizeFor(int regionCount) {
+    if (regionCount >= 10) return 21.0;
     if (regionCount >= 9) return 23.0;
     if (regionCount >= 7) return 26.0;
     return 28.0;

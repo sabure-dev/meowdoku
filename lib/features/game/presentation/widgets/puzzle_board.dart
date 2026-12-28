@@ -246,8 +246,8 @@ class _PuzzleBoardState extends State<PuzzleBoard>
                 builder: (context, constraints) {
                   final boardSize = constraints.biggest;
                   final size = widget.puzzle.size;
-                  final gap = size >= 9 ? 2.8 : (size >= 7 ? 3.5 : 4.5);
-                  final radius = size >= 9 ? 6.0 : (size >= 7 ? 8.0 : 10.0);
+                  final gap = size >= 10 ? 2.2 : (size >= 9 ? 2.8 : (size >= 7 ? 3.5 : 4.5));
+                  final radius = size >= 10 ? 5.0 : (size >= 9 ? 6.0 : (size >= 7 ? 8.0 : 10.0));
                   final maxDiag = (size - 1) * 2;
 
                   return Listener(

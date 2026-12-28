@@ -5,7 +5,7 @@ import '../../app/theme/app_theme.dart';
 import '../game/domain/domain.dart';
 import '../settings/app_settings_controller.dart';
 
-enum _LevelFilter { all, inProgress, unfinished, s5, s6, s7, s8, s9 }
+enum _LevelFilter { all, inProgress, unfinished, s5, s6, s7, s8, s9, s10 }
 
 extension on _LevelFilter {
   String get label => switch (this) {
@@ -17,6 +17,7 @@ extension on _LevelFilter {
     _LevelFilter.s7 => '7×7',
     _LevelFilter.s8 => '8×8',
     _LevelFilter.s9 => '9×9',
+    _LevelFilter.s10 => '10×10',
   };
 
   int? get sizeFilter => switch (this) {
@@ -25,6 +26,7 @@ extension on _LevelFilter {
     _LevelFilter.s7 => 7,
     _LevelFilter.s8 => 8,
     _LevelFilter.s9 => 9,
+    _LevelFilter.s10 => 10,
     _ => null,
   };
 }
