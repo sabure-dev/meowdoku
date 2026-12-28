@@ -299,8 +299,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     }
     for (final s in PetSkins.all) {
       if (roommates.length >= 4) break;
-      if (!roommates.any((r) => r.id == s.id) &&
-          widget.settings.isSkinUnlocked(s.id)) {
+      if (!roommates.any((r) => r.id == s.id)) {
         roommates.add(s);
       }
     }
@@ -508,9 +507,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
 
     // 2. Only kick/roll the yarn ball if tapping NEAR the ball itself!
     if (widget.settings.isToyEquipped('toy_yarn')) {
+      final imgRect = RoomAmbientOverlayPainter.coverRect(
+        Size(_roomWidth, _roomHeight),
+      );
       final yarnCenter = Offset(
         (_roomWidth * 0.22 + _yarnOffsetX).clamp(28.0, _roomWidth - 28.0),
-        _roomHeight * 0.72,
+        imgRect.top + imgRect.height * 0.73,
       );
       if ((local - yarnCenter).distance <= 48) {
         widget.feedback?.uiPop();
@@ -704,9 +706,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   final bowlId = widget.settings
                                       .equippedItemFor(RoomSlot.bowl);
                                   final showNightRoom =
-                                      _sleepMode ||
-                                      windowId == 'win_night' ||
-                                      !_nightLampOn;
+                                      _sleepMode || !_nightLampOn;
+                                  final imgRect =
+                                      RoomAmbientOverlayPainter.coverRect(
+                                        Size(w, h),
+                                      );
 
                                   return GestureDetector(
                                     onTapUp: _laserMode
@@ -772,15 +776,18 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               bowlId: bowlId,
                                               activeToys: activeToys,
                                               yarnOffsetX: _yarnOffsetX,
+                                              isNight: showNightRoom,
                                             ),
                                           ),
                                         ),
                                         // 3. Hand-drawn watercolor furniture (matching exact catalog slots!)
                                         if (activeToys.contains('toy_tower'))
                                           Positioned(
-                                            left: w * 0.01,
-                                            top: h * 0.40,
-                                            width: w * 0.25,
+                                            left: imgRect.left +
+                                                imgRect.width * 0.015,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.39,
+                                            width: imgRect.width * 0.25,
                                             child: IgnorePointer(
                                               child: Image.asset(
                                                 'assets/icons/furn_tower.png',
@@ -791,9 +798,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           ),
                                         if (bedId == 'bed_tent')
                                           Positioned(
-                                            right: w * 0.02,
-                                            top: h * 0.46,
-                                            width: w * 0.28,
+                                            left: imgRect.left +
+                                                imgRect.width * 0.69,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.45,
+                                            width: imgRect.width * 0.28,
                                             child: IgnorePointer(
                                               child: Image.asset(
                                                 'assets/icons/furn_tent.png',
@@ -804,9 +813,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           )
                                         else if (bedId == 'bed_basket')
                                           Positioned(
-                                            right: w * 0.03,
-                                            top: h * 0.56,
-                                            width: w * 0.26,
+                                            left: imgRect.left +
+                                                imgRect.width * 0.70,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.56,
+                                            width: imgRect.width * 0.26,
                                             child: IgnorePointer(
                                               child: Image.asset(
                                                 'assets/icons/furn_basket.png',
@@ -816,11 +827,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             ),
                                           ),
                                         if (bowlId == 'bowl_basic' ||
-                                            bowlId == 'bowl_fish')
+                                            (bowlId != 'bowl_fountain' &&
+                                                bowlId != 'bowl_sakura'))
                                           Positioned(
-                                            left: w * 0.14,
-                                            top: h * 0.635,
-                                            width: w * 0.23,
+                                            left: imgRect.left +
+                                                imgRect.width * 0.145,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.635,
+                                            width: imgRect.width * 0.22,
                                             child: IgnorePointer(
                                               child: Image.asset(
                                                 'assets/icons/furn_bowls.png',

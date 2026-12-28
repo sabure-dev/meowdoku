@@ -215,9 +215,6 @@ class AppSettingsController extends ChangeNotifier {
     hasDailyWin: _lastDailyDate != null,
   );
 
-  bool isSkinUnlocked(String skinId) =>
-      Achievements.isSkinUnlocked(skinId, statsSnapshot);
-
   int get flawlessPercent {
     if (_completedLevels.isEmpty) return 0;
     return ((_flawlessWins / _completedLevels.length) * 100)

@@ -105,9 +105,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(settings.activeSkin.id, 'cat');
-    await tester.tap(find.text('Корги'));
+    await tester.tap(find.text('Британец'));
     await tester.pumpAndSettle();
-    expect(settings.activeSkin.id, 'corgi');
+    expect(settings.activeSkin.id, 'british');
   });
 
   testWidgets('Restart button asks for confirmation and clear button is gone',

@@ -51,12 +51,6 @@ class FeedbackService {
   static const Set<String> _voicedPets = <String>{
     'cat',
     'ginger_cat',
-    'corgi',
-    'bunny',
-    'capybara',
-    'fox',
-    'panda',
-    'owl',
   };
 
   void syncSettings({

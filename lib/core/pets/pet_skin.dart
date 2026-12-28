@@ -172,96 +172,6 @@ class PetSkins {
     ruleNoTouching: 'Британцы не\nмогут\nкасаться',
   );
 
-  static const PetSkin corgi = PetSkin(
-    id: 'corgi',
-    displayName: 'Корги',
-    lifeLabel: 'косточки',
-    emptyTitle: 'Косточки закончились',
-    refillLabel: 'Продолжить (+3 косточки)',
-    headAsset: 'assets/icons/corgi_head.svg',
-    silhouetteAsset: 'assets/icons/corgi_silhouette.svg',
-    lifeActiveAsset: 'assets/icons/bone_life.svg',
-    lifeEmptyAsset: 'assets/icons/bone_life_empty.svg',
-    ruleOnePerColor: '1 корги на\nцвет',
-    ruleOnePerLine: '1 корги на\nстроку и\nстолбец',
-    ruleNoTouching: 'Корги не\nмогут\nкасаться',
-  );
-
-  static const PetSkin bunny = PetSkin(
-    id: 'bunny',
-    displayName: 'Кролик',
-    lifeLabel: 'морковки',
-    emptyTitle: 'Морковки закончились',
-    refillLabel: 'Продолжить (+3 морковки)',
-    headAsset: 'assets/icons/bunny_head.svg',
-    silhouetteAsset: 'assets/icons/bunny_silhouette.svg',
-    lifeActiveAsset: 'assets/icons/carrot_life.svg',
-    lifeEmptyAsset: 'assets/icons/carrot_life_empty.svg',
-    ruleOnePerColor: '1 кролик на\nцвет',
-    ruleOnePerLine: '1 кролик на\nстроку и\nстолбец',
-    ruleNoTouching: 'Кролики не\nмогут\nкасаться',
-  );
-
-  static const PetSkin capybara = PetSkin(
-    id: 'capybara',
-    displayName: 'Капибара',
-    lifeLabel: 'сердечки',
-    emptyTitle: 'Сердечки закончились',
-    refillLabel: 'Продолжить (+3 сердечка)',
-    headAsset: 'assets/icons/capybara_head.svg',
-    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
-    lifeActiveAsset: 'assets/icons/heart_life.svg',
-    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
-    ruleOnePerColor: '1 капибара\nна цвет',
-    ruleOnePerLine: '1 капибара\nна строку и\nстолбец',
-    ruleNoTouching: 'Капибары не\nмогут\nкасаться',
-  );
-
-  static const PetSkin fox = PetSkin(
-    id: 'fox',
-    displayName: 'Лисичка',
-    lifeLabel: 'сердечки',
-    emptyTitle: 'Сердечки закончились',
-    refillLabel: 'Продолжить (+3 сердечка)',
-    headAsset: 'assets/icons/fox_head.svg',
-    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
-    lifeActiveAsset: 'assets/icons/heart_life.svg',
-    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
-    ruleOnePerColor: '1 лисичка\nна цвет',
-    ruleOnePerLine: '1 лисичка\nна строку и\nстолбец',
-    ruleNoTouching: 'Лисички не\nмогут\nкасаться',
-  );
-
-  static const PetSkin panda = PetSkin(
-    id: 'panda',
-    displayName: 'Панда',
-    lifeLabel: 'сердечки',
-    emptyTitle: 'Сердечки закончились',
-    refillLabel: 'Продолжить (+3 сердечка)',
-    headAsset: 'assets/icons/panda_head.svg',
-    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
-    lifeActiveAsset: 'assets/icons/heart_life.svg',
-    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
-    ruleOnePerColor: '1 панда на\nцвет',
-    ruleOnePerLine: '1 панда на\nстроку и\nстолбец',
-    ruleNoTouching: 'Панды не\nмогут\nкасаться',
-  );
-
-  static const PetSkin owl = PetSkin(
-    id: 'owl',
-    displayName: 'Сова',
-    lifeLabel: 'сердечки',
-    emptyTitle: 'Сердечки закончились',
-    refillLabel: 'Продолжить (+3 сердечка)',
-    headAsset: 'assets/icons/owl_head.svg',
-    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
-    lifeActiveAsset: 'assets/icons/heart_life.svg',
-    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
-    ruleOnePerColor: '1 сова на\nцвет',
-    ruleOnePerLine: '1 сова на\nстроку и\nстолбец',
-    ruleNoTouching: 'Совы не\nмогут\nкасаться',
-  );
-
   /// Hand-drawn watercolor cat skins used in the random mix mode.
   static const List<PetSkin> handDrawnCats = <PetSkin>[
     cat,
@@ -294,12 +204,6 @@ class PetSkins {
     gingerCat,
     calico,
     british,
-    corgi,
-    bunny,
-    capybara,
-    fox,
-    panda,
-    owl,
   ];
 
   static PetSkin buildCustom({

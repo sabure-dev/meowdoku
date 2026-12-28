@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Milestone achievement shown in Profile and used to unlock bonus pets/freezes.
+/// Milestone achievement shown in Profile.
 class AchievementDef {
   const AchievementDef({
     required this.id,
@@ -8,7 +8,6 @@ class AchievementDef {
     required this.description,
     required this.icon,
     required this.color,
-    this.unlockSkinId,
     this.rewardLabel,
   });
 
@@ -17,7 +16,6 @@ class AchievementDef {
   final String description;
   final IconData icon;
   final Color color;
-  final String? unlockSkinId;
   final String? rewardLabel;
 }
 
@@ -65,8 +63,6 @@ class Achievements {
       description: '3 дня подряд в игре',
       icon: Icons.local_fire_department_rounded,
       color: Color(0xFFFF7A18),
-      unlockSkinId: 'fox',
-      rewardLabel: 'Лисичка',
     ),
     AchievementDef(
       id: 'clean_5',
@@ -74,8 +70,6 @@ class Achievements {
       description: '5 уровней без ошибок',
       icon: Icons.auto_awesome_rounded,
       color: Color(0xFF7959AE),
-      unlockSkinId: 'panda',
-      rewardLabel: 'Панда',
     ),
     AchievementDef(
       id: 'levels_10',
@@ -83,8 +77,6 @@ class Achievements {
       description: 'Пройти 10 уровней',
       icon: Icons.pets_rounded,
       color: Color(0xFF9D6E54),
-      unlockSkinId: 'capybara',
-      rewardLabel: 'Капибара',
     ),
     AchievementDef(
       id: 'streak_7',
@@ -100,8 +92,6 @@ class Achievements {
       description: 'Пройти 25 уровней',
       icon: Icons.military_tech_rounded,
       color: Color(0xFF8A644D),
-      unlockSkinId: 'owl',
-      rewardLabel: 'Сова',
     ),
     AchievementDef(
       id: 'expert_9',
@@ -139,22 +129,4 @@ class Achievements {
     'pets_100' => s.totalPetsPlaced >= 100,
     _ => false,
   };
-
-  /// Returns true if [skinId] is currently unlocked for the player.
-  static bool isSkinUnlocked(String skinId, PlayerStatsSnapshot s) {
-    for (final def in all) {
-      if (def.unlockSkinId == skinId) {
-        return isUnlocked(def.id, s);
-      }
-    }
-    return true;
-  }
-
-  /// Human-readable requirement label for a locked pet skin.
-  static String? unlockHintForSkin(String skinId) {
-    for (final def in all) {
-      if (def.unlockSkinId == skinId) return def.description;
-    }
-    return null;
-  }
 }

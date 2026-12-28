@@ -2,9 +2,11 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Hand-tuned warm watercolor-style overlays & animated items layered on top
-/// of the illustrated room (`room_day.jpg` / `room_night.jpg`) so **every single**
-/// item in [CatHouseCatalog] visibly works and matches the cozy cocoa ink style.
+/// Exact pixel-aligned overlays mapped through the `BoxFit.cover` rectangle of
+/// the 768x1024 watercolor room (`room_day.jpg` / `room_night.jpg`).
+///
+/// Window glass panes, curtains, wooden mullions, and the oval woven rug all
+/// align to the exact millimeter on every phone and browser aspect ratio!
 class RoomAmbientOverlayPainter extends CustomPainter {
   const RoomAmbientOverlayPainter({
     required this.t,
@@ -15,6 +17,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     required this.bowlId,
     required this.activeToys,
     required this.yarnOffsetX,
+    this.isNight = false,
   });
 
   final double t;
@@ -25,8 +28,25 @@ class RoomAmbientOverlayPainter extends CustomPainter {
   final String bowlId;
   final Set<String> activeToys;
   final double yarnOffsetX;
+  final bool isNight;
 
   static const Color _ink = Color(0xFF5A4035);
+  static const Size _imageSize = Size(768, 1024);
+
+  /// Computes the exact destination rectangle used by `BoxFit.cover`.
+  static Rect coverRect(Size view) {
+    final imgAspect = _imageSize.width / _imageSize.height;
+    final viewAspect = view.width / view.height;
+    if (viewAspect > imgAspect) {
+      final destH = view.width / imgAspect;
+      return Rect.fromLTWH(0, (view.height - destH) * 0.5, view.width, destH);
+    }
+    final destW = view.height * imgAspect;
+    return Rect.fromLTWH((view.width - destW) * 0.5, 0, destW, view.height);
+  }
+
+  static Offset _pt(Rect r, double nx, double ny) =>
+      Offset(r.left + nx * r.width, r.top + ny * r.height);
 
   Paint _strokeInk([double width = 1.6]) => Paint()
     ..color = _ink.withValues(alpha: 0.72)
@@ -35,104 +55,186 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     ..strokeJoin = StrokeJoin.round
     ..strokeCap = StrokeCap.round;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final floorY = h * 0.63;
+  /// Exact 4-pane window glass path hugging the curved curtains and excluding
+  /// the wooden frame, cross-mullions, and windowsill.
+  static Path _windowGlassPath(Rect r) {
+    Path quad(List<(double, double)> pts) {
+      final p = Path()..moveTo(r.left + pts[0].$1 * r.width, r.top + pts[0].$2 * r.height);
+      for (var i = 1; i < pts.length; i++) {
+        p.lineTo(r.left + pts[i].$1 * r.width, r.top + pts[i].$2 * r.height);
+      }
+      return p..close();
+    }
 
-    _paintWindowWeather(canvas, w, h);
-    _paintRugOverlay(canvas, w, h);
-    _paintPlantsAndWall(canvas, w, h, floorY);
-    _paintAquariumAndStars(canvas, w, h, floorY);
-    _paintFallbackBed(canvas, w, h);
-    _paintSpecialBowl(canvas, w, h);
-    _paintMovingToys(canvas, w, h, floorY);
+    return Path()
+      ..addPath(
+        quad(const <(double, double)>[
+          (0.415, 0.084),
+          (0.506, 0.084),
+          (0.506, 0.218),
+          (0.376, 0.218),
+        ]),
+        Offset.zero,
+      )
+      ..addPath(
+        quad(const <(double, double)>[
+          (0.526, 0.084),
+          (0.630, 0.084),
+          (0.674, 0.218),
+          (0.526, 0.218),
+        ]),
+        Offset.zero,
+      )
+      ..addPath(
+        quad(const <(double, double)>[
+          (0.370, 0.233),
+          (0.506, 0.233),
+          (0.506, 0.378),
+          (0.362, 0.378),
+          (0.354, 0.312),
+        ]),
+        Offset.zero,
+      )
+      ..addPath(
+        quad(const <(double, double)>[
+          (0.526, 0.233),
+          (0.679, 0.233),
+          (0.698, 0.312),
+          (0.690, 0.378),
+          (0.526, 0.378),
+        ]),
+        Offset.zero,
+      );
   }
 
-  void _paintWindowWeather(Canvas canvas, double w, double h) {
-    final winRect = Rect.fromLTRB(w * 0.30, h * 0.08, w * 0.70, h * 0.41);
-    if (windowId != 'win_snow' &&
+  @override
+  void paint(Canvas canvas, Size size) {
+    final imgRect = coverRect(size);
+    final w = size.width;
+    final h = size.height;
+    final floorY = imgRect.top + 0.63 * imgRect.height;
+
+    _paintWindowEffects(canvas, imgRect);
+    _paintRugOverlay(canvas, imgRect);
+    _paintPlantsAndWall(canvas, imgRect, w, h, floorY);
+    _paintAquariumAndStars(canvas, imgRect, w, h, floorY);
+    _paintFallbackBed(canvas, imgRect);
+    _paintSpecialBowl(canvas, imgRect);
+    _paintMovingToys(canvas, imgRect, w, h, floorY);
+  }
+
+  void _paintWindowEffects(Canvas canvas, Rect imgRect) {
+    if (windowId != 'win_sunset' &&
+        windowId != 'win_snow' &&
         windowId != 'win_rain' &&
         windowId != 'win_sakura') {
       return;
     }
+
+    final glassBounds = Rect.fromPoints(
+      _pt(imgRect, 0.35, 0.084),
+      _pt(imgRect, 0.70, 0.38),
+    );
     canvas.save();
-    canvas.clipRect(winRect);
-    if (windowId == 'win_snow') {
-      for (var i = 0; i < 20; i++) {
-        final fx = winRect.left +
-            ((i * 29 + sin(t * 2 * pi + i) * 10) % winRect.width);
-        final fy =
-            winRect.top + ((t * winRect.height + i * 21) % winRect.height);
+    canvas.clipPath(_windowGlassPath(imgRect));
+
+    if (windowId == 'win_sunset' && !isNight) {
+      // Warm peach-golden sunset wash + glowing sun peeking behind the mullion!
+      canvas.drawRect(
+        glassBounds,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              const Color(0xFFFF8F6B).withValues(alpha: 0.45),
+              const Color(0xFFFFD38E).withValues(alpha: 0.55),
+            ],
+          ).createShader(glassBounds),
+      );
+      final sunCenter = _pt(imgRect, 0.56, 0.255);
+      final sunR = imgRect.width * 0.095;
+      canvas.drawCircle(
+        sunCenter,
+        sunR * 1.9,
+        Paint()
+          ..shader = RadialGradient(
+            colors: <Color>[
+              const Color(0xFFFFE594).withValues(alpha: 0.75),
+              const Color(0xFFFFB26B).withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromCircle(center: sunCenter, radius: sunR * 1.9)),
+      );
+      canvas.drawCircle(
+        sunCenter,
+        sunR,
+        Paint()..color = const Color(0xFFFFF1B8),
+      );
+    } else if (windowId == 'win_snow') {
+      // Soft cool winter sky tint strictly behind the window glass.
+      canvas.drawRect(
+        glassBounds,
+        Paint()..color = const Color(0xFFCDE6F5).withValues(alpha: isNight ? 0.14 : 0.32),
+      );
+      for (var i = 0; i < 24; i++) {
+        final fx = glassBounds.left +
+            ((i * 29 + sin(t * 2 * pi + i) * 10) % glassBounds.width);
+        final fy = glassBounds.top +
+            ((t * glassBounds.height + i * 21) % glassBounds.height);
         canvas.drawCircle(
           Offset(fx, fy),
-          (i % 3 == 0) ? 2.8 : 1.8,
-          Paint()..color = Colors.white.withValues(alpha: 0.90),
+          (i % 3 == 0) ? 2.6 : 1.7,
+          Paint()..color = Colors.white.withValues(alpha: 0.92),
         );
       }
-      canvas.drawRect(
-        Rect.fromLTWH(winRect.left, winRect.bottom - 10, winRect.width, 10),
-        Paint()..color = Colors.white.withValues(alpha: 0.85),
-      );
     } else if (windowId == 'win_rain') {
+      canvas.drawRect(
+        glassBounds,
+        Paint()..color = const Color(0xFF5D7690).withValues(alpha: 0.34),
+      );
       final drop = Paint()
-        ..color = Colors.white.withValues(alpha: 0.60)
-        ..strokeWidth = 1.6
+        ..color = Colors.white.withValues(alpha: 0.65)
+        ..strokeWidth = 1.5
         ..strokeCap = StrokeCap.round;
-      for (var i = 0; i < 22; i++) {
-        final rx = winRect.left + ((i * 19 - t * 40) % winRect.width);
-        final ry =
-            winRect.top + ((t * winRect.height * 2.2 + i * 17) % winRect.height);
+      for (var i = 0; i < 24; i++) {
+        final rx = glassBounds.left +
+            ((i * 19 - t * 44) % glassBounds.width);
+        final ry = glassBounds.top +
+            ((t * glassBounds.height * 2.2 + i * 17) % glassBounds.height);
         canvas.drawLine(Offset(rx, ry), Offset(rx - 4, ry + 11), drop);
       }
     } else if (windowId == 'win_sakura') {
-      // Soft sakura branch peeking into top-left window pane.
-      canvas.drawLine(
-        Offset(winRect.left - 2, winRect.top + 28),
-        Offset(winRect.left + winRect.width * 0.56, winRect.top + 10),
-        Paint()
-          ..color = const Color(0xFF6B4E42)
-          ..strokeWidth = 4.2
-          ..strokeCap = StrokeCap.round,
+      // Soft spring blush wash + fluttering sakura petals STRICTLY behind glass!
+      canvas.drawRect(
+        glassBounds,
+        Paint()..color = const Color(0xFFFFDCE8).withValues(alpha: isNight ? 0.12 : 0.28),
       );
-      for (var i = 0; i < 6; i++) {
-        final bx = winRect.left + 10 + i * 13.0;
-        final by = winRect.top + 26 - i * 2.6 + (i.isEven ? -3 : 4);
-        canvas.drawCircle(
-          Offset(bx, by),
-          9.5,
-          Paint()
-            ..color = i.isEven
-                ? const Color(0xFFFFC1D4)
-                : const Color(0xFFFFE0EA),
-        );
-      }
-      for (var i = 0; i < 14; i++) {
-        final px = winRect.left +
-            ((i * 23 + t * 55 + sin(t * 2 * pi + i) * 12) % winRect.width);
-        final py =
-            winRect.top + ((t * winRect.height * 1.1 + i * 19) % winRect.height);
+      for (var i = 0; i < 16; i++) {
+        final px = glassBounds.left +
+            ((i * 23 + t * 52 + sin(t * 2 * pi + i) * 12) % glassBounds.width);
+        final py = glassBounds.top +
+            ((t * glassBounds.height * 1.15 + i * 19) % glassBounds.height);
         canvas.save();
         canvas.translate(px, py);
         canvas.rotate(t * 2 * pi + i);
         canvas.drawOval(
-          const Rect.fromLTWH(-4.5, -2.5, 9, 5),
-          Paint()..color = const Color(0xFFFFA8C2).withValues(alpha: 0.92),
+          const Rect.fromLTWH(-4.2, -2.3, 8.4, 4.6),
+          Paint()..color = const Color(0xFFFFA5C0).withValues(alpha: 0.92),
         );
         canvas.restore();
       }
     }
+
     canvas.restore();
   }
 
-  /// Soft translucent rug tint/pattern keeping the hand-drawn woven rug visible.
-  void _paintRugOverlay(Canvas canvas, double w, double h) {
+  /// Exact pixel-aligned oval overlay sitting flush on the woven cream rug!
+  void _paintRugOverlay(Canvas canvas, Rect imgRect) {
     if (rugId == 'rug_cream') return;
     final rugRect = Rect.fromCenter(
-      center: Offset(w * 0.50, h * 0.82),
-      width: w * 0.88,
-      height: h * 0.19,
+      center: _pt(imgRect, 0.499, 0.820),
+      width: imgRect.width * 0.908,
+      height: imgRect.height * 0.172,
     );
     final tint = switch (rugId) {
       'rug_pink' => const Color(0xFFF2A9BE),
@@ -148,14 +250,19 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     canvas.clipPath(Path()..addOval(rugRect));
     canvas.drawOval(
       rugRect,
-      Paint()..color = tint.withValues(alpha: rugId == 'rug_cloud' ? 0.82 : 0.62),
+      Paint()
+        ..color = tint.withValues(alpha: rugId == 'rug_cloud' ? 0.82 : 0.62),
     );
     if (rugId == 'rug_meadow') {
       for (var i = 0; i < 6; i++) {
-        final dx = (i - 2.5) * (w * 0.11);
-        final dy = i.isEven ? -h * 0.032 : h * 0.028;
+        final dx = (i - 2.5) * (rugRect.width * 0.12);
+        final dy = i.isEven ? -rugRect.height * 0.16 : rugRect.height * 0.15;
         final c = rugRect.center.translate(dx, dy);
-        canvas.drawCircle(c, 4.2, Paint()..color = Colors.white.withValues(alpha: 0.92));
+        canvas.drawCircle(
+          c,
+          4.2,
+          Paint()..color = Colors.white.withValues(alpha: 0.94),
+        );
         canvas.drawCircle(c, 2.0, Paint()..color = const Color(0xFFF2CA5B));
       }
     } else if (rugId == 'rug_patchwork') {
@@ -167,31 +274,34 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       ];
       for (var i = 0; i < 4; i++) {
         canvas.drawCircle(
-          rugRect.center.translate((i - 1.5) * w * 0.16, i.isEven ? -10 : 10),
-          w * 0.075,
-          Paint()..color = patches[i].withValues(alpha: 0.45),
+          rugRect.center.translate(
+            (i - 1.5) * rugRect.width * 0.19,
+            i.isEven ? -rugRect.height * 0.10 : rugRect.height * 0.10,
+          ),
+          rugRect.width * 0.085,
+          Paint()..color = patches[i].withValues(alpha: 0.48),
         );
       }
     } else if (rugId == 'rug_tartan') {
       final sA = Paint()
-        ..color = const Color(0xFF6B3E2E).withValues(alpha: 0.22)
-        ..strokeWidth = 8;
+        ..color = const Color(0xFF6B3E2E).withValues(alpha: 0.24)
+        ..strokeWidth = 7.5;
       final sB = Paint()
-        ..color = const Color(0xFFFFEBC2).withValues(alpha: 0.34)
-        ..strokeWidth = 3.5;
-      for (double dx = -w * 0.45; dx <= w * 0.45; dx += 34) {
+        ..color = const Color(0xFFFFEBC2).withValues(alpha: 0.36)
+        ..strokeWidth = 3.2;
+      for (double dx = -rugRect.width * 0.5; dx <= rugRect.width * 0.5; dx += 32) {
         canvas.drawLine(
           Offset(rugRect.center.dx + dx, rugRect.top),
           Offset(rugRect.center.dx + dx, rugRect.bottom),
           sA,
         );
         canvas.drawLine(
-          Offset(rugRect.center.dx + dx + 13, rugRect.top),
-          Offset(rugRect.center.dx + dx + 13, rugRect.bottom),
+          Offset(rugRect.center.dx + dx + 12, rugRect.top),
+          Offset(rugRect.center.dx + dx + 12, rugRect.bottom),
           sB,
         );
       }
-      for (double dy = -h * 0.09; dy <= h * 0.09; dy += 26) {
+      for (double dy = -rugRect.height * 0.45; dy <= rugRect.height * 0.45; dy += 24) {
         canvas.drawLine(
           Offset(rugRect.left, rugRect.center.dy + dy),
           Offset(rugRect.right, rugRect.center.dy + dy),
@@ -200,10 +310,16 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       }
     }
     canvas.restore();
-    canvas.drawOval(rugRect.deflate(2), _strokeInk(1.4));
+    canvas.drawOval(rugRect.deflate(1.0), _strokeInk(1.3));
   }
 
-  void _paintPlantsAndWall(Canvas canvas, double w, double h, double floorY) {
+  void _paintPlantsAndWall(
+    Canvas canvas,
+    Rect imgRect,
+    double w,
+    double h,
+    double floorY,
+  ) {
     if (plantId == 'plant_lights') {
       final path = Path()
         ..moveTo(0, h * 0.055)
@@ -233,7 +349,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
         );
       }
     } else if (plantId == 'plant_cactus') {
-      final base = Offset(w * 0.50, floorY + 2);
+      final base = Offset(imgRect.left + imgRect.width * 0.50, floorY + 2);
       canvas.drawOval(
         Rect.fromCenter(center: base.translate(0, 2), width: 32, height: 8),
         Paint()..color = _ink.withValues(alpha: 0.16),
@@ -256,7 +372,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
         Paint()..color = const Color(0xFFF4A9BE),
       );
     } else if (plantId == 'plant_monstera') {
-      final base = Offset(w * 0.50, floorY + 2);
+      final base = Offset(imgRect.left + imgRect.width * 0.50, floorY + 2);
       canvas.drawOval(
         Rect.fromCenter(center: base.translate(0, 2), width: 42, height: 10),
         Paint()..color = _ink.withValues(alpha: 0.16),
@@ -277,25 +393,24 @@ class RoomAmbientOverlayPainter extends CustomPainter {
         canvas.restore();
       }
     } else if (plantId == 'plant_arch') {
-      // Cute flower garland & ceramic vase perched on the windowsill!
-      final sill = Offset(w * 0.50, h * 0.415);
+      final sill = _pt(imgRect, 0.516, 0.398);
       final vase = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: sill.translate(0, -11), width: 22, height: 22),
+        Rect.fromCenter(center: sill.translate(0, -10), width: 22, height: 20),
         const Radius.circular(8),
       );
       canvas.drawRRect(vase, Paint()..color = const Color(0xFFF2D4CA));
       canvas.drawRRect(vase, _strokeInk(1.3));
       for (final dx in <double>[-7, 0, 7]) {
         canvas.drawLine(
-          sill.translate(dx * 0.3, -22),
-          sill.translate(dx, -36),
+          sill.translate(dx * 0.3, -20),
+          sill.translate(dx, -34),
           Paint()
             ..color = const Color(0xFF6A9F6C)
             ..strokeWidth = 1.8,
         );
         canvas.drawCircle(
-          sill.translate(dx, -38),
-          5.0,
+          sill.translate(dx, -36),
+          4.8,
           Paint()
             ..color = dx == 0
                 ? const Color(0xFFFFD87A)
@@ -303,7 +418,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
         );
       }
     } else if (plantId == 'plant_fireplace') {
-      final base = Offset(w * 0.50, floorY + 2);
+      final base = Offset(imgRect.left + imgRect.width * 0.50, floorY + 2);
       final flicker = 0.86 + 0.14 * sin(t * 2 * pi * 5);
       canvas.drawCircle(
         base.translate(0, -16),
@@ -361,6 +476,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
 
   void _paintAquariumAndStars(
     Canvas canvas,
+    Rect imgRect,
     double w,
     double h,
     double floorY,
@@ -369,7 +485,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       for (var i = 0; i < 3; i++) {
         final x = w * (0.28 + i * 0.085);
         final swing = sin(t * 2 * pi + i) * 5;
-        final len = h * (0.09 + (i % 2) * 0.045);
+        final len = h * (0.085 + (i % 2) * 0.042);
         canvas.drawLine(
           Offset(x, 0),
           Offset(x + swing, len),
@@ -421,11 +537,9 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     }
   }
 
-  /// Hand-styled fallback beds (`box`, `pillow`, `royal`) when `basket` or
-  /// `tent` PNGs aren't selected — every single bed option looks distinct!
-  void _paintFallbackBed(Canvas canvas, double w, double h) {
+  void _paintFallbackBed(Canvas canvas, Rect imgRect) {
     if (bedId == 'bed_tent' || bedId == 'bed_basket') return;
-    final center = Offset(w * 0.83, h * 0.65);
+    final center = _pt(imgRect, 0.83, 0.655);
     canvas.drawOval(
       Rect.fromCenter(center: center.translate(0, 14), width: 84, height: 18),
       Paint()..color = _ink.withValues(alpha: 0.16),
@@ -464,7 +578,6 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       );
       canvas.drawCircle(center.translate(-40, 6), 5.5, _strokeInk(1.2));
     } else {
-      // Classic cozy cardboard box!
       final box = RRect.fromRectAndRadius(
         Rect.fromCenter(center: center, width: 78, height: 34),
         const Radius.circular(4),
@@ -480,48 +593,57 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     }
   }
 
-  /// Special bowls (`fountain` and `sakura`) rendered in warm cocoa-ink style;
-  /// `bowl_basic` & `bowl_fish` use the hand-drawn `furn_bowls.png`.
-  void _paintSpecialBowl(Canvas canvas, double w, double h) {
+  /// Special bowls (`fountain` and `sakura`) positioned flush on the floor;
+  /// `bowl_basic` renders the hand-drawn `furn_bowls.png`.
+  void _paintSpecialBowl(Canvas canvas, Rect imgRect) {
     if (bowlId != 'bowl_fountain' && bowlId != 'bowl_sakura') return;
-    final center = Offset(w * 0.255, h * 0.675);
+    final center = _pt(imgRect, 0.255, 0.675);
     canvas.drawOval(
-      Rect.fromCenter(center: center.translate(0, 10), width: 52, height: 14),
+      Rect.fromCenter(center: center.translate(0, 11), width: 56, height: 15),
       Paint()..color = _ink.withValues(alpha: 0.16),
     );
     if (bowlId == 'bowl_fountain') {
-      final base = Rect.fromCenter(center: center.translate(0, 4), width: 48, height: 19);
+      final base =
+          Rect.fromCenter(center: center.translate(0, 4), width: 52, height: 21);
       canvas.drawOval(base, Paint()..color = const Color(0xFF77C8D2));
       canvas.drawOval(base, _strokeInk());
       final spout = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: center.translate(0, -9), width: 11, height: 22),
+        Rect.fromCenter(center: center.translate(0, -10), width: 12, height: 24),
         const Radius.circular(5),
       );
       canvas.drawRRect(spout, Paint()..color = const Color(0xFFB7ECF0));
       canvas.drawRRect(spout, _strokeInk(1.4));
       final splash = 4 + 4 * sin(t * 2 * pi * 3);
       canvas.drawCircle(
-        center.translate(0, -21 - splash * 0.5),
-        4.2,
-        Paint()..color = Colors.white.withValues(alpha: 0.90),
+        center.translate(0, -23 - splash * 0.5),
+        4.4,
+        Paint()..color = Colors.white.withValues(alpha: 0.92),
       );
     } else if (bowlId == 'bowl_sakura') {
-      final outer = Rect.fromCenter(center: center.translate(0, 3), width: 46, height: 20);
+      final outer =
+          Rect.fromCenter(center: center.translate(0, 3), width: 50, height: 21);
       canvas.drawOval(outer, Paint()..color = const Color(0xFFF3B3C8));
       canvas.drawOval(outer, _strokeInk());
-      final rim = Rect.fromCenter(center: center.translate(0, -2), width: 38, height: 12);
+      final rim =
+          Rect.fromCenter(center: center.translate(0, -2), width: 42, height: 13);
       canvas.drawOval(rim, Paint()..color = const Color(0xFFFFFBF4));
       canvas.drawOval(
         rim,
         Paint()
           ..color = const Color(0xFFE3B954)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8,
+          ..strokeWidth = 2.0,
       );
     }
   }
 
-  void _paintMovingToys(Canvas canvas, double w, double h, double floorY) {
+  void _paintMovingToys(
+    Canvas canvas,
+    Rect imgRect,
+    double w,
+    double h,
+    double floorY,
+  ) {
     if (activeToys.contains('toy_butterfly')) {
       final bx = w * (0.50 + sin(t * 2 * pi) * 0.28);
       final by = floorY - 34 + sin(t * 2 * pi * 2) * 22;
@@ -544,8 +666,8 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     }
 
     if (activeToys.contains('toy_mouse')) {
-      final mx = w * (0.50 + sin(t * 2 * pi) * 0.24);
-      final my = h * 0.80 + cos(t * 2 * pi * 2) * 9;
+      final mx = imgRect.left + imgRect.width * (0.50 + sin(t * 2 * pi) * 0.24);
+      final my = imgRect.top + imgRect.height * 0.81 + cos(t * 2 * pi * 2) * 9;
       final dir = cos(t * 2 * pi) >= 0 ? 1.0 : -1.0;
       canvas.save();
       canvas.translate(mx, my);
@@ -581,7 +703,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     if (activeToys.contains('toy_yarn')) {
       final yCenter = Offset(
         (w * 0.22 + yarnOffsetX).clamp(28.0, w - 28.0),
-        h * 0.72,
+        imgRect.top + imgRect.height * 0.73,
       );
       canvas.drawOval(
         Rect.fromCenter(center: yCenter.translate(0, 13), width: 28, height: 9),
@@ -621,5 +743,6 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       old.plantId != plantId ||
       old.bowlId != bowlId ||
       old.activeToys != activeToys ||
-      old.yarnOffsetX != yarnOffsetX;
+      old.yarnOffsetX != yarnOffsetX ||
+      old.isNight != isNight;
 }
