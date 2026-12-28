@@ -338,7 +338,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
         p.targetY = 0.67;
         p.bubble = 'Zzz';
       } else if (roll < 0.45 &&
-          widget.settings.equippedItemFor(RoomSlot.toy) == 'toy_aquarium') {
+          widget.settings.isToyEquipped('toy_aquarium')) {
         p.sleeping = false;
         p.targetX = 0.20 + (_rng.nextDouble() - 0.5) * 0.06;
         p.targetY = 0.67;
@@ -423,7 +423,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     }
 
     // 2. Only kick/roll the yarn ball if tapping NEAR the ball itself!
-    if (widget.settings.equippedItemFor(RoomSlot.toy) == 'toy_yarn') {
+    if (widget.settings.isToyEquipped('toy_yarn')) {
       final floorY = _roomHeight * 0.62;
       final yarnCenter = Offset(
         (_roomWidth * 0.22 + _yarnOffsetX).clamp(32.0, _roomWidth - 32.0),
@@ -613,8 +613,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                   .equippedItemFor(RoomSlot.rug),
                                               bedId: widget.settings
                                                   .equippedItemFor(RoomSlot.bed),
-                                              toyId: widget.settings
-                                                  .equippedItemFor(RoomSlot.toy),
+                                              activeToys:
+                                                  widget.settings.equippedToys,
                                               plantId: widget.settings
                                                   .equippedItemFor(
                                                     RoomSlot.plant,

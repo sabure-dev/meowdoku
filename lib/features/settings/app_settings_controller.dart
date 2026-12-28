@@ -159,6 +159,20 @@ class AppSettingsController extends ChangeNotifier {
       _equippedRoomItems[slot.name] ??
       CatHouseCatalog.defaultEquipped[slot.name]!;
 
+  /// Returns ALL currently placed toys (multi-equip supported for [RoomSlot.toy]).
+  Set<String> get equippedToys {
+    final raw = _equippedRoomItems['toys'];
+    if (raw != null) {
+      if (raw.isEmpty) return const <String>{};
+      return raw.split(',').where((s) => s.isNotEmpty).toSet();
+    }
+    final legacy = _equippedRoomItems[RoomSlot.toy.name];
+    if (legacy != null && legacy.isNotEmpty) return <String>{legacy};
+    return <String>{CatHouseCatalog.defaultEquipped[RoomSlot.toy.name]!};
+  }
+
+  bool isToyEquipped(String toyId) => equippedToys.contains(toyId);
+
   bool ownsRoomItem(String id) => _ownedRoomItems.contains(id);
   Map<int, int> get bestTimeSecondsBySize =>
       Map<int, int>.unmodifiable(_bestTimeSecondsBySize);
@@ -517,12 +531,26 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   Future<bool> buyOrEquipRoomItem(RoomItem item) async {
-    if (!_ownedRoomItems.contains(item.id)) {
+    final justBought = !_ownedRoomItems.contains(item.id);
+    if (justBought) {
       if (_paws < item.price) return false;
       _paws -= item.price;
       _ownedRoomItems.add(item.id);
     }
-    _equippedRoomItems[item.slot.name] = item.id;
+    if (item.slot == RoomSlot.toy) {
+      final toys = Set<String>.from(equippedToys);
+      if (justBought) {
+        toys.add(item.id);
+      } else if (!toys.remove(item.id)) {
+        toys.add(item.id);
+      }
+      _equippedRoomItems['toys'] = toys.join(',');
+      if (toys.isNotEmpty) {
+        _equippedRoomItems[RoomSlot.toy.name] = toys.first;
+      }
+    } else {
+      _equippedRoomItems[item.slot.name] = item.id;
+    }
     _petMood = (_petMood + 8).clamp(0, 100);
     notifyListeners();
     await _persistCatHouse();

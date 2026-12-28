@@ -9,7 +9,7 @@ class CatRoomPainter extends CustomPainter {
     required this.windowId,
     required this.rugId,
     required this.bedId,
-    required this.toyId,
+    required this.activeToys,
     required this.plantId,
     required this.bowlId,
     required this.yarnOffsetX,
@@ -21,7 +21,7 @@ class CatRoomPainter extends CustomPainter {
   final String windowId;
   final String rugId;
   final String bedId;
-  final String toyId;
+  final Set<String> activeToys;
   final String plantId;
   final String bowlId;
   final double yarnOffsetX;
@@ -594,25 +594,25 @@ class CatRoomPainter extends CustomPainter {
   }
 
   void _paintToy(Canvas canvas, double w, double h, double floorY) {
-    if (toyId == 'toy_aquarium') {
-      final cabinet = Rect.fromLTWH(w * 0.06, floorY - 58, 86, 58);
+    if (activeToys.contains('toy_aquarium')) {
+      final cabinet = Rect.fromLTWH(w * 0.04, floorY - 58, 82, 58);
       canvas.drawRRect(
         RRect.fromRectAndRadius(cabinet, const Radius.circular(8)),
         Paint()..color = const Color(0xFF9C7250),
       );
-      final tank = Rect.fromLTWH(w * 0.06 + 4, floorY - 102, 78, 44);
+      final tank = Rect.fromLTWH(w * 0.04 + 4, floorY - 102, 74, 44);
       canvas.drawRRect(
         RRect.fromRectAndRadius(tank, const Radius.circular(8)),
         Paint()..color = const Color(0xFF5DC4E8).withValues(alpha: 0.85),
       );
       // Swimming fish 1 (orange).
-      final f1x = tank.left + 16 + (0.5 + 0.5 * sin(t * 2 * pi)) * 46;
+      final f1x = tank.left + 16 + (0.5 + 0.5 * sin(t * 2 * pi)) * 42;
       canvas.drawOval(
         Rect.fromCenter(center: Offset(f1x, tank.top + 18), width: 14, height: 8),
         Paint()..color = const Color(0xFFFF8C42),
       );
       // Swimming fish 2 (gold).
-      final f2x = tank.left + 18 + (0.5 + 0.5 * cos(t * 2 * pi)) * 42;
+      final f2x = tank.left + 16 + (0.5 + 0.5 * cos(t * 2 * pi)) * 40;
       canvas.drawOval(
         Rect.fromCenter(center: Offset(f2x, tank.top + 30), width: 11, height: 6.5),
         Paint()..color = const Color(0xFFFFD86B),
@@ -621,7 +621,7 @@ class CatRoomPainter extends CustomPainter {
       for (var i = 0; i < 3; i++) {
         final by = tank.bottom - ((t * 44 + i * 16) % 38);
         canvas.drawCircle(
-          Offset(tank.left + 14 + i * 24, by),
+          Offset(tank.left + 14 + i * 22, by),
           2.2,
           Paint()..color = Colors.white.withValues(alpha: 0.72),
         );
@@ -633,39 +633,37 @@ class CatRoomPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.5,
       );
-      return;
     }
 
-    if (toyId == 'toy_tower') {
-      final baseX = w * 0.14;
+    if (activeToys.contains('toy_tower')) {
+      final baseX = activeToys.contains('toy_aquarium') ? w * 0.75 : w * 0.14;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(baseX, floorY - 8), width: 64, height: 14),
+          Rect.fromCenter(center: Offset(baseX, floorY - 8), width: 58, height: 14),
           const Radius.circular(6),
         ),
         Paint()..color = const Color(0xFFCAA582),
       );
       // Sisal post.
       canvas.drawRect(
-        Rect.fromCenter(center: Offset(baseX, floorY - 54), width: 16, height: 82),
+        Rect.fromCenter(center: Offset(baseX, floorY - 52), width: 15, height: 78),
         Paint()..color = const Color(0xFFE5C8A3),
       );
       // Cozy top perch.
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(baseX, floorY - 96), width: 54, height: 16),
+          Rect.fromCenter(center: Offset(baseX, floorY - 92), width: 50, height: 15),
           const Radius.circular(8),
         ),
         Paint()..color = const Color(0xFFF3ECE4),
       );
-      return;
     }
 
-    if (toyId == 'toy_stars') {
+    if (activeToys.contains('toy_stars')) {
       for (var i = 0; i < 3; i++) {
-        final x = w * (0.14 + i * 0.08);
+        final x = w * (0.10 + i * 0.08);
         final swing = sin(t * 2 * pi + i) * 6;
-        final len = 48.0 + (i % 2) * 26;
+        final len = 44.0 + (i % 2) * 24;
         canvas.drawLine(
           Offset(x, 0),
           Offset(x + swing, len),
@@ -679,39 +677,40 @@ class CatRoomPainter extends CustomPainter {
           Paint()..color = const Color(0xFFFFD86B),
         );
       }
-      return;
     }
 
-    // Interactive yarn ball!
-    final yCenter = Offset(
-      (w * 0.22 + yarnOffsetX).clamp(32.0, w - 32.0),
-      floorY + 34,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: yCenter.translate(0, 14), width: 32, height: 10),
-      Paint()..color = Colors.black.withValues(alpha: 0.14),
-    );
-    canvas.drawCircle(yCenter, 16, Paint()..color = const Color(0xFFE87E9C));
-    canvas.drawArc(
-      Rect.fromCircle(center: yCenter, radius: 13),
-      0.3,
-      2.1,
-      false,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2,
-    );
-    canvas.drawArc(
-      Rect.fromCircle(center: yCenter, radius: 9),
-      -1.2,
-      2.4,
-      false,
-      Paint()
-        ..color = const Color(0xFFC24E72)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
+    if (activeToys.contains('toy_yarn')) {
+      // Interactive yarn ball!
+      final yCenter = Offset(
+        (w * 0.22 + yarnOffsetX).clamp(32.0, w - 32.0),
+        floorY + 34,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: yCenter.translate(0, 14), width: 32, height: 10),
+        Paint()..color = Colors.black.withValues(alpha: 0.14),
+      );
+      canvas.drawCircle(yCenter, 16, Paint()..color = const Color(0xFFE87E9C));
+      canvas.drawArc(
+        Rect.fromCircle(center: yCenter, radius: 13),
+        0.3,
+        2.1,
+        false,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2,
+      );
+      canvas.drawArc(
+        Rect.fromCircle(center: yCenter, radius: 9),
+        -1.2,
+        2.4,
+        false,
+        Paint()
+          ..color = const Color(0xFFC24E72)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
   }
 
   void _paintBed(Canvas canvas, double w, double h, double floorY) {
@@ -858,7 +857,7 @@ class CatRoomPainter extends CustomPainter {
       old.windowId != windowId ||
       old.rugId != rugId ||
       old.bedId != bedId ||
-      old.toyId != toyId ||
+      old.activeToys != activeToys ||
       old.plantId != plantId ||
       old.bowlId != bowlId ||
       old.yarnOffsetX != yarnOffsetX ||

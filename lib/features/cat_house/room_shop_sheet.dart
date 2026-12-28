@@ -142,7 +142,9 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                     itemBuilder: (context, i) {
                       final item = items[i];
                       final owned = widget.settings.ownsRoomItem(item.id);
-                      final equipped = item.id == equippedId;
+                      final equipped = item.slot == RoomSlot.toy
+                          ? widget.settings.isToyEquipped(item.id)
+                          : item.id == equippedId;
                       final canAfford = widget.settings.paws >= item.price;
 
                       return Container(
@@ -216,7 +218,7 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                                 ),
                                 minimumSize: Size.zero,
                               ),
-                              onPressed: equipped
+                              onPressed: (equipped && item.slot != RoomSlot.toy)
                                   ? null
                                   : () async {
                                       final ok = await widget.settings
@@ -240,7 +242,9 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                                     },
                               child: Text(
                                 equipped
-                                    ? 'Стоит ✓'
+                                    ? (item.slot == RoomSlot.toy
+                                          ? 'Убрать ✓'
+                                          : 'Стоит ✓')
                                     : (owned
                                           ? 'Поставить'
                                           : '🐾 ${item.price}'),
