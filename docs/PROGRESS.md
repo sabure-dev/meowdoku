@@ -18,7 +18,9 @@
 - [x] **M6.9–M6.11** — Редизайн градиентных kawaii-котиков и живые анимации (бесшовный наклон, взгляд, подмигивание, моргание) для всех питомцев (котик, рыжик, корги, зайка), теги `v0.6.9-cute-cats` .. `v0.6.11-all-eyes`.
 - [x] **M7** — Первая сборка Android APK для Samsung (`openjdk@17`, `android-36`, `INTERNET`, название `Meowdoku`), тег `v0.7.0-apk`.
 - [x] **M7.1** — Нативная вибрация (`VIBRATE` + `vibration` паттерны), 5 SFX и зацикленная фоновая мелодия (`assets/audio/*.wav`), `AndroidAudioFocus.none` + пауза в фоне, переключатели в настройках, пересборка APK, тег `v0.7.1-audio-haptics`.
+- [x] **M7.2** — Фикс зависания `HintEngine` (уровень 402 и похожие): пропуск уже зачёркнутых логических выводов переведён на единый полный набор правил (pointing, claiming, neighborhood, subset lines, contradiction); проверено на **1000/1000** уровнях (`stalled=0`); добавлен fallback `SnackBar` при `hint == null`; пересборка APK, тег `v0.7.2-hint-fix`.
 
 ## Заметки из ревью
 - **M6.5 (2026-12-28)**: `flutter analyze` (0 замечаний), `flutter test` (41/41), `flutter build web` (с живым Supabase) зелёные.
 - **M7.1 (2026-12-28)**: `flutter analyze` (0 замечаний), `flutter test` (42/42), пересборка Web и release APK (с живым Supabase).
+- **M7.2 (2026-12-28)**: `flutter analyze` (0 замечаний), `flutter test` (43/43), `HintEngine` прошёл `1000/1000` уровней (`stalled=0`).

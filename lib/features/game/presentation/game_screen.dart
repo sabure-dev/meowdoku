@@ -456,7 +456,20 @@ class _GameScreenState extends State<GameScreen> {
                         onRedo: ctrl.redo,
                         onHint: () {
                           widget.feedback?.hintRequested();
-                          ctrl.requestHint();
+                          final hint = ctrl.requestHint();
+                          if (hint == null &&
+                              ctrl.status == GameStatus.playing &&
+                              mounted) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Не удалось найти логический шаг — проверьте лишние крестики.',
+                                  ),
+                                ),
+                              );
+                          }
                         },
                         onRestart: () => _confirmRestart(ctrl),
                       ),

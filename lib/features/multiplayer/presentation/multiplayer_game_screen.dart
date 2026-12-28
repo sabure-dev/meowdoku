@@ -572,7 +572,20 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                           },
                           onHint: () {
                             widget.feedback?.hintRequested();
-                            _controller.requestHint();
+                            final hint = _controller.requestHint();
+                            if (hint == null &&
+                                _controller.status == GameStatus.playing &&
+                                mounted) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Не удалось найти логический шаг — проверьте лишние крестики.',
+                                    ),
+                                  ),
+                                );
+                            }
                           },
                           onRestart: _confirmRestart,
                         ),

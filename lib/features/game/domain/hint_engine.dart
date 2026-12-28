@@ -67,10 +67,13 @@ class HintEngine {
     if (wrongCrossHint != null) return wrongCrossHint;
 
     // 2. Run genuine logical propagation strictly from placed pets (so spamming
-    // X cannot cheat placePet). When an elimination target ALREADY has a player
-    // X, apply that verified elimination and keep deducing until we find an
-    // actionable NEW move!
-    for (var iter = 0; iter < size * size; iter++) {
+    // X cannot cheat placePet). First look for an actionable uncrossed move;
+    // if every currently visible deduction is already crossed out by the
+    // player, advance one verified elimination using the EXACT same rule set
+    // (pointing, claiming, neighborhood, subset lines, contradiction) until
+    // we reach the next genuinely new hint or forced pet.
+    final maxSteps = size * size + 1;
+    for (var iter = 0; iter < maxSteps; iter++) {
       final single = _findSingle(
         puzzle,
         alive,
@@ -80,25 +83,7 @@ class HintEngine {
       );
       if (single != null) return single;
 
-      final step =
-          _findPointingLine(puzzle, alive, placedRegs, crossedCells) ??
-          _findLineClaiming(puzzle, alive, placedRows, placedCols, crossedCells) ??
-          _findNeighborhood(puzzle, alive, placedRegs, crossedCells) ??
-          _findSubsetLines(puzzle, alive, placedRegs, crossedCells) ??
-          _findContradiction(
-            puzzle,
-            alive,
-            placedRows,
-            placedCols,
-            placedRegs,
-            crossedCells,
-          );
-
-      if (step != null) return step;
-
-      // Apply verified deductions that the player already crossed out so the
-      // engine can advance to the next genuinely new move.
-      final advanced = _advanceVerifiedEliminations(
+      final step = _findEliminationStep(
         puzzle,
         alive,
         placedRows,
@@ -106,13 +91,27 @@ class HintEngine {
         placedRegs,
         crossedCells,
       );
-      if (!advanced) break;
+      if (step != null) return step;
+
+      // No uncrossed deduction at the current frontier — replay one already-
+      // crossed verified deduction so we advance strictly by proven logic.
+      final verified = _findEliminationStep(
+        puzzle,
+        alive,
+        placedRows,
+        placedCols,
+        placedRegs,
+        const <CellCoord>{},
+      );
+      if (verified == null) break;
+      if (!alive[verified.target.row][verified.target.col]) break;
+      alive[verified.target.row][verified.target.col] = false;
     }
 
     return null;
   }
 
-  static bool _advanceVerifiedEliminations(
+  static HintSuggestion? _findEliminationStep(
     Puzzle puzzle,
     List<List<bool>> alive,
     List<bool> placedRows,
@@ -120,72 +119,18 @@ class HintEngine {
     List<bool> placedRegs,
     Set<CellCoord> alreadyCrossed,
   ) {
-    final size = puzzle.size;
-    var changed = false;
-
-    for (final c in alreadyCrossed) {
-      if (!puzzle.isInBounds(c.row, c.col) || !alive[c.row][c.col]) continue;
-      if (puzzle.isSolutionCell(c.row, c.col)) continue;
-      // Advance only when at least one single-step rule actually eliminates c.
-      if (_isProvablyEliminated(puzzle, alive, placedRows, placedCols, placedRegs, c)) {
-        alive[c.row][c.col] = false;
-        changed = true;
-      }
-    }
-    if (changed) return true;
-
-    // Also allow advancing a single already-crossed pointing/claiming/subset.
-    for (var reg = 0; reg < size; reg++) {
-      if (placedRegs[reg]) continue;
-      final cands = _regionCandidates(puzzle, alive, reg);
-      if (cands.isEmpty) continue;
-      final rows = cands.map((e) => e.row).toSet();
-      final cols = cands.map((e) => e.col).toSet();
-      if (rows.length == 1) {
-        final r = rows.first;
-        for (var c = 0; c < size; c++) {
-          if (puzzle.regionAt(r, c) != reg && alive[r][c]) {
-            alive[r][c] = false;
-            changed = true;
-          }
-        }
-      }
-      if (cols.length == 1) {
-        final c = cols.first;
-        for (var r = 0; r < size; r++) {
-          if (puzzle.regionAt(r, c) != reg && alive[r][c]) {
-            alive[r][c] = false;
-            changed = true;
-          }
-        }
-      }
-    }
-    return changed;
-  }
-
-  static bool _isProvablyEliminated(
-    Puzzle puzzle,
-    List<List<bool>> alive,
-    List<bool> placedRows,
-    List<bool> placedCols,
-    List<bool> placedRegs,
-    CellCoord cell,
-  ) {
-    final size = puzzle.size;
-    final cellReg = puzzle.regionAtCoord(cell);
-    for (var reg = 0; reg < size; reg++) {
-      if (placedRegs[reg] || reg == cellReg) continue;
-      final cands = _regionCandidates(puzzle, alive, reg);
-      if (cands.isEmpty || cands.length > 5) continue;
-      final attacksAll = cands.every(
-        (cand) =>
-            cand.row == cell.row ||
-            cand.col == cell.col ||
-            cand.touches(cell),
-      );
-      if (attacksAll) return true;
-    }
-    return false;
+    return _findPointingLine(puzzle, alive, placedRegs, alreadyCrossed) ??
+        _findLineClaiming(puzzle, alive, placedRows, placedCols, alreadyCrossed) ??
+        _findNeighborhood(puzzle, alive, placedRegs, alreadyCrossed) ??
+        _findSubsetLines(puzzle, alive, placedRegs, alreadyCrossed) ??
+        _findContradiction(
+          puzzle,
+          alive,
+          placedRows,
+          placedCols,
+          placedRegs,
+          alreadyCrossed,
+        );
   }
 
   static void _markPetPlaced(

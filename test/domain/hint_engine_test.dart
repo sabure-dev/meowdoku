@@ -97,5 +97,65 @@ void main() {
         }
       }
     });
+
+    test('advances past already-crossed claiming/subset/contradiction (lvl 402)',
+        () {
+      // Exact board state reported from Samsung screenshot on Level 402 (9x9).
+      final lvl402 = Puzzle(
+        id: 402,
+        size: 9,
+        difficulty: Difficulty.expert,
+        regions: const <List<int>>[
+          <int>[3, 3, 3, 3, 3, 4, 2, 2, 2],
+          <int>[5, 7, 7, 3, 3, 4, 4, 4, 2],
+          <int>[5, 7, 7, 7, 3, 3, 0, 0, 0],
+          <int>[5, 7, 7, 7, 7, 6, 0, 0, 0],
+          <int>[5, 5, 7, 7, 7, 6, 6, 1, 1],
+          <int>[5, 7, 7, 6, 7, 6, 6, 6, 1],
+          <int>[5, 5, 8, 6, 7, 6, 6, 6, 1],
+          <int>[8, 5, 8, 6, 6, 6, 6, 1, 1],
+          <int>[8, 8, 8, 8, 1, 1, 1, 1, 1],
+        ],
+        solution: const <int>[5, 8, 4, 6, 2, 0, 3, 7, 1],
+      );
+      const board = <String>[
+        'XXXXX.XX.',
+        'XXXXXX.X.',
+        'XXXXPXXXX',
+        'XXXXXX..X',
+        '....XXXXX',
+        '....XXXXX',
+        '....XXXXX',
+        '.X..XXX.X',
+        '....X...X',
+      ];
+      final pets = <CellCoord>{};
+      final crossed = <CellCoord>{};
+      for (var r = 0; r < 9; r++) {
+        for (var c = 0; c < 9; c++) {
+          if (board[r][c] == 'P') pets.add(CellCoord(r, c));
+          if (board[r][c] == 'X') crossed.add(CellCoord(r, c));
+        }
+      }
+
+      final hint = HintEngine.nextHint(
+        puzzle: lvl402,
+        placedPets: pets,
+        crossedCells: crossed,
+      );
+      expect(hint, isNotNull);
+      if (hint!.kind == HintKind.eliminateCross) {
+        expect(crossed, isNot(contains(hint.target)));
+        expect(
+          lvl402.isSolutionCell(hint.target.row, hint.target.col),
+          isFalse,
+        );
+      } else if (hint.kind == HintKind.placePet) {
+        expect(
+          lvl402.isSolutionCell(hint.target.row, hint.target.col),
+          isTrue,
+        );
+      }
+    });
   });
 }
