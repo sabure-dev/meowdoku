@@ -2,23 +2,20 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_theme.dart';
 import '../../core/feedback/feedback_service.dart';
-import '../../core/pets/animated_pet_head.dart';
 import '../game/domain/domain.dart';
 import '../game/presentation/widgets/confetti_overlay.dart';
-import '../game/presentation/widgets/cross_painter.dart';
 import '../game/presentation/widgets/game_result_dialog.dart';
 import '../game/presentation/widgets/game_toolbar.dart';
 import '../game/presentation/widgets/game_top_bar.dart';
 import '../game/presentation/widgets/hint_card.dart';
 import '../game/presentation/widgets/lives_pill.dart';
+import '../game/presentation/widgets/puzzle_board.dart';
 import '../settings/app_settings_controller.dart';
 import '../settings/settings_sheet.dart';
 
-/// Full playable **2-Star Battle** challenge screen:
-/// **EXACTLY 2 pets per color, row, and column**, no touching!
+/// Full playable **2-Star Battle** screen reusing the exact lush [PuzzleBoard]
+/// (entrance wave, press squish, stroke-by-stroke X, pet bursts, 2-step hints).
 class StarBattleGameScreen extends StatefulWidget {
   const StarBattleGameScreen({
     super.key,
@@ -40,6 +37,7 @@ class StarBattleGameScreen extends StatefulWidget {
 class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
   late int _index;
   late StarBattlePuzzle _puzzle;
+  late Puzzle _boardProxy;
 
   Set<CellCoord> _pets = <CellCoord>{};
   Set<CellCoord> _manualCrosses = <CellCoord>{};
@@ -50,14 +48,17 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
   int _mistakes = 0;
   int _score = 0;
   int _streak = 0;
+  int _boardEpoch = 0;
+  int _errorPulseId = 0;
   CellCoord? _errorCell;
   Timer? _errorTimer;
   bool _showConfetti = false;
   bool _won = false;
   bool _lost = false;
 
-  // Logical hint state.
+  // Logical hint state (supports 2-step reveal just like solo mode).
   HintSuggestion? _activeHint;
+  bool _hintRevealed = false;
 
   // Undo/Redo snapshots.
   final List<(Set<CellCoord>, Set<CellCoord>, Set<CellCoord>, int, int)>
@@ -87,6 +88,13 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
 
   void _loadCurrent() {
     _puzzle = widget.puzzles[_index];
+    _boardProxy = Puzzle(
+      id: _puzzle.id,
+      size: _puzzle.size,
+      regions: _puzzle.regions,
+      solution: List<int>.filled(_puzzle.size, 0),
+      difficulty: _puzzle.difficulty,
+    );
     _pets = <CellCoord>{};
     _manualCrosses = <CellCoord>{};
     _wrongCrosses = <CellCoord>{};
@@ -97,6 +105,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
     _mistakes = 0;
     _score = 0;
     _streak = 0;
+    _boardEpoch++;
     _errorCell = null;
     _showConfetti = false;
     _won = false;
@@ -164,14 +173,15 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
 
   void _clearHint() {
     _activeHint = null;
+    _hintRevealed = false;
   }
 
-  void _onTapCell(CellCoord coord) {
-    if (_won || _lost || _pets.contains(coord)) return;
+  bool _onSingleTap(CellCoord coord) {
+    if (_won || _lost || _pets.contains(coord)) return false;
     if (_autoCrosses.contains(coord) &&
         !_manualCrosses.contains(coord) &&
         !_wrongCrosses.contains(coord)) {
-      return;
+      return false;
     }
     _pushUndo();
     setState(() {
@@ -188,10 +198,19 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
       if (_activeHint?.target == coord) _clearHint();
     });
     widget.feedback?.tapCross();
+    return true;
   }
 
-  void _onDoubleTapCell(CellCoord coord) {
+  void _onDoubleTap(CellCoord coord, {required bool revertLastCrossToggle}) {
     if (_won || _lost) return;
+    if (revertLastCrossToggle && _undoStack.isNotEmpty) {
+      final prev = _undoStack.removeLast();
+      _pets = prev.$1;
+      _manualCrosses = prev.$2;
+      _notes = prev.$3;
+      _score = prev.$4;
+      _streak = prev.$5;
+    }
     if (_pets.contains(coord)) {
       _pushUndo();
       setState(() {
@@ -212,6 +231,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
         _manualCrosses.remove(coord);
         _notes.remove(coord);
         _errorCell = coord;
+        _errorPulseId++;
         if (!widget.settings.softMode && _lives == 0) _lost = true;
       });
       widget.feedback?.mistakeError();
@@ -255,9 +275,35 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
     }
   }
 
+  void _onSwipeStart(CellCoord coord) {
+    if (_won || _lost || _pets.contains(coord)) return;
+    if (_autoCrosses.contains(coord) && !_manualCrosses.contains(coord)) return;
+    _swipeActive = true;
+    _swipePaintCross = !_manualCrosses.contains(coord);
+    _pushUndo();
+    _onSwipeUpdate(coord);
+  }
+
+  void _onSwipeUpdate(CellCoord coord) {
+    if (!_swipeActive || _won || _lost) return;
+    if (_pets.contains(coord) || _autoCrosses.contains(coord)) return;
+    final changed = _swipePaintCross
+        ? _manualCrosses.add(coord)
+        : _manualCrosses.remove(coord);
+    if (changed) {
+      _notes.remove(coord);
+      widget.feedback?.tapCross();
+      setState(() {});
+    }
+  }
+
   void _requestHint() {
     if (_won || _lost) return;
     widget.feedback?.hintRequested();
+    if (widget.settings.twoStepHints && _activeHint != null && !_hintRevealed) {
+      setState(() => _hintRevealed = true);
+      return;
+    }
     final h = StarBattleHintEngine.nextHint(
       puzzle: _puzzle,
       placedPets: _pets,
@@ -269,7 +315,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
         ..showSnackBar(
           const SnackBar(
             content: Text(
-              'Сложный момент — попробуйте поставить крестик в одной из узких зон и проверьте снова.',
+              'Сложный шаг — попробуйте проверить узкую зону и запросить подсказку снова.',
             ),
           ),
         );
@@ -284,6 +330,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
         messageRu: h.messageRu,
         highlightCells: h.evidence,
       );
+      _hintRevealed = !widget.settings.twoStepHints;
     });
   }
 
@@ -334,24 +381,16 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
     );
   }
 
-  CellCoord? _coordFromOffset(Offset local, double boardPx) {
-    final cellPx = boardPx / _puzzle.size;
-    final c = (local.dx / cellPx).floor();
-    final r = (local.dy / cellPx).floor();
-    if (!_puzzle.isInBounds(r, c)) return null;
-    return CellCoord(r, c);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = widget.settings.activeTheme;
     final skin = widget.settings.activeSkin;
-    final autoCrosses = _autoCrosses;
     final allCrosses = <CellCoord>{
-      ...autoCrosses,
+      ..._autoCrosses,
       ..._manualCrosses,
       ..._wrongCrosses,
     };
+    final hint = _activeHint;
 
     return Scaffold(
       body: Stack(
@@ -381,7 +420,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF7959AE).withValues(alpha: 0.12),
+                          color: const Color(0xFF7959AE).withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -397,259 +436,38 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      // 2-slot pet tracker per color region
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: AppTheme.subtleShadow,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: <Widget>[
-                            for (var reg = 0; reg < _puzzle.size; reg++)
-                              Builder(
-                                builder: (_) {
-                                  final count = StarBattleRules
-                                      .countPetsInRegion(_puzzle, _pets, reg);
-                                  final col = theme.regionColor(reg);
-                                  return Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Container(
-                                        width: 18,
-                                        height: 18,
-                                        decoration: BoxDecoration(
-                                          color: count >= 2
-                                              ? col
-                                              : col.withValues(alpha: 0.35),
-                                          borderRadius:
-                                              BorderRadius.circular(5),
-                                          border: Border.all(
-                                            color: col,
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        child: Center(
-                                          child: Text(
-                                            '$count',
-                                            style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w900,
-                                              color: count >= 2
-                                                  ? Colors.white
-                                                  : theme.textPrimary,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
                       Expanded(
                         child: Center(
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                final boardPx = constraints.maxWidth;
-                                final cellGap = 2.4;
-                                return Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(18),
-                                    boxShadow: AppTheme.softShadow,
-                                  ),
-                                  child: GestureDetector(
-                                    onPanStart: (d) {
-                                      final c = _coordFromOffset(
-                                        d.localPosition,
-                                        boardPx - 12,
-                                      );
-                                      if (c == null || _pets.contains(c)) {
-                                        return;
-                                      }
-                                      _swipeActive = true;
-                                      _swipePaintCross =
-                                          !_manualCrosses.contains(c);
-                                      _pushUndo();
-                                    },
-                                    onPanUpdate: (d) {
-                                      if (!_swipeActive) return;
-                                      final c = _coordFromOffset(
-                                        d.localPosition,
-                                        boardPx - 12,
-                                      );
-                                      if (c == null ||
-                                          _pets.contains(c) ||
-                                          autoCrosses.contains(c)) {
-                                        return;
-                                      }
-                                      final changed = _swipePaintCross
-                                          ? _manualCrosses.add(c)
-                                          : _manualCrosses.remove(c);
-                                      if (changed) {
-                                        widget.feedback?.tapCross();
-                                        setState(() {});
-                                      }
-                                    },
-                                    onPanEnd: (_) => _swipeActive = false,
-                                    child: GridView.builder(
-                                      physics:
-                                          const NeverScrollableScrollPhysics(),
-                                      gridDelegate:
-                                          SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: _puzzle.size,
-                                            mainAxisSpacing: cellGap,
-                                            crossAxisSpacing: cellGap,
-                                          ),
-                                      itemCount: _puzzle.size * _puzzle.size,
-                                      itemBuilder: (context, idx) {
-                                        final r = idx ~/ _puzzle.size;
-                                        final c = idx % _puzzle.size;
-                                        final coord = CellCoord(r, c);
-                                        final color = theme.regionColor(
-                                          _puzzle.regionAt(r, c),
-                                        );
-                                        final hasPet = _pets.contains(coord);
-                                        final hasCross =
-                                            allCrosses.contains(coord);
-                                        final isWrong =
-                                            _wrongCrosses.contains(coord);
-                                        final isHintT =
-                                            _activeHint?.target == coord;
-                                        final isHintE = _activeHint
-                                                ?.highlightCells
-                                                .contains(coord) ??
-                                            false;
-                                        final hintTargetColor =
-                                            switch (_activeHint?.kind) {
-                                              HintKind.placePet =>
-                                                const Color(0xFF1B8A4E),
-                                              HintKind.wrongCross =>
-                                                const Color(0xFFD97706),
-                                              _ => const Color(0xFFC62828),
-                                            };
-                                        final dimForHint =
-                                            _activeHint != null &&
-                                            !isHintT &&
-                                            !isHintE;
-                                        final isNote = _notes.contains(coord) &&
-                                            !hasPet &&
-                                            !hasCross;
-                                        final isErr = _errorCell == coord;
-
-                                        return GestureDetector(
-                                          onTap: () => _onTapCell(coord),
-                                          onDoubleTap: () =>
-                                              _onDoubleTapCell(coord),
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: isErr
-                                                  ? Color.lerp(
-                                                      color,
-                                                      AppColors.danger,
-                                                      0.4,
-                                                    )
-                                                  : (dimForHint
-                                                        ? Color.lerp(
-                                                            color,
-                                                            const Color(
-                                                              0xFF5A403A,
-                                                            ),
-                                                            0.34,
-                                                          )
-                                                        : color),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              border: isHintT
-                                                  ? Border.all(
-                                                      color: Colors.white,
-                                                      width: 2.5,
-                                                    )
-                                                  : (isHintE
-                                                        ? Border.all(
-                                                            color: const Color(
-                                                              0xFF3B241E,
-                                                            ),
-                                                            width: 2.4,
-                                                          )
-                                                        : null),
-                                            ),
-                                            foregroundDecoration: isHintT
-                                                ? BoxDecoration(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                    border: Border.all(
-                                                      color: hintTargetColor,
-                                                      width: 2.8,
-                                                    ),
-                                                  )
-                                                : null,
-                                            child: hasPet
-                                                ? Padding(
-                                                    padding:
-                                                        const EdgeInsets.all(2),
-                                                    child: AnimatedPetHead(
-                                                      skin: skin,
-                                                      seed: r * 11 + c * 5,
-                                                    ),
-                                                  )
-                                                : (hasCross
-                                                      ? AnimatedCrossMark(
-                                                          color: isWrong
-                                                              ? const Color(
-                                                                  0xFFD92626,
-                                                                )
-                                                              : Colors.white,
-                                                        )
-                                                      : (isNote
-                                                            ? Center(
-                                                                child:
-                                                                    Container(
-                                                                  width: 9,
-                                                                  height: 9,
-                                                                  decoration:
-                                                                      BoxDecoration(
-                                                                    color: Colors
-                                                                        .white
-                                                                        .withValues(
-                                                                          alpha:
-                                                                              0.9,
-                                                                        ),
-                                                                    shape: BoxShape
-                                                                        .circle,
-                                                                  ),
-                                                                ),
-                                                              )
-                                                            : null)),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+                          child: PuzzleBoard(
+                            puzzle: _boardProxy,
+                            pets: _pets,
+                            crosses: allCrosses,
+                            wrongCrosses: _wrongCrosses,
+                            notes: _notes,
+                            skin: skin,
+                            colorTheme: theme,
+                            boardEpoch: _boardEpoch,
+                            petsPerRegion: _puzzle.petsPerUnit,
+                            errorCell: _errorCell,
+                            errorPulseId: _errorPulseId,
+                            hintTarget: _hintRevealed ? hint?.target : null,
+                            hintKind: _hintRevealed ? hint?.kind : null,
+                            hintHighlightCells:
+                                hint?.highlightCells ?? const <CellCoord>{},
+                            onSingleTap: _onSingleTap,
+                            onDoubleTap: _onDoubleTap,
+                            onSwipeStart: _onSwipeStart,
+                            onSwipeUpdate: _onSwipeUpdate,
+                            onSwipeEnd: () => _swipeActive = false,
                           ),
                         ),
                       ),
-                      if (_activeHint != null) ...<Widget>[
-                        const SizedBox(height: 8),
+                      if (hint != null) ...<Widget>[
+                        const SizedBox(height: 10),
                         HintCard(
-                          hint: _activeHint!,
+                          hint: hint,
+                          isNudgeOnly: !_hintRevealed,
+                          onReveal: () => setState(() => _hintRevealed = true),
                           onClose: () => setState(_clearHint),
                         ),
                       ],

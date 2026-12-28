@@ -30,6 +30,7 @@ class PuzzleBoard extends StatefulWidget {
     this.hintKind,
     this.hintHighlightCells = const <CellCoord>{},
     this.pingCell,
+    this.petsPerRegion = 1,
     this.onSingleTap,
     this.onDoubleTap,
     this.onSwipeStart,
@@ -52,6 +53,7 @@ class PuzzleBoard extends StatefulWidget {
   final HintKind? hintKind;
   final Set<CellCoord> hintHighlightCells;
   final CellCoord? pingCell;
+  final int petsPerRegion;
   final bool Function(CellCoord coord)? onSingleTap;
   final void Function(CellCoord coord, {required bool revertLastCrossToggle})?
   onDoubleTap;
@@ -211,8 +213,14 @@ class _PuzzleBoardState extends State<PuzzleBoard>
 
   @override
   Widget build(BuildContext context) {
+    final regionPetCounts = <int, int>{};
+    for (final pet in widget.pets) {
+      final reg = widget.puzzle.regionAtCoord(pet);
+      regionPetCounts[reg] = (regionPetCounts[reg] ?? 0) + 1;
+    }
     final completedRegions = <int>{
-      for (final pet in widget.pets) widget.puzzle.regionAtCoord(pet),
+      for (final e in regionPetCounts.entries)
+        if (e.value >= widget.petsPerRegion) e.key,
     };
 
     return Stack(
@@ -287,6 +295,8 @@ class _PuzzleBoardState extends State<PuzzleBoard>
         PetTrackerTab(
           regionCount: widget.puzzle.size,
           completedRegions: completedRegions,
+          regionPetCounts: regionPetCounts,
+          petsPerRegion: widget.petsPerRegion,
           skin: widget.skin,
           colorTheme: widget.colorTheme,
         ),

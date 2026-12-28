@@ -13,12 +13,16 @@ class PetTrackerTab extends StatelessWidget {
     required this.completedRegions,
     required this.skin,
     this.colorTheme = AppThemes.cream,
+    this.regionPetCounts,
+    this.petsPerRegion = 1,
   });
 
   final int regionCount;
   final Set<int> completedRegions;
   final PetSkin skin;
   final AppColorTheme colorTheme;
+  final Map<int, int>? regionPetCounts;
+  final int petsPerRegion;
 
   /// Exact icon size for a given [regionCount], shared with [PuzzleBoard]
   /// so the tab never overlaps the top row of colored tiles.
@@ -65,6 +69,8 @@ class PetTrackerTab extends StatelessWidget {
             _TrackerSlot(
               regionId: orderedRegions[i],
               isCompleted: completedRegions.contains(orderedRegions[i]),
+              petCount: regionPetCounts?[orderedRegions[i]] ?? 0,
+              petsPerRegion: petsPerRegion,
               size: iconSize,
               skin: skin,
               colorTheme: colorTheme,
@@ -80,6 +86,8 @@ class _TrackerSlot extends StatelessWidget {
   const _TrackerSlot({
     required this.regionId,
     required this.isCompleted,
+    this.petCount = 0,
+    this.petsPerRegion = 1,
     required this.size,
     required this.skin,
     required this.colorTheme,
@@ -87,6 +95,8 @@ class _TrackerSlot extends StatelessWidget {
 
   final int regionId;
   final bool isCompleted;
+  final int petCount;
+  final int petsPerRegion;
   final double size;
   final PetSkin skin;
   final AppColorTheme colorTheme;
@@ -98,21 +108,50 @@ class _TrackerSlot extends StatelessWidget {
       return SizedBox(
         width: size,
         height: size,
-        child: skin.hasCustomHead
-            ? Center(
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: <Widget>[
+            skin.hasCustomHead
+                ? Container(
+                    width: size * 0.72,
+                    height: size * 0.72,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(size * 0.24),
+                    ),
+                  )
+                : SvgPicture.asset(
+                    skin.silhouetteAsset,
+                    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                  ),
+            if (petsPerRegion > 1 && petCount > 0)
+              Positioned(
+                right: -1,
+                bottom: -1,
                 child: Container(
-                  width: size * 0.72,
-                  height: size * 0.72,
+                  width: 11,
+                  height: 11,
                   decoration: BoxDecoration(
                     color: color,
-                    borderRadius: BorderRadius.circular(size * 0.24),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.2),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$petCount',
+                      style: const TextStyle(
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1,
+                      ),
+                    ),
                   ),
                 ),
-              )
-            : SvgPicture.asset(
-                skin.silhouetteAsset,
-                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
               ),
+          ],
+        ),
       );
     }
 
