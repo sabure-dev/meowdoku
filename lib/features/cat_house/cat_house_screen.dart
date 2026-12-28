@@ -19,6 +19,8 @@ class _HouseCatSpriteSet {
     required this.walkA,
     this.walkB,
     this.strut,
+    this.stroll,
+    this.crouch,
     required this.hop,
     required this.sit,
     required this.sleep,
@@ -27,6 +29,8 @@ class _HouseCatSpriteSet {
   final String walkA;
   final String? walkB;
   final String? strut;
+  final String? stroll;
+  final String? crouch;
   final String hop;
   final String sit;
   final String sleep;
@@ -35,6 +39,8 @@ class _HouseCatSpriteSet {
     walkA,
     ?walkB,
     ?strut,
+    ?stroll,
+    ?crouch,
     hop,
     sit,
     sleep,
@@ -51,6 +57,10 @@ class _HouseCatSpriteSet {
 
   static const _HouseCatSpriteSet apricot = _HouseCatSpriteSet(
     walkA: 'assets/icons/house_apricot_walk_a.png',
+    walkB: 'assets/icons/house_apricot_walk_b.png',
+    strut: 'assets/icons/house_apricot_strut.png',
+    stroll: 'assets/icons/house_apricot_stroll.png',
+    crouch: 'assets/icons/house_apricot_crouch.png',
     hop: 'assets/icons/house_apricot_hop.png',
     sit: 'assets/icons/house_apricot_sit.png',
     sleep: 'assets/icons/house_apricot_sleep.png',
@@ -58,6 +68,10 @@ class _HouseCatSpriteSet {
 
   static const _HouseCatSpriteSet calico = _HouseCatSpriteSet(
     walkA: 'assets/icons/house_calico_walk_a.png',
+    walkB: 'assets/icons/house_calico_walk_b.png',
+    strut: 'assets/icons/house_calico_strut.png',
+    stroll: 'assets/icons/house_calico_stroll.png',
+    crouch: 'assets/icons/house_calico_crouch.png',
     hop: 'assets/icons/house_calico_hop.png',
     sit: 'assets/icons/house_calico_sit.png',
     sleep: 'assets/icons/house_calico_sleep.png',
@@ -65,6 +79,10 @@ class _HouseCatSpriteSet {
 
   static const _HouseCatSpriteSet british = _HouseCatSpriteSet(
     walkA: 'assets/icons/house_british_walk_a.png',
+    walkB: 'assets/icons/house_british_walk_b.png',
+    strut: 'assets/icons/house_british_strut.png',
+    stroll: 'assets/icons/house_british_stroll.png',
+    crouch: 'assets/icons/house_british_crouch.png',
     hop: 'assets/icons/house_british_hop.png',
     sit: 'assets/icons/house_british_sit.png',
     sleep: 'assets/icons/house_british_sleep.png',
@@ -930,6 +948,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                     final stretch = sin(p.walkPhase * 1.4) * 0.028;
                     scaleX = 1.0 - stretch * 0.6;
                     scaleY = 1.0 + stretch;
+                  } else if (chasingLaser &&
+                      !p.isMoving &&
+                      spriteSet?.crouch != null) {
+                    // Cute playful butt-wiggle crouch locking onto the laser!
+                    bobY = 0;
+                    tilt = sin(phase * 5.0) * 0.032;
+                    scaleX = 1.0 + sin(phase * 5.0) * 0.028;
+                    scaleY = 1.0 - sin(phase * 5.0) * 0.024;
                   } else {
                     final breath = sin(phase * 1.5) * 0.028;
                     bobY = 0;
@@ -946,14 +972,19 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                     } else if (p.hop > 0.025 ||
                         (chasingLaser && p.isMoving)) {
                       asset = spriteSet.hop;
+                    } else if (chasingLaser &&
+                        !p.isMoving &&
+                        spriteSet.crouch != null) {
+                      asset = spriteSet.crouch!;
                     } else if (p.isMoving) {
                       if (spriteSet.walkB != null && spriteSet.strut != null) {
-                        // Smooth 4-beat stroll: walkA -> walkB -> strut -> walkB!
+                        // Smooth 4-beat stroll: walkA -> walkB -> strut -> stroll/walkB!
                         final beat = (p.walkPhase / 1.25).floor().abs() % 4;
                         asset = switch (beat) {
                           0 => spriteSet.walkA,
+                          1 => spriteSet.walkB!,
                           2 => spriteSet.strut!,
-                          _ => spriteSet.walkB!,
+                          _ => spriteSet.stroll ?? spriteSet.walkB!,
                         };
                       } else {
                         // Single-stride sheet: lively bouncy walkA gait!
