@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'pet_skin.dart';
 
-/// Renders either the active [PetSkin] SVG head or an uploaded custom photo.
+/// Renders the active [PetSkin] head (raster PNG, vector SVG, or custom photo).
 class PetHeadWidget extends StatelessWidget {
   const PetHeadWidget({
     super.key,
@@ -26,6 +26,15 @@ class PetHeadWidget extends StatelessWidget {
           fit: BoxFit.cover,
           gaplessPlayback: true,
         ),
+      );
+    }
+    if (skin.headAsset.toLowerCase().endsWith('.png')) {
+      return Image.asset(
+        skin.headAsset,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
       );
     }
     return SvgPicture.asset(

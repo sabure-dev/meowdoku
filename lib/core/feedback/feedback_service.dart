@@ -208,9 +208,18 @@ class FeedbackService {
     _vibrate(durationMs: 12);
   }
 
+  static String _voiceForSkin(String skinId) {
+    if (_voicedPets.contains(skinId)) return skinId;
+    return switch (skinId) {
+      'calico' => 'ginger_cat',
+      'british' => 'owl',
+      _ => 'cat',
+    };
+  }
+
   /// Gentle one-shot preview of a pet's unique voice inside the collection.
   void previewPetVoice(String skinId) {
-    final pet = _voicedPets.contains(skinId) ? skinId : 'cat';
+    final pet = _voiceForSkin(skinId);
     _playSfx('sfx_pet_${pet}_3.wav', gain: 0.9);
     _vibrate(durationMs: 18);
   }
@@ -218,7 +227,7 @@ class FeedbackService {
   void placePetSuccess({int streak = 1, String skinId = 'cat'}) {
     ensureMusicPlaying();
     final step = ((streak - 1) % 6) + 1;
-    final pet = _voicedPets.contains(skinId) ? skinId : 'cat';
+    final pet = _voiceForSkin(skinId);
     _playSfx('sfx_pet_${pet}_$step.wav', gain: 1.0);
     _vibrate(durationMs: 32);
   }

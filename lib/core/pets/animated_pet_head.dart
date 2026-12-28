@@ -32,30 +32,6 @@ class _PetEyeSpec {
   final double lidWidth;
 
   static _PetEyeSpec? forSkinId(String id) => switch (id) {
-    'cat' => const _PetEyeSpec(
-      leftCenter: Offset(33.5, 54.0),
-      rightCenter: Offset(66.5, 54.0),
-      coverRadius: 10.1,
-      coverColor: Color(0xFFFFFFFF),
-      pupilRadius: 6.7,
-      pupilColor: Color(0xFF231D29),
-      irisColor: Color(0xFF493954),
-      gazeX: 2.8,
-      gazeY: 1.6,
-      lidWidth: 6.2,
-    ),
-    'ginger_cat' => const _PetEyeSpec(
-      leftCenter: Offset(33.5, 54.0),
-      rightCenter: Offset(66.5, 54.0),
-      coverRadius: 9.2,
-      coverColor: Color(0xFFF7AC4E),
-      pupilRadius: 7.3,
-      pupilColor: Color(0xFF3B2112),
-      irisColor: Color(0xFF6E4125),
-      gazeX: 2.1,
-      gazeY: 1.5,
-      lidWidth: 6.2,
-    ),
     'corgi' => const _PetEyeSpec(
       leftCenter: Offset(35.0, 51.0),
       rightCenter: Offset(65.0, 51.0),

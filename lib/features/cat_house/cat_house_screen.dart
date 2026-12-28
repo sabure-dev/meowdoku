@@ -711,6 +711,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                                     const Color(
                                                                       0xFFF2A44D,
                                                                     ),
+                                                                  'calico' =>
+                                                                    const Color(
+                                                                      0xFFE3B994,
+                                                                    ),
+                                                                  'british' =>
+                                                                    const Color(
+                                                                      0xFF838A96,
+                                                                    ),
                                                                   'corgi' =>
                                                                     const Color(
                                                                       0xFFE4A25E,

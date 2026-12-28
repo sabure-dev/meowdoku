@@ -107,7 +107,7 @@ class PetSkins {
     lifeLabel: 'рыбки',
     emptyTitle: 'Рыбки закончились',
     refillLabel: 'Продолжить (+3 рыбки)',
-    headAsset: 'assets/icons/cat_head.svg',
+    headAsset: 'assets/icons/cat_tuxedo.png',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
     lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
@@ -122,13 +122,43 @@ class PetSkins {
     lifeLabel: 'рыбки',
     emptyTitle: 'Рыбки закончились',
     refillLabel: 'Продолжить (+3 рыбки)',
-    headAsset: 'assets/icons/ginger_cat_head.svg',
+    headAsset: 'assets/icons/cat_apricot.png',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
     lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
     ruleOnePerColor: '1 котик на\nцвет',
     ruleOnePerLine: '1 котик на\nстроку и\nстолбец',
     ruleNoTouching: 'Котики не\nмогут\nкасаться',
+  );
+
+  static const PetSkin calico = PetSkin(
+    id: 'calico',
+    displayName: 'Трёхцветная',
+    lifeLabel: 'рыбки',
+    emptyTitle: 'Рыбки закончились',
+    refillLabel: 'Продолжить (+3 рыбки)',
+    headAsset: 'assets/icons/cat_calico.png',
+    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
+    lifeActiveAsset: 'assets/icons/fish_life.svg',
+    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
+    ruleOnePerColor: '1 кошечка\nна цвет',
+    ruleOnePerLine: '1 кошечка\nна строку и\nстолбец',
+    ruleNoTouching: 'Кошечки не\nмогут\nкасаться',
+  );
+
+  static const PetSkin british = PetSkin(
+    id: 'british',
+    displayName: 'Британец',
+    lifeLabel: 'рыбки',
+    emptyTitle: 'Рыбки закончились',
+    refillLabel: 'Продолжить (+3 рыбки)',
+    headAsset: 'assets/icons/cat_british.png',
+    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
+    lifeActiveAsset: 'assets/icons/fish_life.svg',
+    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
+    ruleOnePerColor: '1 британец\nна цвет',
+    ruleOnePerLine: '1 британец\nна строку и\nстолбец',
+    ruleNoTouching: 'Британцы не\nмогут\nкасаться',
   );
 
   static const PetSkin corgi = PetSkin(
@@ -224,6 +254,8 @@ class PetSkins {
   static const List<PetSkin> all = <PetSkin>[
     cat,
     gingerCat,
+    calico,
+    british,
     corgi,
     bunny,
     capybara,
