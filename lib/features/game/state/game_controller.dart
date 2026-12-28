@@ -296,6 +296,38 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applies a full remote board state snapshot (for Co-op undo/redo/restart).
+  void applyRemoteSession(SavedLevelSession snapshot) {
+    if (snapshot.levelId != _puzzle.id) return;
+    _grid = _emptyGrid(_puzzle.size);
+    for (final c in snapshot.manualCrosses) {
+      if (_puzzle.isInBounds(c.row, c.col)) {
+        _grid[c.row][c.col] = _grid[c.row][c.col].copyWith(manualCross: true);
+      }
+    }
+    for (final c in snapshot.wrongCrosses) {
+      if (_puzzle.isInBounds(c.row, c.col)) {
+        _grid[c.row][c.col] = _grid[c.row][c.col].copyWith(wrongCross: true);
+      }
+    }
+    for (final p in snapshot.pets) {
+      if (_puzzle.isInBounds(p.row, p.col)) {
+        _grid[p.row][p.col] = _grid[p.row][p.col].copyWith(hasPet: true);
+      }
+    }
+    _lives = snapshot.lives.clamp(1, maxLives);
+    _score = snapshot.score;
+    _mistakes = snapshot.mistakes;
+    _streak = snapshot.streak;
+    _status = GameStatus.playing;
+    _errorCell = null;
+    _activeHint = null;
+    _rebuildAutoCrosses();
+    _recomputeConflicts();
+    _checkWin();
+    notifyListeners();
+  }
+
   /// Double tap handler: places or removes a pet on [coord].
   ///
   /// When [revertLastCrossToggle] is true, collapses the preceding single-tap

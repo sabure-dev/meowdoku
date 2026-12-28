@@ -15,6 +15,7 @@ import '../../game/presentation/widgets/lives_pill.dart';
 import '../../game/presentation/widgets/puzzle_board.dart';
 import '../../game/presentation/widgets/rules_banner.dart';
 import '../../game/state/game_controller.dart';
+import '../../game/state/saved_level_session.dart';
 import '../../profile/avatar_frame.dart';
 import '../../settings/app_settings_controller.dart';
 import '../../settings/settings_sheet.dart';
@@ -131,6 +132,21 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     );
   }
 
+  void _broadcastFullBoard({String? toast}) {
+    if (_room.mode != RoomMode.coop) return;
+    widget.repository.sendCoopMove(
+      _room.code,
+      CoopMoveEvent(
+        row: 0,
+        col: 0,
+        kind: CoopMoveKind.syncBoard,
+        senderId: widget.repository.currentUserId ?? '',
+        senderName: toast ?? widget.settings.profileName,
+        boardState: _controller.exportSession().toJson(),
+      ),
+    );
+  }
+
   void _applyRemoteMove(CoopMoveEvent move) {
     final coord = CellCoord(move.row, move.col);
     _applyingRemote = true;
@@ -148,6 +164,12 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
         _controller.setManualCross(coord, move.value ?? true);
       case CoopMoveKind.toggleCross:
         _controller.toggleCross(coord);
+      case CoopMoveKind.syncBoard:
+        final raw = move.boardState;
+        if (raw != null) {
+          _controller.applyRemoteSession(SavedLevelSession.fromJson(raw));
+          _coopToast = move.senderName;
+        }
     }
     _applyingRemote = false;
 
@@ -243,7 +265,12 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
         ],
       ),
     );
-    if (confirmed == true) _controller.restart();
+    if (confirmed == true) {
+      _controller.restart();
+      _broadcastFullBoard(
+        toast: '${widget.settings.profileName} начал(а) заново',
+      );
+    }
   }
 
   void _onBoardChanged() {
@@ -520,8 +547,18 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         GameToolbar(
                           canUndo: _controller.canUndo,
                           canRedo: _controller.canRedo,
-                          onUndo: _controller.undo,
-                          onRedo: _controller.redo,
+                          onUndo: () {
+                            _controller.undo();
+                            _broadcastFullBoard(
+                              toast: '${widget.settings.profileName} отменил(а) ход',
+                            );
+                          },
+                          onRedo: () {
+                            _controller.redo();
+                            _broadcastFullBoard(
+                              toast: '${widget.settings.profileName} повторил(а) ход',
+                            );
+                          },
                           onHint: _controller.requestHint,
                           onRestart: _confirmRestart,
                         ),

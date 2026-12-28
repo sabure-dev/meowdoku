@@ -174,7 +174,7 @@ class MultiplayerRoom {
 }
 
 /// Action broadcast between players in Co-op mode.
-enum CoopMoveKind { placePet, removePet, toggleCross, setCross }
+enum CoopMoveKind { placePet, removePet, toggleCross, setCross, syncBoard }
 
 class CoopMoveEvent {
   const CoopMoveEvent({
@@ -184,6 +184,7 @@ class CoopMoveEvent {
     required this.senderId,
     required this.senderName,
     this.value,
+    this.boardState,
   });
 
   factory CoopMoveEvent.fromMap(Map<String, Object?> map) {
@@ -192,13 +193,17 @@ class CoopMoveEvent {
       (k) => k.name == kindStr,
       orElse: () => CoopMoveKind.toggleCross,
     );
+    final rawState = map['boardState'];
     return CoopMoveEvent(
-      row: map['row']! as int,
-      col: map['col']! as int,
+      row: map['row'] as int? ?? 0,
+      col: map['col'] as int? ?? 0,
       kind: kind,
       senderId: map['senderId'] as String? ?? '',
       senderName: map['senderName'] as String? ?? 'Друг',
       value: map['value'] as bool?,
+      boardState: rawState is Map
+          ? Map<String, Object?>.from(rawState)
+          : null,
     );
   }
 
@@ -211,6 +216,9 @@ class CoopMoveEvent {
   /// Desired boolean state for [CoopMoveKind.setCross] (`true` = X, `false` = empty).
   final bool? value;
 
+  /// Full board snapshot for [CoopMoveKind.syncBoard] (used by undo/redo/restart).
+  final Map<String, Object?>? boardState;
+
   Map<String, Object?> toMap() => <String, Object?>{
     'row': row,
     'col': col,
@@ -218,5 +226,6 @@ class CoopMoveEvent {
     'senderId': senderId,
     'senderName': senderName,
     'value': ?value,
+    'boardState': ?boardState,
   };
 }
