@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:meowdoku/app/theme/app_theme.dart';
 import 'package:meowdoku/core/storage/app_progress_store.dart';
 import 'package:meowdoku/features/game/domain/domain.dart';
@@ -180,5 +181,39 @@ void main() {
     expect(expired.currentStreak, 0);
     expect(expired.bestStreak, 4);
     expired.dispose();
+  });
+
+  test('Daily challenge and multiplayer completions maintain daily streak',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final yesterday = AppSettingsController.dateKey(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    final daily = AppSettingsController(
+      initial: SavedProgress(
+        dailyStreak: 2,
+        bestStreak: 2,
+        lastPlayedDate: yesterday,
+      ),
+    );
+    await daily.recordDailyCompleted(levelScore: 100);
+    expect(daily.currentStreak, 3);
+    expect(daily.dailyCompletedToday, isTrue);
+    expect(daily.playedToday, isTrue);
+    daily.dispose();
+
+    final mp = AppSettingsController(
+      initial: SavedProgress(
+        dailyStreak: 5,
+        bestStreak: 5,
+        lastPlayedDate: yesterday,
+      ),
+    );
+    await mp.recordMultiplayerCompleted(campaignLevelId: 1, earnedScore: 80);
+    expect(mp.currentStreak, 6);
+    expect(mp.playedToday, isTrue);
+    expect(mp.isLevelCompleted(1), isTrue);
+    mp.dispose();
   });
 }

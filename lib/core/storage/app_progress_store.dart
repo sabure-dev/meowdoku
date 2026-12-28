@@ -24,6 +24,7 @@ class SavedProgress {
     this.dailyStreak = 0,
     this.bestStreak = 0,
     this.lastPlayedDate,
+    this.lastDailyDate,
     this.profileName = 'Игрок',
     this.profileAvatarSkinId = 'cat',
     this.profileAvatarB64,
@@ -50,6 +51,7 @@ class SavedProgress {
   final int dailyStreak;
   final int bestStreak;
   final String? lastPlayedDate;
+  final String? lastDailyDate;
   final String profileName;
   final String profileAvatarSkinId;
   final String? profileAvatarB64;
@@ -80,6 +82,7 @@ class AppProgressStore {
   static const String _kDailyStreak = 'daily_streak';
   static const String _kBestStreak = 'best_streak';
   static const String _kLastPlayedDate = 'last_played_date';
+  static const String _kLastDailyDate = 'last_daily_date';
   static const String _kProfileName = 'profile_name';
   static const String _kProfileAvatarSkin = 'profile_avatar_skin';
   static const String _kProfileAvatarB64 = 'profile_avatar_b64';
@@ -127,6 +130,7 @@ class AppProgressStore {
       dailyStreak: prefs.getInt(_kDailyStreak) ?? 0,
       bestStreak: prefs.getInt(_kBestStreak) ?? 0,
       lastPlayedDate: prefs.getString(_kLastPlayedDate),
+      lastDailyDate: prefs.getString(_kLastDailyDate),
       profileName: prefs.getString(_kProfileName) ?? 'Игрок',
       profileAvatarSkinId: prefs.getString(_kProfileAvatarSkin) ?? 'cat',
       profileAvatarB64: prefs.getString(_kProfileAvatarB64),
@@ -143,6 +147,7 @@ class AppProgressStore {
     required int dailyStreak,
     required int bestStreak,
     String? lastPlayedDate,
+    String? lastDailyDate,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
@@ -161,6 +166,9 @@ class AppProgressStore {
     await prefs.setInt(_kBestStreak, bestStreak);
     if (lastPlayedDate != null) {
       await prefs.setString(_kLastPlayedDate, lastPlayedDate);
+    }
+    if (lastDailyDate != null) {
+      await prefs.setString(_kLastDailyDate, lastDailyDate);
     }
   }
 
@@ -234,5 +242,6 @@ class AppProgressStore {
     await prefs.remove(_kTotalScore);
     await prefs.remove(_kLastLevel);
     await prefs.remove(_kSavedSessions);
+    await prefs.remove(_kLastDailyDate);
   }
 }

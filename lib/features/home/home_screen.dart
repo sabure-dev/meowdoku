@@ -18,6 +18,7 @@ class HomeScreen extends StatelessWidget {
     required this.onContinue,
     required this.onOpenLevels,
     required this.onPlayRandom,
+    this.onOpenDaily,
     this.onOpenOnline,
   });
 
@@ -26,6 +27,7 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onContinue;
   final VoidCallback onOpenLevels;
   final VoidCallback onPlayRandom;
+  final VoidCallback? onOpenDaily;
   final VoidCallback? onOpenOnline;
 
   @override
@@ -256,8 +258,21 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (onOpenOnline != null) ...<Widget>[
+                      if (onOpenDaily != null) ...<Widget>[
                         const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: _DailyChallengeButton(
+                            completed: settings.dailyCompletedToday,
+                            surfaceColor: theme.surface,
+                            textColor: theme.textPrimary,
+                            accentColor: theme.accent,
+                            onTap: onOpenDaily!,
+                          ),
+                        ),
+                      ],
+                      if (onOpenOnline != null) ...<Widget>[
+                        const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
                           child: _SecondaryCardButton(
@@ -371,6 +386,88 @@ class _StreakStat extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _DailyChallengeButton extends StatelessWidget {
+  const _DailyChallengeButton({
+    required this.completed,
+    required this.surfaceColor,
+    required this.textColor,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  final bool completed;
+  final Color surfaceColor;
+  final Color textColor;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final size = switch (now.weekday) {
+      DateTime.monday || DateTime.tuesday => 6,
+      DateTime.wednesday || DateTime.thursday => 7,
+      DateTime.friday || DateTime.saturday => 8,
+      _ => 9,
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        color: completed ? const Color(0xFFE7F2E2) : surfaceColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: completed
+              ? const Color(0xFF5D9E4E)
+              : accentColor.withValues(alpha: 0.45),
+          width: 1.5,
+        ),
+        boxShadow: AppTheme.subtleShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  completed
+                      ? Icons.check_circle_rounded
+                      : Icons.calendar_today_rounded,
+                  size: 20,
+                  color: completed ? const Color(0xFF5D9E4E) : accentColor,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    completed
+                        ? 'Ежедневный челлендж пройден!'
+                        : 'Ежедневный челлендж • $size×$size',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+                if (!completed)
+                  const Icon(
+                    Icons.local_fire_department_rounded,
+                    size: 18,
+                    color: Color(0xFFFF7A18),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

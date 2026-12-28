@@ -18,6 +18,7 @@ create index if not exists idx_profiles_score on public.profiles (total_score de
 create table if not exists public.friendships (
   user_id uuid not null references public.profiles (id) on delete cascade,
   friend_id uuid not null references public.profiles (id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
   created_at timestamptz not null default now(),
   primary key (user_id, friend_id),
   check (user_id <> friend_id)
@@ -30,6 +31,7 @@ create table if not exists public.rooms (
   mode text not null check (mode in ('coop', 'versus')),
   host_id uuid not null references public.profiles (id) on delete cascade,
   puzzle_json jsonb not null,
+  campaign_level_id integer,
   status text not null default 'waiting' check (status in ('waiting', 'playing', 'finished')),
   winner_id uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default now()
@@ -56,7 +58,7 @@ create index if not exists idx_room_players_user on public.room_players (user_id
 
 -- Explicit Data API grants
 grant select, insert, update on public.profiles to authenticated;
-grant select, insert on public.friendships to authenticated;
+grant select, insert, update, delete on public.friendships to authenticated;
 grant select, insert, update on public.rooms to authenticated;
 grant select, insert, update on public.room_players to authenticated;
 
@@ -92,6 +94,17 @@ drop policy if exists "friendships_insert_own" on public.friendships;
 create policy "friendships_insert_own" on public.friendships
   for insert to authenticated
   with check ((select auth.uid()) = user_id);
+
+drop policy if exists "friendships_update_recipient" on public.friendships;
+create policy "friendships_update_recipient" on public.friendships
+  for update to authenticated
+  using ((select auth.uid()) = friend_id)
+  with check ((select auth.uid()) = friend_id and status = 'accepted');
+
+drop policy if exists "friendships_delete_participant" on public.friendships;
+create policy "friendships_delete_participant" on public.friendships
+  for delete to authenticated
+  using ((select auth.uid()) = user_id or (select auth.uid()) = friend_id);
 
 -- Rooms policies (only host or participants may update room status/winner)
 drop policy if exists "rooms_select_all" on public.rooms;

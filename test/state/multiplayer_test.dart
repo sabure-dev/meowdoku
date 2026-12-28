@@ -4,7 +4,7 @@ import 'package:meowdoku/features/multiplayer/local_demo_multiplayer_repository.
 import 'package:meowdoku/features/multiplayer/models/mp_models.dart';
 
 void main() {
-  test('LocalDemoMultiplayerRepository handles friends, leaderboard and rooms',
+  test('LocalDemoMultiplayerRepository handles friend requests, campaign rooms and leaderboard',
       () async {
     final repo = LocalDemoMultiplayerRepository();
     final me = await repo.ensureSignedIn(
@@ -17,23 +17,61 @@ void main() {
     );
     expect(me.friendCode, startsWith('MEOW-'));
 
+    // Incoming demo request from Max can be accepted.
+    var relations = await repo.fetchFriendRelations();
+    final incoming = relations.firstWhere(
+      (r) => r.status == FriendRelationStatus.pendingIncoming,
+    );
+    await repo.acceptFriend(incoming.profile.id);
+    relations = await repo.fetchFriendRelations();
+    expect(
+      relations
+          .firstWhere((r) => r.profile.id == incoming.profile.id)
+          .status,
+      FriendRelationStatus.accepted,
+    );
+
+    // Sending request by code creates pendingOutgoing, then removable.
     final added = await repo.addFriendByCode('MEOW-5555');
     expect(added, isNotNull);
-
-    final friends = await repo.fetchFriends();
-    expect(friends.any((f) => f.friendCode == 'MEOW-5555'), isTrue);
+    await repo.removeFriend(added!.id);
+    relations = await repo.fetchFriendRelations();
+    expect(relations.any((r) => r.profile.id == added.id), isFalse);
 
     final global = await repo.fetchLeaderboard(friendsOnly: false);
     expect(global.first.totalScore >= global.last.totalScore, isTrue);
 
-    final friendsBoard = await repo.fetchLeaderboard(friendsOnly: true);
-    expect(friendsBoard.any((p) => p.isMe), isTrue);
+    // Sequential campaign room advances to next level cleanly.
+    final p1 = PuzzleGenerator().generate(id: 1, size: 5);
+    final p2 = PuzzleGenerator().generate(id: 2, size: 5);
+    final room = await repo.createRoom(
+      mode: RoomMode.coop,
+      puzzle: p1,
+      campaignLevelId: 1,
+    );
+    expect(room.campaignLevelId, 1);
 
-    final puzzle = PuzzleGenerator().generate(id: 99, size: 5);
-    final room = await repo.createRoom(mode: RoomMode.versus, puzzle: puzzle);
-    expect(room.code, isNotEmpty);
-    expect(room.players.length, 2);
+    final nextRoom = await repo.advanceCampaignRoom(
+      roomCode: room.code,
+      nextLevelId: 2,
+      nextPuzzle: p2,
+    );
+    expect(nextRoom.campaignLevelId, 2);
+    expect(nextRoom.status, RoomStatus.playing);
 
     await repo.disposeRoom(room.code);
+  });
+
+  test('DailyChallenge generates identical valid unique puzzle for same date',
+      () {
+    final day = DateTime(2026, 12, 28);
+    final a = DailyChallenge.forDate(day);
+    final b = DailyChallenge.forDate(day);
+
+    expect(a.id, b.id);
+    expect(a.regions, b.regions);
+    expect(a.solution, b.solution);
+    expect(PuzzleSolver.hasUniqueSolution(a.regions), isTrue);
+    expect(PuzzleRules.isSolved(a, a.solutionCoords), isTrue);
   });
 }

@@ -23,11 +23,13 @@ class MultiplayerGameScreen extends StatefulWidget {
     required this.room,
     required this.repository,
     required this.settings,
+    this.campaignLevels = const <Puzzle>[],
   });
 
   final MultiplayerRoom room;
   final MultiplayerRepository repository;
   final AppSettingsController settings;
+  final List<Puzzle> campaignLevels;
 
   @override
   State<MultiplayerGameScreen> createState() => _MultiplayerGameScreenState();
@@ -58,7 +60,14 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
 
     _roomSub = widget.repository.watchRoom(_room.code).listen((updated) {
       if (!mounted) return;
+      final levelAdvanced =
+          updated.campaignLevelId != null &&
+          updated.campaignLevelId != _room.campaignLevelId;
       setState(() => _room = updated);
+      if (levelAdvanced) {
+        _syncToNewPuzzle(updated.puzzle);
+        return;
+      }
       if (updated.status == RoomStatus.finished && !_resultShown) {
         _showFinishDialog();
       }
@@ -108,6 +117,40 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     if (mounted) setState(() {});
   }
 
+  void _syncToNewPuzzle(Puzzle puzzle) {
+    _resultShown = false;
+    _coopToast = null;
+    _stopwatch
+      ..reset()
+      ..start();
+    _applyingRemote = true;
+    _controller.loadPuzzle(puzzle, resetScore: false);
+    _applyingRemote = false;
+    if (mounted) setState(() {});
+  }
+
+  Puzzle? _nextCampaignPuzzle() {
+    final curId = _room.campaignLevelId;
+    if (curId == null || widget.campaignLevels.isEmpty) return null;
+    final idx = widget.campaignLevels.indexWhere((p) => p.id == curId);
+    if (idx < 0 || idx + 1 >= widget.campaignLevels.length) return null;
+    return widget.campaignLevels[idx + 1];
+  }
+
+  Future<void> _goToNextCampaignLevel(BuildContext dialogContext) async {
+    final nextPuzzle = _nextCampaignPuzzle();
+    if (nextPuzzle == null) return;
+    Navigator.of(dialogContext).pop();
+    final updated = await widget.repository.advanceCampaignRoom(
+      roomCode: _room.code,
+      nextLevelId: nextPuzzle.id,
+      nextPuzzle: nextPuzzle,
+    );
+    if (!mounted) return;
+    setState(() => _room = updated);
+    _syncToNewPuzzle(updated.puzzle);
+  }
+
   void _onBoardChanged() {
     if (_controller.errorCell != null) {
       _errorClearTimer?.cancel();
@@ -127,10 +170,26 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
       );
       if (finished && !_resultShown) {
         _stopwatch.stop();
+        _recordWinAndSync();
         _showFinishDialog();
       }
     }
     if (mounted) setState(() {});
+  }
+
+  Future<void> _recordWinAndSync() async {
+    await widget.settings.recordMultiplayerCompleted(
+      campaignLevelId: _room.campaignLevelId,
+      earnedScore: _controller.score,
+    );
+    await widget.repository.syncProfile(
+      nickname: widget.settings.profileName,
+      avatarSkinId: widget.settings.profileAvatarSkinId,
+      frameId: widget.settings.profileFrame.name,
+      totalScore: widget.settings.totalScore,
+      completedCount: widget.settings.completedLevels.length,
+      dailyStreak: widget.settings.currentStreak,
+    );
   }
 
   String _formatElapsed(int ms) {
@@ -144,6 +203,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     _resultShown = true;
     final meId = widget.repository.currentUserId;
     final won = _room.mode == RoomMode.coop || _room.winnerId == meId;
+    final nextPuzzle = _nextCampaignPuzzle();
 
     await showDialog<void>(
       context: context,
@@ -163,17 +223,22 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
           textAlign: TextAlign.center,
         ),
         actions: <Widget>[
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: widget.settings.activeTheme.accent,
-              foregroundColor: Colors.white,
-            ),
+          TextButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
               Navigator.of(context).pop();
             },
             child: const Text('В меню онлайн'),
           ),
+          if (nextPuzzle != null)
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: widget.settings.activeTheme.accent,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => _goToNextCampaignLevel(dialogContext),
+              child: Text('Уровень ${nextPuzzle.id}'),
+            ),
         ],
       ),
     );
@@ -219,7 +284,9 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                             child: Column(
                               children: <Widget>[
                                 Text(
-                                  '${_room.mode.labelRu} • ${_room.code}',
+                                  _room.campaignLevelId != null
+                                      ? 'Ур. ${_room.campaignLevelId} • ${_room.mode.labelRu} • ${_room.code}'
+                                      : '${_room.mode.labelRu} • ${_room.code}',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,

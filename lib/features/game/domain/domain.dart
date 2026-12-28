@@ -1,3 +1,4 @@
+export 'daily_challenge.dart';
 export 'generator.dart';
 export 'hint_engine.dart';
 export 'logical_solver.dart';

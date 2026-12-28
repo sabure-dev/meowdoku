@@ -133,6 +133,20 @@ class RoomPlayerState {
   }
 }
 
+/// Status of a friendship edge relative to the current user.
+enum FriendRelationStatus { accepted, pendingIncoming, pendingOutgoing }
+
+/// Friend row paired with its request status.
+class FriendRelation {
+  const FriendRelation({
+    required this.profile,
+    required this.status,
+  });
+
+  final PlayerProfileSummary profile;
+  final FriendRelationStatus status;
+}
+
 /// Active Co-op or Versus room.
 class MultiplayerRoom {
   const MultiplayerRoom({
@@ -142,6 +156,7 @@ class MultiplayerRoom {
     required this.puzzle,
     required this.status,
     required this.players,
+    this.campaignLevelId,
     this.winnerId,
   });
 
@@ -151,6 +166,10 @@ class MultiplayerRoom {
   final Puzzle puzzle;
   final RoomStatus status;
   final List<RoomPlayerState> players;
+
+  /// Non-null when playing sequential campaign levels together.
+  final int? campaignLevelId;
+
   final String? winnerId;
 }
 

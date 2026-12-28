@@ -5,35 +5,38 @@ import '../game/domain/domain.dart';
 import 'models/mp_models.dart';
 import 'multiplayer_repository.dart';
 
-/// Local preview implementation used before Supabase URL/key are configured.
-///
-/// Lets the user immediately explore Friends, Leaderboards, Co-op and Versus
-/// Race UX with a friendly simulated teammate/rival.
+/// Local preview implementation used when Supabase credentials are not supplied.
 class LocalDemoMultiplayerRepository implements MultiplayerRepository {
   LocalDemoMultiplayerRepository();
 
   static const String _meId = 'local_me';
   PlayerProfileSummary? _me;
-  final List<PlayerProfileSummary> _friends = <PlayerProfileSummary>[
-    const PlayerProfileSummary(
-      id: 'demo_anna',
-      friendCode: 'MEOW-2048',
-      nickname: 'Аня',
-      avatarSkinId: 'ginger_cat',
-      frameId: 'sunset',
-      totalScore: 1480,
-      completedCount: 19,
-      dailyStreak: 7,
+  final List<FriendRelation> _relations = <FriendRelation>[
+    const FriendRelation(
+      profile: PlayerProfileSummary(
+        id: 'demo_anna',
+        friendCode: 'MEOW-2048',
+        nickname: 'Аня',
+        avatarSkinId: 'ginger_cat',
+        frameId: 'sunset',
+        totalScore: 1480,
+        completedCount: 19,
+        dailyStreak: 7,
+      ),
+      status: FriendRelationStatus.accepted,
     ),
-    const PlayerProfileSummary(
-      id: 'demo_max',
-      friendCode: 'MEOW-7712',
-      nickname: 'Макс',
-      avatarSkinId: 'corgi',
-      frameId: 'mint',
-      totalScore: 960,
-      completedCount: 12,
-      dailyStreak: 3,
+    const FriendRelation(
+      profile: PlayerProfileSummary(
+        id: 'demo_max',
+        friendCode: 'MEOW-7712',
+        nickname: 'Макс',
+        avatarSkinId: 'corgi',
+        frameId: 'mint',
+        totalScore: 960,
+        completedCount: 12,
+        dailyStreak: 3,
+      ),
+      status: FriendRelationStatus.pendingIncoming,
     ),
   ];
 
@@ -96,15 +99,15 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
   }
 
   @override
-  Future<List<PlayerProfileSummary>> fetchFriends() async {
-    return List<PlayerProfileSummary>.from(_friends);
+  Future<List<FriendRelation>> fetchFriendRelations() async {
+    return List<FriendRelation>.from(_relations);
   }
 
   @override
   Future<PlayerProfileSummary?> addFriendByCode(String code) async {
     final clean = code.trim().toUpperCase();
     if (clean.isEmpty || clean == 'MEOW-4821') return null;
-    if (_friends.any((f) => f.friendCode == clean)) return null;
+    if (_relations.any((r) => r.profile.friendCode == clean)) return null;
     final friend = PlayerProfileSummary(
       id: 'demo_${clean.toLowerCase()}',
       friendCode: clean,
@@ -115,17 +118,41 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
       completedCount: 7,
       dailyStreak: 2,
     );
-    _friends.add(friend);
+    _relations.add(
+      FriendRelation(
+        profile: friend,
+        status: FriendRelationStatus.pendingOutgoing,
+      ),
+    );
     return friend;
+  }
+
+  @override
+  Future<void> acceptFriend(String friendUserId) async {
+    final idx = _relations.indexWhere((r) => r.profile.id == friendUserId);
+    if (idx < 0) return;
+    _relations[idx] = FriendRelation(
+      profile: _relations[idx].profile,
+      status: FriendRelationStatus.accepted,
+    );
+  }
+
+  @override
+  Future<void> removeFriend(String friendUserId) async {
+    _relations.removeWhere((r) => r.profile.id == friendUserId);
   }
 
   @override
   Future<List<PlayerProfileSummary>> fetchLeaderboard({
     bool friendsOnly = false,
   }) async {
+    final accepted = _relations
+        .where((r) => r.status == FriendRelationStatus.accepted)
+        .map((r) => r.profile);
+
     final list = <PlayerProfileSummary>[
       ?_me,
-      ..._friends,
+      ...accepted,
       if (!friendsOnly) ...const <PlayerProfileSummary>[
         PlayerProfileSummary(
           id: 'demo_lisa',
@@ -156,6 +183,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
   Future<MultiplayerRoom> createRoom({
     required RoomMode mode,
     required Puzzle puzzle,
+    int? campaignLevelId,
   }) async {
     final me = _me!;
     final code = 'CAT${100 + Random().nextInt(900)}';
@@ -164,6 +192,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
       mode: mode,
       hostId: me.id,
       puzzle: puzzle,
+      campaignLevelId: campaignLevelId,
       status: RoomStatus.playing,
       players: <RoomPlayerState>[
         RoomPlayerState(
@@ -189,8 +218,46 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
     _rooms[code] = room;
     _roomStreams[code] = StreamController<MultiplayerRoom>.broadcast();
     _moveStreams[code] = StreamController<CoopMoveEvent>.broadcast();
+    _startDemoPacing(code, mode, puzzle);
+    return room;
+  }
 
-    // Friendly simulated teammate/rival pacing in local preview mode.
+  @override
+  Future<MultiplayerRoom> advanceCampaignRoom({
+    required String roomCode,
+    required int nextLevelId,
+    required Puzzle nextPuzzle,
+  }) async {
+    final current = _rooms[roomCode]!;
+    _botTimers.remove(roomCode)?.cancel();
+    final updated = MultiplayerRoom(
+      code: current.code,
+      mode: current.mode,
+      hostId: current.hostId,
+      puzzle: nextPuzzle,
+      campaignLevelId: nextLevelId,
+      status: RoomStatus.playing,
+      players: current.players
+          .map(
+            (p) => RoomPlayerState(
+              userId: p.userId,
+              nickname: p.nickname,
+              avatarSkinId: p.avatarSkinId,
+              frameId: p.frameId,
+              foundCount: 0,
+              totalPets: nextPuzzle.size,
+              mistakes: 0,
+            ),
+          )
+          .toList(growable: false),
+    );
+    _rooms[roomCode] = updated;
+    _roomStreams[roomCode]?.add(updated);
+    _startDemoPacing(roomCode, updated.mode, nextPuzzle);
+    return updated;
+  }
+
+  void _startDemoPacing(String code, RoomMode mode, Puzzle puzzle) {
     var botStep = 0;
     _botTimers[code] = Timer.periodic(const Duration(seconds: 7), (timer) {
       final current = _rooms[code];
@@ -229,6 +296,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
           mode: mode,
           hostId: current.hostId,
           puzzle: current.puzzle,
+          campaignLevelId: current.campaignLevelId,
           status: botWon ? RoomStatus.finished : current.status,
           winnerId: botWon ? 'demo_anna' : current.winnerId,
           players: players,
@@ -237,8 +305,6 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
       }
       botStep++;
     });
-
-    return room;
   }
 
   @override
@@ -289,6 +355,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
       mode: current.mode,
       hostId: current.hostId,
       puzzle: current.puzzle,
+      campaignLevelId: current.campaignLevelId,
       status: winner != null ? RoomStatus.finished : current.status,
       winnerId: winner,
       players: players,

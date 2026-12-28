@@ -125,31 +125,46 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
   }
 
   @override
-  Future<List<PlayerProfileSummary>> fetchFriends() async {
+  Future<List<FriendRelation>> fetchFriendRelations() async {
     final uid = currentUserId;
-    if (uid == null) return const <PlayerProfileSummary>[];
+    if (uid == null) return const <FriendRelation>[];
 
     final rows = await _client
         .from('friendships')
-        .select('user_id, friend_id')
+        .select('user_id, friend_id, status')
         .or('user_id.eq.$uid,friend_id.eq.$uid');
 
-    final ids = <String>{};
+    if (rows.isEmpty) return const <FriendRelation>[];
+
+    final statusByOther = <String, FriendRelationStatus>{};
     for (final row in rows) {
       final a = row['user_id'] as String;
       final b = row['friend_id'] as String;
-      ids.add(a == uid ? b : a);
+      final rawStatus = row['status'] as String? ?? 'pending';
+      final otherId = a == uid ? b : a;
+      if (rawStatus == 'accepted') {
+        statusByOther[otherId] = FriendRelationStatus.accepted;
+      } else if (a == uid) {
+        statusByOther[otherId] = FriendRelationStatus.pendingOutgoing;
+      } else {
+        statusByOther[otherId] = FriendRelationStatus.pendingIncoming;
+      }
     }
-    if (ids.isEmpty) return const <PlayerProfileSummary>[];
 
     final profiles = await _client
         .from('profiles')
         .select()
-        .inFilter('id', ids.toList(growable: false))
+        .inFilter('id', statusByOther.keys.toList(growable: false))
         .order('total_score', ascending: false);
 
     return profiles
-        .map((m) => PlayerProfileSummary.fromMap(m, currentUserId: uid))
+        .map((m) {
+          final p = PlayerProfileSummary.fromMap(m, currentUserId: uid);
+          return FriendRelation(
+            profile: p,
+            status: statusByOther[p.id] ?? FriendRelationStatus.accepted,
+          );
+        })
         .toList(growable: false);
   }
 
@@ -170,8 +185,33 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
     await _client.from('friendships').upsert(<String, Object?>{
       'user_id': uid,
       'friend_id': friendId,
+      'status': 'pending',
     });
     return PlayerProfileSummary.fromMap(target, currentUserId: uid);
+  }
+
+  @override
+  Future<void> acceptFriend(String friendUserId) async {
+    final uid = currentUserId;
+    if (uid == null) return;
+    await _client
+        .from('friendships')
+        .update(<String, Object?>{'status': 'accepted'})
+        .eq('user_id', friendUserId)
+        .eq('friend_id', uid);
+  }
+
+  @override
+  Future<void> removeFriend(String friendUserId) async {
+    final uid = currentUserId;
+    if (uid == null) return;
+    await _client
+        .from('friendships')
+        .delete()
+        .or(
+          'and(user_id.eq.$uid,friend_id.eq.$friendUserId),'
+          'and(user_id.eq.$friendUserId,friend_id.eq.$uid)',
+        );
   }
 
   @override
@@ -180,9 +220,12 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
   }) async {
     final uid = currentUserId;
     if (friendsOnly) {
-      final friends = await fetchFriends();
+      final relations = await fetchFriendRelations();
+      final accepted = relations
+          .where((r) => r.status == FriendRelationStatus.accepted)
+          .map((r) => r.profile);
       final combined = <PlayerProfileSummary>[
-        ...friends,
+        ...accepted,
         ?_me,
       ]..sort((a, b) => b.totalScore.compareTo(a.totalScore));
       return combined;
@@ -203,6 +246,7 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
   Future<MultiplayerRoom> createRoom({
     required RoomMode mode,
     required Puzzle puzzle,
+    int? campaignLevelId,
   }) async {
     final me = _me!;
     final code = _randomCode('', 6);
@@ -212,6 +256,7 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
       'mode': mode.name,
       'host_id': me.id,
       'puzzle_json': puzzle.toJson(),
+      'campaign_level_id': campaignLevelId,
       'status': RoomStatus.playing.name,
     });
 
@@ -226,6 +271,39 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
     });
 
     return _fetchRoom(code);
+  }
+
+  @override
+  Future<MultiplayerRoom> advanceCampaignRoom({
+    required String roomCode,
+    required int nextLevelId,
+    required Puzzle nextPuzzle,
+  }) async {
+    await _client
+        .from('rooms')
+        .update(<String, Object?>{
+          'puzzle_json': nextPuzzle.toJson(),
+          'campaign_level_id': nextLevelId,
+          'status': RoomStatus.playing.name,
+          'winner_id': null,
+        })
+        .eq('code', roomCode);
+
+    final uid = currentUserId;
+    if (uid != null) {
+      await _client
+          .from('room_players')
+          .update(<String, Object?>{
+            'found_count': 0,
+            'mistakes': 0,
+            'elapsed_ms': null,
+            'finished': false,
+          })
+          .eq('room_code', roomCode)
+          .eq('user_id', uid);
+    }
+
+    return _fetchRoom(roomCode);
   }
 
   @override
@@ -269,6 +347,7 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
       mode: RoomMode.fromName(roomRow['mode'] as String? ?? 'versus'),
       hostId: roomRow['host_id'] as String? ?? '',
       puzzle: puzzle,
+      campaignLevelId: roomRow['campaign_level_id'] as int?,
       status: RoomStatus.fromName(roomRow['status'] as String? ?? 'playing'),
       winnerId: roomRow['winner_id'] as String?,
       players: playerRows

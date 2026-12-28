@@ -33,6 +33,7 @@ class AppSettingsController extends ChangeNotifier {
        _dailyStreak = initial.dailyStreak,
        _bestStreak = initial.bestStreak,
        _lastPlayedDate = initial.lastPlayedDate,
+       _lastDailyDate = initial.lastDailyDate,
        _profileName = initial.profileName,
        _profileAvatarSkinId = initial.profileAvatarSkinId,
        _profileAvatarBytes = _decodeB64(initial.profileAvatarB64),
@@ -60,6 +61,7 @@ class AppSettingsController extends ChangeNotifier {
   int _dailyStreak;
   int _bestStreak;
   String? _lastPlayedDate;
+  String? _lastDailyDate;
   String _profileName;
   String _profileAvatarSkinId;
   Uint8List? _profileAvatarBytes;
@@ -96,8 +98,11 @@ class AppSettingsController extends ChangeNotifier {
     return '${dt.year}-$m-$d';
   }
 
-  /// True if the player completed at least one level today.
+  /// True if the player completed at least one level (solo, daily, or co-op) today.
   bool get playedToday => _lastPlayedDate == dateKey(DateTime.now());
+
+  /// True if today's Daily Challenge is already completed.
+  bool get dailyCompletedToday => _lastDailyDate == dateKey(DateTime.now());
 
   /// Current active daily streak (0 if missed more than 1 full day).
   int get currentStreak {
@@ -204,6 +209,7 @@ class AppSettingsController extends ChangeNotifier {
     _dailyStreak = saved.dailyStreak;
     _bestStreak = saved.bestStreak;
     _lastPlayedDate = saved.lastPlayedDate;
+    _lastDailyDate = saved.lastDailyDate;
     _profileName = saved.profileName;
     _profileAvatarSkinId = saved.profileAvatarSkinId;
     _profileAvatarBytes = _decodeB64(saved.profileAvatarB64);
@@ -212,6 +218,34 @@ class AppSettingsController extends ChangeNotifier {
       ..clear()
       ..addAll(_decodeSessions(saved.savedSessionsJson));
     notifyListeners();
+  }
+
+  void _bumpStreakForToday() {
+    final now = DateTime.now();
+    final today = dateKey(now);
+    final yesterday = dateKey(now.subtract(const Duration(days: 1)));
+    if (_lastPlayedDate == today) {
+      // Already counted today.
+    } else if (_lastPlayedDate == yesterday) {
+      _dailyStreak++;
+    } else {
+      _dailyStreak = 1;
+    }
+    _lastPlayedDate = today;
+    if (_dailyStreak > _bestStreak) _bestStreak = _dailyStreak;
+  }
+
+  Future<void> _saveProgressSnapshot() {
+    return _store.saveProgress(
+      completedLevels: _completedLevels,
+      bestScores: _bestScores,
+      totalScore: _totalScore,
+      lastLevelId: _lastLevelId,
+      dailyStreak: _dailyStreak,
+      bestStreak: _bestStreak,
+      lastPlayedDate: _lastPlayedDate,
+      lastDailyDate: _lastDailyDate,
+    );
   }
 
   Future<void> recordLevelCompleted({
@@ -226,46 +260,50 @@ class AppSettingsController extends ChangeNotifier {
       _bestScores[levelId] = levelScore;
     }
     _lastLevelId = nextLevelId;
-
-    // Update daily Duolingo-style streak.
-    final now = DateTime.now();
-    final today = dateKey(now);
-    final yesterday = dateKey(now.subtract(const Duration(days: 1)));
-    if (_lastPlayedDate == today) {
-      // Already counted today.
-    } else if (_lastPlayedDate == yesterday) {
-      _dailyStreak++;
-    } else {
-      _dailyStreak = 1;
-    }
-    _lastPlayedDate = today;
-    if (_dailyStreak > _bestStreak) _bestStreak = _dailyStreak;
-
+    _bumpStreakForToday();
     notifyListeners();
-    await _store.saveProgress(
-      completedLevels: _completedLevels,
-      bestScores: _bestScores,
-      totalScore: _totalScore,
-      lastLevelId: _lastLevelId,
-      dailyStreak: _dailyStreak,
-      bestStreak: _bestStreak,
-      lastPlayedDate: _lastPlayedDate,
-    );
+    await _saveProgressSnapshot();
+  }
+
+  /// Marks today's Daily Challenge completed, awards points, and keeps streak.
+  Future<void> recordDailyCompleted({required int levelScore}) async {
+    final today = dateKey(DateTime.now());
+    if (_lastDailyDate != today) {
+      _totalScore += levelScore + 50;
+      _lastDailyDate = today;
+    }
+    _bumpStreakForToday();
+    notifyListeners();
+    await _saveProgressSnapshot();
+  }
+
+  /// Records a Co-op or Versus completion so multiplayer also keeps streak.
+  Future<void> recordMultiplayerCompleted({
+    int? campaignLevelId,
+    required int earnedScore,
+  }) async {
+    if (campaignLevelId != null) {
+      _completedLevels.add(campaignLevelId);
+      final prevBest = _bestScores[campaignLevelId] ?? 0;
+      if (earnedScore > prevBest) {
+        _totalScore += earnedScore - prevBest;
+        _bestScores[campaignLevelId] = earnedScore;
+      } else {
+        _totalScore += 30;
+      }
+    } else {
+      _totalScore += earnedScore;
+    }
+    _bumpStreakForToday();
+    notifyListeners();
+    await _saveProgressSnapshot();
   }
 
   Future<void> setLastLevelId(int levelId) async {
     if (_lastLevelId == levelId) return;
     _lastLevelId = levelId;
     notifyListeners();
-    await _store.saveProgress(
-      completedLevels: _completedLevels,
-      bestScores: _bestScores,
-      totalScore: _totalScore,
-      lastLevelId: _lastLevelId,
-      dailyStreak: _dailyStreak,
-      bestStreak: _bestStreak,
-      lastPlayedDate: _lastPlayedDate,
-    );
+    await _saveProgressSnapshot();
   }
 
   Future<void> saveProfile({
@@ -390,6 +428,7 @@ class AppSettingsController extends ChangeNotifier {
     _dailyStreak = 0;
     _bestStreak = 0;
     _lastPlayedDate = null;
+    _lastDailyDate = null;
     _savedSessions.clear();
     notifyListeners();
     await _store.resetProgress();

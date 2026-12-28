@@ -11,16 +11,18 @@ import '../models/mp_models.dart';
 import '../multiplayer_repository.dart';
 import 'multiplayer_game_screen.dart';
 
-/// Hub screen for Multiplayer rooms (Co-op / Versus), Friends, and Leaderboard.
+/// Hub screen for Multiplayer rooms (Co-op / Versus / Campaign), Friends, and Leaderboard.
 class MultiplayerHubScreen extends StatefulWidget {
   const MultiplayerHubScreen({
     super.key,
     required this.repository,
     required this.settings,
+    this.campaignLevels = const <Puzzle>[],
   });
 
   final MultiplayerRepository repository;
   final AppSettingsController settings;
+  final List<Puzzle> campaignLevels;
 
   @override
   State<MultiplayerHubScreen> createState() => _MultiplayerHubScreenState();
@@ -35,15 +37,17 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
   bool _friendsOnlyLeaderboard = false;
   bool _loading = true;
   int _selectedSize = 6;
+  late int _selectedCampaignLevelId;
   String? _statusMessage;
 
   PlayerProfileSummary? _me;
-  List<PlayerProfileSummary> _friends = const <PlayerProfileSummary>[];
+  List<FriendRelation> _relations = const <FriendRelation>[];
   List<PlayerProfileSummary> _leaderboard = const <PlayerProfileSummary>[];
 
   @override
   void initState() {
     super.initState();
+    _selectedCampaignLevelId = widget.settings.lastLevelId;
     _init();
   }
 
@@ -63,14 +67,18 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
       completedCount: widget.settings.completedLevels.length,
       dailyStreak: widget.settings.currentStreak,
     );
-    final friends = await widget.repository.fetchFriends();
+    await _reloadSocialData(me: me);
+  }
+
+  Future<void> _reloadSocialData({PlayerProfileSummary? me}) async {
+    final relations = await widget.repository.fetchFriendRelations();
     final board = await widget.repository.fetchLeaderboard(
       friendsOnly: _friendsOnlyLeaderboard,
     );
     if (!mounted) return;
     setState(() {
-      _me = me;
-      _friends = friends;
+      if (me != null) _me = me;
+      _relations = relations;
       _leaderboard = board;
       _loading = false;
     });
@@ -93,30 +101,79 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
     final added = await widget.repository.addFriendByCode(code);
     if (!mounted) return;
     if (added == null) {
-      setState(() => _statusMessage = 'Друг с кодом "$code" не найден.');
+      setState(() => _statusMessage = 'Игрок с кодом "$code" не найден.');
       return;
     }
     _friendCodeController.clear();
-    final friends = await widget.repository.fetchFriends();
-    final board = await widget.repository.fetchLeaderboard(
-      friendsOnly: _friendsOnlyLeaderboard,
-    );
+    await _reloadSocialData();
     if (!mounted) return;
-    setState(() {
-      _friends = friends;
-      _leaderboard = board;
-      _statusMessage = 'Добавлен друг: ${added.nickname}!';
-    });
+    setState(() => _statusMessage = 'Заявка отправлена: ${added.nickname}!');
   }
 
-  Future<void> _createRoom(RoomMode mode) async {
-    final puzzle = _generator.generate(
-      id: DateTime.now().millisecondsSinceEpoch % 10000,
-      size: _selectedSize,
-      allowSingleCell: false,
-      requireLogical: true,
+  Future<void> _acceptFriend(PlayerProfileSummary profile) async {
+    await widget.repository.acceptFriend(profile.id);
+    await _reloadSocialData();
+    if (!mounted) return;
+    setState(() => _statusMessage = '${profile.nickname} теперь в друзьях!');
+  }
+
+  Future<void> _confirmRemoveFriend(
+    PlayerProfileSummary profile, {
+    required bool isRequest,
+  }) async {
+    if (!isRequest) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: widget.settings.activeTheme.surface,
+          title: Text('Удалить ${profile.nickname}?'),
+          content: const Text('Игрок будет удалён из списка друзей.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Удалить'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await widget.repository.removeFriend(profile.id);
+    await _reloadSocialData();
+  }
+
+  Future<void> _createRoom(RoomMode mode, {bool campaign = false}) async {
+    Puzzle puzzle;
+    int? campaignLevelId;
+
+    if (campaign && widget.campaignLevels.isNotEmpty) {
+      final idx = widget.campaignLevels.indexWhere(
+        (p) => p.id == _selectedCampaignLevelId,
+      );
+      puzzle = widget.campaignLevels[idx >= 0 ? idx : 0];
+      campaignLevelId = puzzle.id;
+    } else {
+      puzzle = _generator.generate(
+        id: DateTime.now().millisecondsSinceEpoch % 10000,
+        size: _selectedSize,
+        allowSingleCell: false,
+        requireLogical: true,
+      );
+    }
+
+    final room = await widget.repository.createRoom(
+      mode: mode,
+      puzzle: puzzle,
+      campaignLevelId: campaignLevelId,
     );
-    final room = await widget.repository.createRoom(mode: mode, puzzle: puzzle);
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -124,9 +181,11 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
           room: room,
           repository: widget.repository,
           settings: widget.settings,
+          campaignLevels: widget.campaignLevels,
         ),
       ),
     );
+    if (mounted) await _reloadSocialData();
   }
 
   Future<void> _joinRoom() async {
@@ -144,14 +203,19 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
           room: room,
           repository: widget.repository,
           settings: widget.settings,
+          campaignLevels: widget.campaignLevels,
         ),
       ),
     );
+    if (mounted) await _reloadSocialData();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = widget.settings.activeTheme;
+    final incomingCount = _relations
+        .where((r) => r.status == FriendRelationStatus.pendingIncoming)
+        .length;
 
     return Scaffold(
       body: SafeArea(
@@ -161,7 +225,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
             child: Column(
               children: <Widget>[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                   child: Row(
                     children: <Widget>[
                       Container(
@@ -197,62 +261,21 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.repository.isOnlineBackend
-                          ? const Color(0xFFE4F4E7)
-                          : const Color(0xFFFFF2DF),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          widget.repository.isOnlineBackend
-                              ? Icons.cloud_done_rounded
-                              : Icons.science_outlined,
-                          size: 15,
-                          color: widget.repository.isOnlineBackend
-                              ? const Color(0xFF2E7D32)
-                              : const Color(0xFFB45309),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          widget.repository.isOnlineBackend
-                              ? 'Supabase подключён'
-                              : 'Демо-режим (готов к Supabase)',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: widget.repository.isOnlineBackend
-                                ? const Color(0xFF2E7D32)
-                                : const Color(0xFFB45309),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: SegmentedButton<int>(
-                    segments: const <ButtonSegment<int>>[
-                      ButtonSegment<int>(
+                    segments: <ButtonSegment<int>>[
+                      const ButtonSegment<int>(
                         value: 0,
                         icon: Icon(Icons.sports_esports_rounded, size: 17),
                         label: Text('Играть'),
                       ),
                       ButtonSegment<int>(
                         value: 1,
-                        icon: Icon(Icons.group_rounded, size: 17),
-                        label: Text('Друзья'),
+                        icon: const Icon(Icons.group_rounded, size: 17),
+                        label: Text(
+                          incomingCount > 0 ? 'Друзья ($incomingCount)' : 'Друзья',
+                        ),
                       ),
-                      ButtonSegment<int>(
+                      const ButtonSegment<int>(
                         value: 2,
                         icon: Icon(Icons.leaderboard_rounded, size: 17),
                         label: Text('Лидеры'),
@@ -287,9 +310,9 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                   child: _loading
                       ? const Center(child: CircularProgressIndicator())
                       : switch (_tabIndex) {
-                          0 => _buildPlayTab(theme),
-                          1 => _buildFriendsTab(theme),
-                          _ => _buildLeaderboardTab(theme),
+                          0 => _buildPlayTab(),
+                          1 => _buildFriendsTab(),
+                          _ => _buildLeaderboardTab(),
                         },
                 ),
               ],
@@ -300,16 +323,116 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
     );
   }
 
-  Widget _buildPlayTab(dynamic theme) {
+  Widget _buildPlayTab() {
+    final theme = widget.settings.activeTheme;
+    final maxLevel = widget.campaignLevels.isEmpty
+        ? 1000
+        : widget.campaignLevels.length;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: <Widget>[
+        if (widget.campaignLevels.isNotEmpty) ...<Widget>[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.surface,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: AppTheme.subtleShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Кампания вместе с другом',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: theme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Проходите уровни подряд (1..$maxLevel) друг за другом',
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    Text(
+                      'Старт с уровня:',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _selectedCampaignLevelId > 1
+                          ? () => setState(() => _selectedCampaignLevelId--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline_rounded),
+                    ),
+                    Text(
+                      '$_selectedCampaignLevelId',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: theme.accent,
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _selectedCampaignLevelId < maxLevel
+                          ? () => setState(() => _selectedCampaignLevelId++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF4FA29A),
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () =>
+                            _createRoom(RoomMode.coop, campaign: true),
+                        icon: const Icon(Icons.handshake_rounded, size: 18),
+                        label: const Text('Кооп'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: theme.accent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () =>
+                            _createRoom(RoomMode.versus, campaign: true),
+                        icon: const Icon(Icons.timer_rounded, size: 18),
+                        label: const Text('Гонка'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         Text(
-          'Размер поля',
+          'Быстрая случайная игра',
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
-            color: widget.settings.activeTheme.textSecondary,
+            color: theme.textSecondary,
           ),
         ),
         const SizedBox(height: 8),
@@ -324,7 +447,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         _ModeCard(
           title: 'Кооп (вместе)',
           subtitle: 'Решайте одно общее поле с другом в реальном времени',
@@ -332,7 +455,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
           color: const Color(0xFF4FA29A),
           onTap: () => _createRoom(RoomMode.coop),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         _ModeCard(
           title: 'Гонка (кто быстрее)',
           subtitle: 'Одинаковый уровень — побеждает самый быстрый игрок',
@@ -340,11 +463,11 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
           color: const Color(0xFFDE9537),
           onTap: () => _createRoom(RoomMode.versus),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: widget.settings.activeTheme.surface,
+            color: theme.surface,
             borderRadius: BorderRadius.circular(18),
             boxShadow: AppTheme.subtleShadow,
           ),
@@ -356,7 +479,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: widget.settings.activeTheme.textPrimary,
+                  color: theme.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -378,7 +501,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                   const SizedBox(width: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: widget.settings.activeTheme.accent,
+                      backgroundColor: theme.accent,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: _joinRoom,
@@ -393,15 +516,26 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
     );
   }
 
-  Widget _buildFriendsTab(dynamic theme) {
+  Widget _buildFriendsTab() {
+    final theme = widget.settings.activeTheme;
     final myCode = _me?.friendCode ?? 'MEOW-0000';
+    final incoming = _relations
+        .where((r) => r.status == FriendRelationStatus.pendingIncoming)
+        .toList(growable: false);
+    final outgoing = _relations
+        .where((r) => r.status == FriendRelationStatus.pendingOutgoing)
+        .toList(growable: false);
+    final accepted = _relations
+        .where((r) => r.status == FriendRelationStatus.accepted)
+        .toList(growable: false);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: <Widget>[
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: widget.settings.activeTheme.surface,
+            color: theme.surface,
             borderRadius: BorderRadius.circular(18),
             boxShadow: AppTheme.subtleShadow,
           ),
@@ -415,7 +549,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                       'Ваш код друга',
                       style: TextStyle(
                         fontSize: 12,
-                        color: widget.settings.activeTheme.textSecondary,
+                        color: theme.textSecondary,
                       ),
                     ),
                     Text(
@@ -423,7 +557,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
-                        color: widget.settings.activeTheme.textPrimary,
+                        color: theme.textPrimary,
                         letterSpacing: 1,
                       ),
                     ),
@@ -459,7 +593,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
             const SizedBox(width: 8),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: widget.settings.activeTheme.accent,
+                backgroundColor: theme.accent,
                 foregroundColor: Colors.white,
               ),
               onPressed: _addFriend,
@@ -467,16 +601,107 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
             ),
           ],
         ),
+        if (incoming.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          Text(
+            'Входящие заявки (${incoming.length})',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: theme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final rel in incoming) ...<Widget>[
+            _PlayerRow(
+              player: rel.profile,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF4FA29A),
+                    ),
+                    tooltip: 'Принять',
+                    onPressed: () => _acceptFriend(rel.profile),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton.filledTonal(
+                    tooltip: 'Отклонить',
+                    onPressed: () =>
+                        _confirmRemoveFriend(rel.profile, isRequest: true),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: AppColors.danger,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+        if (outgoing.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 14),
+          Text(
+            'Отправленные заявки (${outgoing.length})',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: theme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final rel in outgoing) ...<Widget>[
+            _PlayerRow(
+              player: rel.profile,
+              trailing: TextButton(
+                onPressed: () =>
+                    _confirmRemoveFriend(rel.profile, isRequest: true),
+                child: const Text('Отменить'),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
         const SizedBox(height: 16),
-        for (final friend in _friends) ...<Widget>[
-          _PlayerRow(player: friend, theme: widget.settings.activeTheme),
+        Text(
+          'Мои друзья (${accepted.length})',
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: theme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (accepted.isEmpty)
+          Text(
+            'Пока нет друзей. Поделитесь кодом $myCode или добавьте друга выше.',
+            style: TextStyle(fontSize: 12.5, color: theme.textSecondary),
+          ),
+        for (final rel in accepted) ...<Widget>[
+          _PlayerRow(
+            player: rel.profile,
+            trailing: IconButton(
+              tooltip: 'Удалить из друзей',
+              onPressed: () =>
+                  _confirmRemoveFriend(rel.profile, isRequest: false),
+              icon: const Icon(
+                Icons.person_remove_outlined,
+                size: 19,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
         ],
       ],
     );
   }
 
-  Widget _buildLeaderboardTab(dynamic theme) {
+  Widget _buildLeaderboardTab() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: <Widget>[
@@ -498,11 +723,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < _leaderboard.length; i++) ...<Widget>[
-          _PlayerRow(
-            player: _leaderboard[i],
-            rank: i + 1,
-            theme: widget.settings.activeTheme,
-          ),
+          _PlayerRow(player: _leaderboard[i], rank: i + 1),
           const SizedBox(height: 8),
         ],
       ],
@@ -592,13 +813,13 @@ class _ModeCard extends StatelessWidget {
 class _PlayerRow extends StatelessWidget {
   const _PlayerRow({
     required this.player,
-    required this.theme,
     this.rank,
+    this.trailing,
   });
 
   final PlayerProfileSummary player;
-  final dynamic theme;
   final int? rank;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -614,9 +835,7 @@ class _PlayerRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: player.isMe
-            ? const Color(0xFFFFF2DF)
-            : AppColors.surface,
+        color: player.isMe ? const Color(0xFFFFF2DF) : AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: AppTheme.subtleShadow,
       ),
@@ -660,33 +879,36 @@ class _PlayerRow extends StatelessWidget {
               ],
             ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(
-                Icons.local_fire_department_rounded,
-                size: 16,
-                color: Color(0xFFFF7A18),
-              ),
-              Text(
-                '${player.dailyStreak}',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+          if (trailing != null)
+            trailing!
+          else
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 16,
                   color: Color(0xFFFF7A18),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '${player.totalScore}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary,
+                Text(
+                  '${player.dailyStreak}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFFF7A18),
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 10),
+                Text(
+                  '${player.totalScore}',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );

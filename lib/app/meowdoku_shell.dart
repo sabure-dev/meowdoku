@@ -133,12 +133,26 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
     );
   }
 
+  void _openDaily(BuildContext navContext) {
+    final puzzle = DailyChallenge.forDate(DateTime.now());
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GameScreen(
+          initialPuzzle: puzzle,
+          isDailyMode: true,
+          settings: _settings,
+        ),
+      ),
+    );
+  }
+
   void _openOnline(BuildContext navContext) {
     Navigator.of(navContext).push(
       MaterialPageRoute<void>(
         builder: (_) => MultiplayerHubScreen(
           repository: _mpRepo,
           settings: _settings,
+          campaignLevels: _levels,
         ),
       ),
     );
@@ -180,6 +194,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
                 onContinue: () => _openContinue(navContext),
                 onOpenLevels: () => _openLevels(navContext),
                 onPlayRandom: () => _openRandom(navContext),
+                onOpenDaily: () => _openDaily(navContext),
                 onOpenOnline: () => _openOnline(navContext),
               );
             },

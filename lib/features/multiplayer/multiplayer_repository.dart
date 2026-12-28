@@ -27,9 +27,13 @@ abstract class MultiplayerRepository {
     required int dailyStreak,
   });
 
-  Future<List<PlayerProfileSummary>> fetchFriends();
+  Future<List<FriendRelation>> fetchFriendRelations();
 
   Future<PlayerProfileSummary?> addFriendByCode(String code);
+
+  Future<void> acceptFriend(String friendUserId);
+
+  Future<void> removeFriend(String friendUserId);
 
   Future<List<PlayerProfileSummary>> fetchLeaderboard({
     bool friendsOnly = false,
@@ -38,9 +42,16 @@ abstract class MultiplayerRepository {
   Future<MultiplayerRoom> createRoom({
     required RoomMode mode,
     required Puzzle puzzle,
+    int? campaignLevelId,
   });
 
   Future<MultiplayerRoom?> joinRoom(String code);
+
+  Future<MultiplayerRoom> advanceCampaignRoom({
+    required String roomCode,
+    required int nextLevelId,
+    required Puzzle nextPuzzle,
+  });
 
   Stream<MultiplayerRoom> watchRoom(String code);
 

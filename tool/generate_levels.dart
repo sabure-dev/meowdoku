@@ -4,11 +4,11 @@ import 'dart:math';
 
 import 'package:meowdoku/features/game/domain/domain.dart';
 
-/// Generates and verifies the starter campaign level pack.
+/// Generates and verifies the 1,000-level campaign pack in compact JSON.
 ///
 /// Usage: `dart run tool/generate_levels.dart`
 void main() {
-  const totalLevels = 60;
+  const totalLevels = 1000;
   const outputPath = 'assets/levels/campaign.json';
 
   final generator = PuzzleGenerator(random: Random(20261228));
@@ -20,17 +20,14 @@ void main() {
   stdout.writeln('Generating $totalLevels verified Meowdoku levels...');
 
   for (var level = 1; level <= totalLevels; level++) {
-    final size = PuzzleGenerator.boardSizeForLevel(level);
-    final levelSw = Stopwatch()..start();
+    final size = _sizeForCampaignLevel(level);
     final puzzle = generator.generate(
       id: level,
       size: size,
       allowSingleCell: false,
       requireLogical: true,
     );
-    levelSw.stop();
 
-    // Defensive verification of every generated level.
     if (!PuzzleRules.areRegionsConnected(puzzle.regions)) {
       throw StateError('Level $level failed connectedness check.');
     }
@@ -46,10 +43,9 @@ void main() {
         (difficultyCounts[puzzle.difficulty] ?? 0) + 1;
     sizeCounts[size] = (sizeCounts[size] ?? 0) + 1;
 
-    if (level <= 3 || level % 10 == 0 || level == totalLevels) {
+    if (level == 1 || level % 200 == 0 || level == totalLevels) {
       stdout.writeln(
-        '  Level $level ($size×$size, ${puzzle.difficulty.name}) '
-        'in ${levelSw.elapsedMilliseconds}ms',
+        '  Level $level/$totalLevels ($size×$size, ${puzzle.difficulty.name})',
       );
     }
   }
@@ -57,18 +53,26 @@ void main() {
   sw.stop();
 
   final payload = <String, Object?>{
-    'version': 1,
+    'version': 2,
     'count': puzzles.length,
-    'levels': puzzles.map((p) => p.toJson()).toList(),
+    'levels': puzzles.map((p) => p.toJson()).toList(growable: false),
   };
-  final encoded = const JsonEncoder.withIndent('  ').convert(payload);
-  File(outputPath).writeAsStringSync('$encoded\n');
+  final encoded = jsonEncode(payload);
+  File(outputPath).writeAsStringSync(encoded);
 
-  stdout.writeln('\nDone in ${sw.elapsedMilliseconds}ms -> $outputPath');
+  final sizeKb = (File(outputPath).lengthSync() / 1024).toStringAsFixed(1);
+  stdout.writeln(
+    '\nDone in ${sw.elapsedMilliseconds}ms -> $outputPath ($sizeKb KB)',
+  );
   stdout.writeln('Sizes: $sizeCounts');
   stdout.writeln('Difficulties: $difficultyCounts');
-  stdout.writeln('\nSample Level 1 (5×5):');
-  stdout.writeln(puzzles.first.toAscii(showSolution: true));
-  stdout.writeln('\nSample Level $totalLevels (9×9):');
-  stdout.writeln(puzzles.last.toAscii(showSolution: true));
+}
+
+/// Progressive size curve across 1,000 levels.
+int _sizeForCampaignLevel(int level) {
+  if (level <= 15) return 5;
+  if (level <= 50) return 6;
+  if (level <= 150) return 7;
+  if (level <= 400) return 8;
+  return 9;
 }

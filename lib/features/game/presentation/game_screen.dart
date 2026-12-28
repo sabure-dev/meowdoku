@@ -28,6 +28,7 @@ class GameScreen extends StatefulWidget {
     this.levels,
     this.initialIndex = 0,
     this.isRandomMode = false,
+    this.isDailyMode = false,
     this.onGenerateNextRandom,
     this.onOpenMenu,
     this.repository = const LevelRepository(),
@@ -39,6 +40,7 @@ class GameScreen extends StatefulWidget {
   final List<Puzzle>? levels;
   final int initialIndex;
   final bool isRandomMode;
+  final bool isDailyMode;
   final Puzzle Function()? onGenerateNextRandom;
   final VoidCallback? onOpenMenu;
   final LevelRepository repository;
@@ -139,7 +141,7 @@ class _GameScreenState extends State<GameScreen> {
       autoCrossEnabled: _autoCross,
       softMode: _softMode,
     );
-    if (!widget.isRandomMode) {
+    if (!widget.isRandomMode && !widget.isDailyMode) {
       final saved = widget.settings?.savedSessionFor(puzzle.id);
       if (saved != null && saved.hasAnyMarks) {
         ctrl.restoreSession(saved);
@@ -154,7 +156,9 @@ class _GameScreenState extends State<GameScreen> {
     final ctrl = _controller;
     if (ctrl == null) return;
 
-    if (!widget.isRandomMode && ctrl.status == GameStatus.playing) {
+    if (!widget.isRandomMode &&
+        !widget.isDailyMode &&
+        ctrl.status == GameStatus.playing) {
       widget.settings?.saveLevelSession(ctrl.exportSession());
     }
 
@@ -190,6 +194,10 @@ class _GameScreenState extends State<GameScreen> {
   void _recordCompletion(GameController ctrl) {
     final settings = widget.settings;
     if (settings == null || widget.isRandomMode) return;
+    if (widget.isDailyMode) {
+      settings.recordDailyCompleted(levelScore: ctrl.score);
+      return;
+    }
     final nextIndex = (_index + 1) % _levels.length;
     final nextId = _levels[nextIndex].id;
     settings.recordLevelCompleted(
@@ -271,7 +279,11 @@ class _GameScreenState extends State<GameScreen> {
         skin: _skin,
         onNextLevel: () {
           Navigator.of(dialogContext).pop();
-          _nextLevel();
+          if (widget.isDailyMode) {
+            Navigator.of(context).pop();
+          } else {
+            _nextLevel();
+          }
         },
         onReplay: () {
           Navigator.of(dialogContext).pop();
