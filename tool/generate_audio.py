@@ -238,31 +238,61 @@ def make_bgm_cozy() -> list[float]:
     return buf
 
 
-def make_bgm_rain() -> list[float]:
-    """Cozy looping soft rain ambience with gentle distant drops (10s)."""
-    rng = random.Random(101)
-    dur = 10.0
+def warm_pad(freq: float, dur: float, vol: float = 0.08) -> list[float]:
+    """Soft silky electric-piano/pad chord voice (zero noise!)."""
     n = int(SAMPLE_RATE * dur)
-    buf = [0.0] * n
-    # Soft pink-ish filtered rain hiss.
-    b0 = b1 = b2 = 0.0
+    out = []
     for i in range(n):
-        w = rng.uniform(-1.0, 1.0)
-        b0 = 0.99 * b0 + w * 0.04
-        b1 = 0.96 * b1 + w * 0.08
-        b2 = 0.85 * b2 + w * 0.12
-        # Seamless fade envelope near loop edges.
-        fade = 1.0
-        if i < 4000:
-            fade = i / 4000.0
-        elif i > n - 4000:
-            fade = (n - i) / 4000.0
-        buf[i] = (b0 + b1 + b2) * 0.24 * fade
-    # Occasional gentle soft raindrop plinks on windowsill.
-    for _ in range(18):
-        start = rng.uniform(0.2, dur - 0.5)
-        freq = rng.uniform(900.0, 1700.0)
-        mix_at(buf, bell_tone(freq, 0.09, vol=0.05, decay=38.0), start)
+        t = i / SAMPLE_RATE
+        att = min(1.0, t / 0.14)
+        rel = min(1.0, (dur - t) / 0.35)
+        env = att * rel
+        sig = (
+            0.75 * math.sin(2 * math.pi * freq * t)
+            + 0.25 * math.sin(2 * math.pi * freq * 2.0 * t)
+        )
+        out.append(sig * env * vol)
+    return out
+
+
+def make_bgm_rain() -> list[float]:
+    """Genuinely melodic cozy kalimba waltz (16s seamless loop in F major, ZERO noise!)."""
+    dur = 16.0
+    buf = [0.0] * int(SAMPLE_RATE * dur)
+    # Warm Fmaj7 -> Dm7 -> Bbmaj7 -> C6 progression (4s per chord).
+    chords = [
+        (0.0, 174.61, [261.63, 329.63, 349.23, 440.00]),  # Fmaj7
+        (4.0, 146.83, [220.00, 261.63, 293.66, 349.23]),  # Dm7
+        (8.0, 116.54, [233.08, 293.66, 349.23, 440.00]),  # Bbmaj7
+        (12.0, 130.81, [196.00, 261.63, 329.63, 440.00]), # C6
+    ]
+    for start, bass, pad_notes in chords:
+        mix_at(buf, warm_pad(bass, 3.85, vol=0.10), start)
+        for p in pad_notes:
+            mix_at(buf, warm_pad(p, 3.7, vol=0.055), start)
+        # Gentle rhythmic bass pluck on beat 1 & 3.
+        mix_at(buf, bell_tone(bass * 2.0, 0.9, vol=0.13, decay=3.6), start)
+        mix_at(buf, bell_tone(bass * 2.0, 0.7, vol=0.09, decay=4.2), start + 2.0)
+
+    # Catchy, relaxed kalimba melody across 16s!
+    melody = [
+        # Bar 1 (Fmaj7)
+        (0.0, 698.46), (0.5, 659.25), (1.0, 587.33), (1.5, 523.25),
+        (2.0, 659.25), (2.75, 523.25), (3.25, 587.33),
+        # Bar 2 (Dm7)
+        (4.0, 698.46), (4.5, 880.00), (5.25, 783.99), (6.0, 698.46),
+        (6.75, 587.33), (7.25, 523.25),
+        # Bar 3 (Bbmaj7)
+        (8.0, 587.33), (8.5, 698.46), (9.0, 659.25), (9.5, 587.33),
+        (10.0, 523.25), (10.75, 440.00), (11.25, 523.25),
+        # Bar 4 (C6 -> gentle turnaround to F)
+        (12.0, 587.33), (12.75, 659.25), (13.5, 783.99),
+        (14.25, 659.25), (15.0, 523.25),
+    ]
+    for start, freq in melody:
+        mix_at(buf, bell_tone(freq, 1.15, vol=0.20, decay=3.2), start)
+        # Subtle sparkle octave ghost note.
+        mix_at(buf, bell_tone(freq * 2.0, 0.55, vol=0.045, decay=6.0), start)
     return buf
 
 

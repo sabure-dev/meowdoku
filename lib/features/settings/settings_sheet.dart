@@ -306,7 +306,7 @@ class SettingsSheet extends StatelessWidget {
                         const SizedBox(width: 8),
                         ChoiceChip(
                           label: const Text(
-                            'Дождик',
+                            'Калимба',
                             style: TextStyle(fontSize: 12),
                           ),
                           selected: settings.bgmMode == 'rain',
