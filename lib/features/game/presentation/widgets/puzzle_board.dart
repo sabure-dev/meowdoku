@@ -322,7 +322,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       hintKind: widget.hintKind,
       isHintArea: widget.hintHighlightCells.contains(coord),
       dimForHint:
-          widget.hintTarget != null &&
+          (widget.hintTarget != null || widget.hintHighlightCells.isNotEmpty) &&
           widget.hintTarget != coord &&
           !widget.hintHighlightCells.contains(coord),
       skin: widget.skin,

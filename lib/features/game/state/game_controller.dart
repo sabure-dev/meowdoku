@@ -49,6 +49,7 @@ class GameController extends ChangeNotifier {
   int _errorPulseId = 0;
   int _boardEpoch = 0;
   HintSuggestion? _activeHint;
+  int _hintStage = 0; // 0 = none, 1 = soft nudge, 2 = full explanation
   int _hintsUsed = 0;
   Set<CellCoord> _conflictCells = const <CellCoord>{};
 
@@ -73,6 +74,8 @@ class GameController extends ChangeNotifier {
   int get errorPulseId => _errorPulseId;
   int get boardEpoch => _boardEpoch;
   HintSuggestion? get activeHint => _activeHint;
+  int get hintStage => _hintStage;
+  bool get isHintRevealed => _activeHint != null && _hintStage >= 2;
   int get hintsUsed => _hintsUsed;
   Set<CellCoord> get conflictCells => _conflictCells;
   bool get canUndo => _undoStack.isNotEmpty;
@@ -510,8 +513,17 @@ class GameController extends ChangeNotifier {
   }
 
   /// Requests a logical hint for the current board state.
-  HintSuggestion? requestHint() {
+  ///
+  /// When [twoStep] is true, the first tap shows a soft area nudge
+  /// (`hintStage == 1`) and tapping again reveals the exact cell & proof
+  /// (`hintStage == 2`).
+  HintSuggestion? requestHint({bool twoStep = false}) {
     if (_status != GameStatus.playing) return null;
+    if (twoStep && _activeHint != null && _hintStage == 1) {
+      _hintStage = 2;
+      notifyListeners();
+      return _activeHint;
+    }
     final hint = HintEngine.nextHint(
       puzzle: _puzzle,
       placedPets: pets,
@@ -519,15 +531,23 @@ class GameController extends ChangeNotifier {
     );
     if (hint != null) {
       _activeHint = hint;
+      _hintStage = twoStep ? 1 : 2;
       _hintsUsed++;
       notifyListeners();
     }
     return hint;
   }
 
+  void revealActiveHint() {
+    if (_activeHint == null || _hintStage >= 2) return;
+    _hintStage = 2;
+    notifyListeners();
+  }
+
   void clearHint() {
     if (_activeHint == null) return;
     _activeHint = null;
+    _hintStage = 0;
     notifyListeners();
   }
 

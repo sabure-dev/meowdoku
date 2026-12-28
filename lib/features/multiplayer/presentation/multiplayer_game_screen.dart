@@ -466,8 +466,12 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         boardEpoch: _controller.boardEpoch,
                         errorCell: _controller.errorCell,
                         errorPulseId: _controller.errorPulseId,
-                        hintTarget: hint?.target,
-                        hintKind: hint?.kind,
+                        hintTarget: _controller.isHintRevealed
+                            ? hint?.target
+                            : null,
+                        hintKind: _controller.isHintRevealed
+                            ? hint?.kind
+                            : null,
                         hintHighlightCells:
                             hint?.highlightCells ?? const <CellCoord>{},
                         onSingleTap: (coord) {
@@ -500,7 +504,10 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                               if (hasNow &&
                                   !hadPet &&
                                   _controller.status == GameStatus.playing) {
-                                widget.feedback?.placePetSuccess();
+                                widget.feedback?.placePetSuccess(
+                                  streak: _controller.streak,
+                                  skinId: skin.id,
+                                );
                               }
                               if (isCoop && hasNow != hadPet) {
                                 widget.repository.sendCoopMove(
@@ -550,6 +557,8 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         const SizedBox(height: 12),
                         HintCard(
                           hint: hint,
+                          isNudgeOnly: !_controller.isHintRevealed,
+                          onReveal: _controller.revealActiveHint,
                           onClose: _controller.clearHint,
                         ),
                       ],
@@ -572,7 +581,9 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                           },
                           onHint: () {
                             widget.feedback?.hintRequested();
-                            final hint = _controller.requestHint();
+                            final hint = _controller.requestHint(
+                              twoStep: widget.settings.twoStepHints,
+                            );
                             if (hint == null &&
                                 _controller.status == GameStatus.playing &&
                                 mounted) {

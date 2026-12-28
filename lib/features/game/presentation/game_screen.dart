@@ -395,8 +395,8 @@ class _GameScreenState extends State<GameScreen> {
                         errorCell: ctrl.errorCell,
                         errorPulseId: ctrl.errorPulseId,
                         conflictCells: ctrl.conflictCells,
-                        hintTarget: hint?.target,
-                        hintKind: hint?.kind,
+                        hintTarget: ctrl.isHintRevealed ? hint?.target : null,
+                        hintKind: ctrl.isHintRevealed ? hint?.kind : null,
                         hintHighlightCells:
                             hint?.highlightCells ?? const <CellCoord>{},
                         onSingleTap: (coord) {
@@ -416,7 +416,10 @@ class _GameScreenState extends State<GameScreen> {
                               .cellAt(coord.row, coord.col)
                               .hasPet;
                           if (hasNow && !hadPet && ctrl.status == GameStatus.playing) {
-                            widget.feedback?.placePetSuccess();
+                            widget.feedback?.placePetSuccess(
+                              streak: ctrl.streak,
+                              skinId: _skin.id,
+                            );
                           }
                         },
                         onSwipeStart: (start) {
@@ -445,6 +448,8 @@ class _GameScreenState extends State<GameScreen> {
                         const SizedBox(height: 12),
                         HintCard(
                           hint: hint,
+                          isNudgeOnly: !ctrl.isHintRevealed,
+                          onReveal: ctrl.revealActiveHint,
                           onClose: ctrl.clearHint,
                         ),
                       ],
@@ -456,7 +461,9 @@ class _GameScreenState extends State<GameScreen> {
                         onRedo: ctrl.redo,
                         onHint: () {
                           widget.feedback?.hintRequested();
-                          final hint = ctrl.requestHint();
+                          final hint = ctrl.requestHint(
+                            twoStep: widget.settings?.twoStepHints ?? true,
+                          );
                           if (hint == null &&
                               ctrl.status == GameStatus.playing &&
                               mounted) {

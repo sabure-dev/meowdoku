@@ -43,14 +43,43 @@ class FeedbackService {
   bool soundEnabled = true;
   bool musicEnabled = true;
   bool hapticsEnabled = true;
+  double sfxVolume = 0.72;
+  double musicVolume = 0.24;
+
+  static const List<double> _pentatonicRates = <double>[
+    1.0,
+    1.122, // +2 semitones
+    1.260, // +4 semitones
+    1.498, // +7 semitones
+    1.682, // +9 semitones
+    2.0, // octave
+  ];
+
+  static double _petBasePitch(String skinId) => switch (skinId) {
+    'ginger_cat' => 1.04,
+    'corgi' => 0.92,
+    'bunny' => 1.1,
+    'capybara' => 0.88,
+    'fox' => 1.06,
+    'panda' => 0.95,
+    'owl' => 1.0,
+    _ => 1.0,
+  };
 
   void syncSettings({
     required bool soundEnabled,
     required bool musicEnabled,
     required bool hapticsEnabled,
+    double? sfxVolume,
+    double? musicVolume,
   }) {
     this.soundEnabled = soundEnabled;
     this.hapticsEnabled = hapticsEnabled;
+    if (sfxVolume != null) this.sfxVolume = sfxVolume.clamp(0.0, 1.0);
+    final nextMusicVol =
+        musicVolume != null ? musicVolume.clamp(0.0, 1.0) : this.musicVolume;
+    final musicVolChanged = (nextMusicVol - this.musicVolume).abs() > 0.005;
+    this.musicVolume = nextMusicVol;
     final musicChanged = this.musicEnabled != musicEnabled;
     this.musicEnabled = musicEnabled;
 
@@ -60,6 +89,8 @@ class FeedbackService {
       } else {
         _stopMusic();
       }
+    } else if (musicVolChanged && _bgmStarted) {
+      _bgmPlayer?.setVolume(this.musicVolume * 0.65).catchError((_) {});
     }
   }
 
@@ -71,7 +102,7 @@ class FeedbackService {
       final player = _bgmPlayer ??= AudioPlayer();
       await player.setAudioContext(_bgmAudioContext);
       await player.setReleaseMode(ReleaseMode.loop);
-      await player.setVolume(0.22);
+      await player.setVolume(musicVolume * 0.65);
       await player.play(AssetSource('audio/bgm_cozy.wav'));
       _bgmStarted = true;
       _bgmPausedByLifecycle = false;
@@ -114,8 +145,12 @@ class FeedbackService {
     } catch (_) {}
   }
 
-  Future<void> _playSfx(String asset, {double volume = 0.65}) async {
-    if (_disposed || !soundEnabled) return;
+  Future<void> _playSfx(
+    String asset, {
+    double gain = 1.0,
+    double playbackRate = 1.0,
+  }) async {
+    if (_disposed || !soundEnabled || sfxVolume <= 0.001) return;
     try {
       final isNew = _sfxPlayer == null;
       final player = _sfxPlayer ??= AudioPlayer();
@@ -123,7 +158,8 @@ class FeedbackService {
         await player.setAudioContext(_sfxAudioContext);
       }
       await player.stop();
-      await player.setVolume(volume);
+      await player.setVolume((sfxVolume * gain).clamp(0.0, 1.0));
+      await player.setPlaybackRate(playbackRate.clamp(0.7, 2.0));
       await player.play(AssetSource('audio/$asset'));
     } catch (_) {
       // Ignore audio failures in headless/test environments.
@@ -157,31 +193,33 @@ class FeedbackService {
 
   void tapCross() {
     ensureMusicPlaying();
-    _playSfx('sfx_tap.wav', volume: 0.48);
+    _playSfx('sfx_tap.wav', gain: 0.72);
     _vibrate(durationMs: 14);
   }
 
-  void placePetSuccess() {
+  void placePetSuccess({int streak = 1, String skinId = 'cat'}) {
     ensureMusicPlaying();
-    _playSfx('sfx_pet.wav', volume: 0.72);
+    final idx = (streak - 1).clamp(0, _pentatonicRates.length - 1);
+    final rate = _pentatonicRates[idx] * _petBasePitch(skinId);
+    _playSfx('sfx_pet.wav', gain: 1.0, playbackRate: rate);
     _vibrate(durationMs: 32);
   }
 
   void mistakeError() {
     ensureMusicPlaying();
-    _playSfx('sfx_error.wav', volume: 0.7);
+    _playSfx('sfx_error.wav', gain: 0.95);
     _vibrate(durationMs: 90, pattern: const <int>[0, 55, 40, 75]);
   }
 
   void hintRequested() {
     ensureMusicPlaying();
-    _playSfx('sfx_hint.wav', volume: 0.62);
+    _playSfx('sfx_hint.wav', gain: 0.85);
     _vibrate(durationMs: 22);
   }
 
   void levelWon() {
     ensureMusicPlaying();
-    _playSfx('sfx_win.wav', volume: 0.78);
+    _playSfx('sfx_win.wav', gain: 1.0);
     _vibrate(durationMs: 140, pattern: const <int>[0, 35, 35, 35, 35, 60]);
   }
 

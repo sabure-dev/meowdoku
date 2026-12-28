@@ -15,6 +15,10 @@ class SavedProgress {
     this.hapticsEnabled = true,
     this.soundEnabled = true,
     this.musicEnabled = true,
+    this.sfxVolume = 0.72,
+    this.musicVolume = 0.24,
+    this.twoStepHints = true,
+    this.followSystemTheme = false,
     this.skipHomeToGame = false,
     this.selectedSkinId = 'cat',
     this.selectedThemeId = 'cream',
@@ -44,6 +48,10 @@ class SavedProgress {
   final bool hapticsEnabled;
   final bool soundEnabled;
   final bool musicEnabled;
+  final double sfxVolume;
+  final double musicVolume;
+  final bool twoStepHints;
+  final bool followSystemTheme;
   final bool skipHomeToGame;
   final String selectedSkinId;
   final String selectedThemeId;
@@ -77,6 +85,10 @@ class AppProgressStore {
   static const String _kHaptics = 'haptics_enabled';
   static const String _kSound = 'sound_enabled';
   static const String _kMusic = 'music_enabled';
+  static const String _kSfxVolume = 'sfx_volume';
+  static const String _kMusicVolume = 'music_volume';
+  static const String _kTwoStepHints = 'two_step_hints';
+  static const String _kFollowSystemTheme = 'follow_system_theme';
   static const String _kSkipHome = 'skip_home_to_game';
   static const String _kSkin = 'selected_skin_id';
   static const String _kTheme = 'selected_theme_id';
@@ -127,6 +139,10 @@ class AppProgressStore {
       hapticsEnabled: prefs.getBool(_kHaptics) ?? true,
       soundEnabled: prefs.getBool(_kSound) ?? true,
       musicEnabled: prefs.getBool(_kMusic) ?? true,
+      sfxVolume: prefs.getDouble(_kSfxVolume) ?? 0.72,
+      musicVolume: prefs.getDouble(_kMusicVolume) ?? 0.24,
+      twoStepHints: prefs.getBool(_kTwoStepHints) ?? true,
+      followSystemTheme: prefs.getBool(_kFollowSystemTheme) ?? false,
       skipHomeToGame: prefs.getBool(_kSkipHome) ?? false,
       selectedSkinId: prefs.getString(_kSkin) ?? 'cat',
       selectedThemeId: prefs.getString(_kTheme) ?? 'cream',
@@ -204,6 +220,10 @@ class AppProgressStore {
     required bool hapticsEnabled,
     required bool soundEnabled,
     required bool musicEnabled,
+    required double sfxVolume,
+    required double musicVolume,
+    required bool twoStepHints,
+    required bool followSystemTheme,
     required bool skipHomeToGame,
     required String selectedSkinId,
     required String selectedThemeId,
@@ -220,6 +240,10 @@ class AppProgressStore {
     await prefs.setBool(_kHaptics, hapticsEnabled);
     await prefs.setBool(_kSound, soundEnabled);
     await prefs.setBool(_kMusic, musicEnabled);
+    await prefs.setDouble(_kSfxVolume, sfxVolume);
+    await prefs.setDouble(_kMusicVolume, musicVolume);
+    await prefs.setBool(_kTwoStepHints, twoStepHints);
+    await prefs.setBool(_kFollowSystemTheme, followSystemTheme);
     await prefs.setBool(_kSkipHome, skipHomeToGame);
     await prefs.setString(_kSkin, selectedSkinId);
     await prefs.setString(_kTheme, selectedThemeId);

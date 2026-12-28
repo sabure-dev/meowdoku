@@ -10,18 +10,26 @@ class HintCard extends StatelessWidget {
     super.key,
     required this.hint,
     required this.onClose,
+    this.isNudgeOnly = false,
+    this.onReveal,
   });
 
   final HintSuggestion hint;
   final VoidCallback onClose;
+  final bool isNudgeOnly;
+  final VoidCallback? onReveal;
 
   @override
   Widget build(BuildContext context) {
     final isPlace = hint.kind == HintKind.placePet;
     final isWrongCross = hint.kind == HintKind.wrongCross;
-    final targetColor = isPlace
-        ? const Color(0xFF1B8A4E)
-        : (isWrongCross ? const Color(0xFFD97706) : const Color(0xFFC62828));
+    final targetColor = isNudgeOnly
+        ? const Color(0xFFDE9537)
+        : (isPlace
+              ? const Color(0xFF1B8A4E)
+              : (isWrongCross
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFFC62828)));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
@@ -37,7 +45,7 @@ class HintCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(
-                isWrongCross
+                isWrongCross && !isNudgeOnly
                     ? Icons.warning_amber_rounded
                     : Icons.lightbulb_rounded,
                 color: targetColor,
@@ -46,7 +54,7 @@ class HintCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  hint.messageRu,
+                  isNudgeOnly ? hint.nudgeRu : hint.messageRu,
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -67,25 +75,60 @@ class HintCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 28, right: 8),
             child: Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              children: <Widget>[
-                _LegendItem(
-                  borderColor: targetColor,
-                  label: isPlace
-                      ? 'сюда питомца'
-                      : (isWrongCross ? 'убрать этот X' : 'сюда X'),
-                  icon: isPlace
-                      ? Icons.pets_rounded
-                      : (isWrongCross
-                            ? Icons.undo_rounded
-                            : Icons.close_rounded),
-                ),
-                const _LegendItem(
-                  borderColor: Color(0xFF3B241E),
-                  label: 'причина (клетки-опора)',
-                ),
-              ],
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: isNudgeOnly
+                  ? <Widget>[
+                      const _LegendItem(
+                        borderColor: Color(0xFF3B241E),
+                        label: 'область для анализа',
+                      ),
+                      if (onReveal != null)
+                        TextButton.icon(
+                          onPressed: onReveal,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor: const Color(0xFFDE9537)
+                                .withValues(alpha: 0.14),
+                          ),
+                          icon: const Icon(
+                            Icons.visibility_rounded,
+                            size: 14,
+                            color: Color(0xFFB3701E),
+                          ),
+                          label: const Text(
+                            'Показать шаг',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFB3701E),
+                            ),
+                          ),
+                        ),
+                    ]
+                  : <Widget>[
+                      _LegendItem(
+                        borderColor: targetColor,
+                        label: isPlace
+                            ? 'сюда питомца'
+                            : (isWrongCross ? 'убрать этот X' : 'сюда X'),
+                        icon: isPlace
+                            ? Icons.pets_rounded
+                            : (isWrongCross
+                                  ? Icons.undo_rounded
+                                  : Icons.close_rounded),
+                      ),
+                      const _LegendItem(
+                        borderColor: Color(0xFF3B241E),
+                        label: 'причина (клетки-опора)',
+                      ),
+                    ],
             ),
           ),
         ],

@@ -24,6 +24,10 @@ class AppSettingsController extends ChangeNotifier {
        _hapticsEnabled = initial.hapticsEnabled,
        _soundEnabled = initial.soundEnabled,
        _musicEnabled = initial.musicEnabled,
+       _sfxVolume = initial.sfxVolume,
+       _musicVolume = initial.musicVolume,
+       _twoStepHints = initial.twoStepHints,
+       _followSystemTheme = initial.followSystemTheme,
        _skipHomeToGame = initial.skipHomeToGame,
        _selectedSkinId = initial.selectedSkinId,
        _selectedThemeId = initial.selectedThemeId,
@@ -54,6 +58,11 @@ class AppSettingsController extends ChangeNotifier {
   bool _hapticsEnabled;
   bool _soundEnabled;
   bool _musicEnabled;
+  double _sfxVolume;
+  double _musicVolume;
+  bool _twoStepHints;
+  bool _followSystemTheme;
+  Brightness _platformBrightness = Brightness.light;
   bool _skipHomeToGame;
   String _selectedSkinId;
   String _selectedThemeId;
@@ -82,6 +91,10 @@ class AppSettingsController extends ChangeNotifier {
   bool get hapticsEnabled => _hapticsEnabled;
   bool get soundEnabled => _soundEnabled;
   bool get musicEnabled => _musicEnabled;
+  double get sfxVolume => _sfxVolume;
+  double get musicVolume => _musicVolume;
+  bool get twoStepHints => _twoStepHints;
+  bool get followSystemTheme => _followSystemTheme;
   bool get skipHomeToGame => _skipHomeToGame;
   String get selectedSkinId => _selectedSkinId;
   String get selectedThemeId => _selectedThemeId;
@@ -139,10 +152,21 @@ class AppSettingsController extends ChangeNotifier {
     customSkin: customSkin,
   );
 
-  AppColorTheme get activeTheme => AppThemes.byId(
-    _selectedThemeId,
-    customTheme: _customTheme,
-  );
+  AppColorTheme get activeTheme {
+    final chosen = AppThemes.byId(
+      _selectedThemeId,
+      customTheme: _customTheme,
+    );
+    if (!_followSystemTheme) return chosen;
+    if (_platformBrightness == Brightness.dark) return AppThemes.night;
+    return chosen.isDark ? AppThemes.cream : chosen;
+  }
+
+  void setPlatformBrightness(Brightness brightness) {
+    if (_platformBrightness == brightness) return;
+    _platformBrightness = brightness;
+    if (_followSystemTheme) notifyListeners();
+  }
 
   bool isLevelCompleted(int levelId) => _completedLevels.contains(levelId);
 
@@ -206,6 +230,10 @@ class AppSettingsController extends ChangeNotifier {
     _hapticsEnabled = saved.hapticsEnabled;
     _soundEnabled = saved.soundEnabled;
     _musicEnabled = saved.musicEnabled;
+    _sfxVolume = saved.sfxVolume;
+    _musicVolume = saved.musicVolume;
+    _twoStepHints = saved.twoStepHints;
+    _followSystemTheme = saved.followSystemTheme;
     _skipHomeToGame = saved.skipHomeToGame;
     _selectedSkinId = saved.selectedSkinId;
     _selectedThemeId = saved.selectedThemeId;
@@ -377,6 +405,36 @@ class AppSettingsController extends ChangeNotifier {
     await _persistSettings();
   }
 
+  Future<void> setSfxVolume(double value) async {
+    final clamped = value.clamp(0.0, 1.0);
+    if ((_sfxVolume - clamped).abs() < 0.005) return;
+    _sfxVolume = clamped;
+    notifyListeners();
+    await _persistSettings();
+  }
+
+  Future<void> setMusicVolume(double value) async {
+    final clamped = value.clamp(0.0, 1.0);
+    if ((_musicVolume - clamped).abs() < 0.005) return;
+    _musicVolume = clamped;
+    notifyListeners();
+    await _persistSettings();
+  }
+
+  Future<void> setTwoStepHints(bool value) async {
+    if (_twoStepHints == value) return;
+    _twoStepHints = value;
+    notifyListeners();
+    await _persistSettings();
+  }
+
+  Future<void> setFollowSystemTheme(bool value) async {
+    if (_followSystemTheme == value) return;
+    _followSystemTheme = value;
+    notifyListeners();
+    await _persistSettings();
+  }
+
   Future<void> setSkipHomeToGame(bool value) async {
     if (_skipHomeToGame == value) return;
     _skipHomeToGame = value;
@@ -464,6 +522,10 @@ class AppSettingsController extends ChangeNotifier {
       hapticsEnabled: _hapticsEnabled,
       soundEnabled: _soundEnabled,
       musicEnabled: _musicEnabled,
+      sfxVolume: _sfxVolume,
+      musicVolume: _musicVolume,
+      twoStepHints: _twoStepHints,
+      followSystemTheme: _followSystemTheme,
       skipHomeToGame: _skipHomeToGame,
       selectedSkinId: _selectedSkinId,
       selectedThemeId: _selectedThemeId,

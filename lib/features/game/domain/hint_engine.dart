@@ -19,6 +19,21 @@ class HintSuggestion {
 
   /// Exact cells that justify the deduction (shown with evidence outline).
   final Set<CellCoord> highlightCells;
+
+  /// Soft first-step nudge that guides attention without revealing [target].
+  String get nudgeRu {
+    switch (kind) {
+      case HintKind.wrongCross:
+        return 'Кажется, в выделенной области стоит лишний крестик (X). '
+            'Перепроверьте её или нажмите «Подсказка» ещё раз.';
+      case HintKind.placePet:
+        return 'Обратите внимание на выделенную область — сюда точно можно поставить питомца. '
+            'Нажмите «Подсказка» ещё раз, чтобы показать клетку.';
+      case HintKind.eliminateCross:
+        return 'Присмотритесь к выделенным клеткам-опорам — они позволяют поставить лишний X. '
+            'Нажмите «Подсказка» ещё раз для полного объяснения.';
+    }
+  }
 }
 
 /// Pure Dart logical hint engine (zero random guessing, never suggests an X

@@ -46,8 +46,18 @@ class _MeowdokuShellState extends State<MeowdokuShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _settings.setPlatformBrightness(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
     _settings.addListener(_syncFeedback);
     _bootstrap();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    _settings.setPlatformBrightness(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
   }
 
   @override
@@ -69,6 +79,8 @@ class _MeowdokuShellState extends State<MeowdokuShell>
       soundEnabled: _settings.soundEnabled,
       musicEnabled: _settings.musicEnabled,
       hapticsEnabled: _settings.hapticsEnabled,
+      sfxVolume: _settings.sfxVolume,
+      musicVolume: _settings.musicVolume,
     );
   }
 

@@ -147,6 +147,34 @@ class SettingsSheet extends StatelessWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
+                    'Двухшаговые подсказки',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Сначала намёк на область, вторым нажатием — точная клетка',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.twoStepHints,
+                  onChanged: settings.setTwoStepHints,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Авто-тема (как в системе)',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Светлая днём, тёмная «Ночь» при тёмном режиме телефона',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.followSystemTheme,
+                  onChanged: settings.setFollowSystemTheme,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
                     'Звуковые эффекты',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -154,6 +182,12 @@ class SettingsSheet extends StatelessWidget {
                   value: settings.soundEnabled,
                   onChanged: settings.setSoundEnabled,
                 ),
+                if (settings.soundEnabled)
+                  Slider(
+                    value: settings.sfxVolume,
+                    activeColor: const Color(0xFFDE9537),
+                    onChanged: settings.setSfxVolume,
+                  ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
@@ -164,6 +198,12 @@ class SettingsSheet extends StatelessWidget {
                   value: settings.musicEnabled,
                   onChanged: settings.setMusicEnabled,
                 ),
+                if (settings.musicEnabled)
+                  Slider(
+                    value: settings.musicVolume,
+                    activeColor: const Color(0xFFDE9537),
+                    onChanged: settings.setMusicVolume,
+                  ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
