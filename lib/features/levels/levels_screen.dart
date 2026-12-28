@@ -80,11 +80,14 @@ class LevelsScreen extends StatelessWidget {
                           final puzzle = levels[index];
                           final done = settings.isLevelCompleted(puzzle.id);
                           final isCurrent = settings.lastLevelId == puzzle.id;
+                          final inProgress =
+                              !done && settings.hasSavedSession(puzzle.id);
 
                           return _LevelTile(
                             puzzle: puzzle,
                             done: done,
                             isCurrent: isCurrent,
+                            inProgress: inProgress,
                             onTap: () => onSelectLevel(index),
                           );
                         },
@@ -106,12 +109,14 @@ class _LevelTile extends StatelessWidget {
     required this.puzzle,
     required this.done,
     required this.isCurrent,
+    required this.inProgress,
     required this.onTap,
   });
 
   final Puzzle puzzle;
   final bool done;
   final bool isCurrent;
+  final bool inProgress;
   final VoidCallback onTap;
 
   @override
@@ -170,6 +175,19 @@ class _LevelTile extends StatelessWidget {
                     Icons.check_circle_rounded,
                     size: 16,
                     color: Color(0xFF5D9E4E),
+                  ),
+                )
+              else if (inProgress)
+                Positioned(
+                  right: 7,
+                  top: 7,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFDE9537),
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
             ],

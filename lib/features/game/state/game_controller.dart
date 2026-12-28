@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/domain.dart';
 import 'cell_state.dart';
+import 'saved_level_session.dart';
 
 /// Current lifecycle status of a single puzzle session.
 enum GameStatus { playing, won, lost }
@@ -145,6 +146,55 @@ class GameController extends ChangeNotifier {
   void _pushUndo(_BoardSnapshot snapshot) {
     _undoStack.add(snapshot);
     _redoStack.clear();
+  }
+
+  /// Exports the current board state for persistence across restarts/reloads.
+  SavedLevelSession exportSession({int elapsedSeconds = 0}) {
+    return SavedLevelSession(
+      levelId: _puzzle.id,
+      pets: pets.toList(growable: false),
+      manualCrosses: manualCrosses.toList(growable: false),
+      wrongCrosses: wrongCrosses.toList(growable: false),
+      lives: _lives,
+      score: _score,
+      mistakes: _mistakes,
+      streak: _streak,
+      elapsedSeconds: elapsedSeconds,
+    );
+  }
+
+  /// Restores a previously saved session onto the matching puzzle.
+  void restoreSession(SavedLevelSession session) {
+    if (session.levelId != _puzzle.id) return;
+    _grid = _emptyGrid(_puzzle.size);
+    for (final c in session.manualCrosses) {
+      if (_puzzle.isInBounds(c.row, c.col)) {
+        _grid[c.row][c.col] = _grid[c.row][c.col].copyWith(manualCross: true);
+      }
+    }
+    for (final c in session.wrongCrosses) {
+      if (_puzzle.isInBounds(c.row, c.col)) {
+        _grid[c.row][c.col] = _grid[c.row][c.col].copyWith(wrongCross: true);
+      }
+    }
+    for (final p in session.pets) {
+      if (_puzzle.isInBounds(p.row, p.col)) {
+        _grid[p.row][p.col] = _grid[p.row][p.col].copyWith(hasPet: true);
+      }
+    }
+    _lives = session.lives.clamp(1, maxLives);
+    _score = session.score;
+    _mistakes = session.mistakes;
+    _streak = session.streak;
+    _status = GameStatus.playing;
+    _errorCell = null;
+    _activeHint = null;
+    _undoStack.clear();
+    _redoStack.clear();
+    _rebuildAutoCrosses();
+    _recomputeConflicts();
+    _checkWin();
+    notifyListeners();
   }
 
   /// Loads a new [puzzle], optionally preserving accumulated [score].

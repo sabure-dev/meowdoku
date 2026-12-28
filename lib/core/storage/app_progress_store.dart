@@ -28,6 +28,7 @@ class SavedProgress {
     this.profileAvatarSkinId = 'cat',
     this.profileAvatarB64,
     this.profileFrameId = 'gold',
+    this.savedSessionsJson,
   });
 
   final Set<int> completedLevels;
@@ -53,6 +54,7 @@ class SavedProgress {
   final String profileAvatarSkinId;
   final String? profileAvatarB64;
   final String profileFrameId;
+  final String? savedSessionsJson;
 }
 
 /// Local storage wrapper backed by `shared_preferences`.
@@ -82,6 +84,7 @@ class AppProgressStore {
   static const String _kProfileAvatarSkin = 'profile_avatar_skin';
   static const String _kProfileAvatarB64 = 'profile_avatar_b64';
   static const String _kProfileFrame = 'profile_frame';
+  static const String _kSavedSessions = 'saved_level_sessions_json';
 
   Future<SavedProgress> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -128,6 +131,7 @@ class AppProgressStore {
       profileAvatarSkinId: prefs.getString(_kProfileAvatarSkin) ?? 'cat',
       profileAvatarB64: prefs.getString(_kProfileAvatarB64),
       profileFrameId: prefs.getString(_kProfileFrame) ?? 'gold',
+      savedSessionsJson: prefs.getString(_kSavedSessions),
     );
   }
 
@@ -218,11 +222,17 @@ class AppProgressStore {
     }
   }
 
+  Future<void> saveSessionsJson(String json) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kSavedSessions, json);
+  }
+
   Future<void> resetProgress() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kCompleted);
     await prefs.remove(_kBestScores);
     await prefs.remove(_kTotalScore);
     await prefs.remove(_kLastLevel);
+    await prefs.remove(_kSavedSessions);
   }
 }

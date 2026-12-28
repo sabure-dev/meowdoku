@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../app/theme/app_color_theme.dart';
 import '../../core/pets/pet_skin.dart';
 import '../../core/storage/app_progress_store.dart';
+import '../game/state/saved_level_session.dart';
 import '../profile/avatar_frame.dart';
 
 /// Holds app-wide settings, theme, custom pet skin, and campaign progress.
@@ -35,7 +36,8 @@ class AppSettingsController extends ChangeNotifier {
        _profileName = initial.profileName,
        _profileAvatarSkinId = initial.profileAvatarSkinId,
        _profileAvatarBytes = _decodeB64(initial.profileAvatarB64),
-       _profileFrame = AvatarFrame.byName(initial.profileFrameId);
+       _profileFrame = AvatarFrame.byName(initial.profileFrameId),
+       _savedSessions = _decodeSessions(initial.savedSessionsJson);
 
   final AppProgressStore _store;
 
@@ -62,6 +64,7 @@ class AppSettingsController extends ChangeNotifier {
   String _profileAvatarSkinId;
   Uint8List? _profileAvatarBytes;
   AvatarFrame _profileFrame;
+  final Map<int, SavedLevelSession> _savedSessions;
 
   Set<int> get completedLevels => Set<int>.unmodifiable(_completedLevels);
   Map<int, int> get bestScores => Map<int, int>.unmodifiable(_bestScores);
@@ -132,7 +135,31 @@ class AppSettingsController extends ChangeNotifier {
 
   bool isLevelCompleted(int levelId) => _completedLevels.contains(levelId);
 
+  bool hasSavedSession(int levelId) =>
+      _savedSessions[levelId]?.hasAnyMarks ?? false;
+
+  SavedLevelSession? savedSessionFor(int levelId) => _savedSessions[levelId];
+
   int bestScoreFor(int levelId) => _bestScores[levelId] ?? 0;
+
+  static Map<int, SavedLevelSession> _decodeSessions(String? raw) {
+    if (raw == null || raw.isEmpty) return <int, SavedLevelSession>{};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, Object?>;
+      final out = <int, SavedLevelSession>{};
+      for (final entry in decoded.entries) {
+        final key = int.tryParse(entry.key);
+        if (key != null && entry.value is Map<String, Object?>) {
+          out[key] = SavedLevelSession.fromJson(
+            entry.value! as Map<String, Object?>,
+          );
+        }
+      }
+      return out;
+    } catch (_) {
+      return <int, SavedLevelSession>{};
+    }
+  }
 
   static Uint8List? _decodeB64(String? value) {
     if (value == null || value.isEmpty) return null;
@@ -181,6 +208,9 @@ class AppSettingsController extends ChangeNotifier {
     _profileAvatarSkinId = saved.profileAvatarSkinId;
     _profileAvatarBytes = _decodeB64(saved.profileAvatarB64);
     _profileFrame = AvatarFrame.byName(saved.profileFrameId);
+    _savedSessions
+      ..clear()
+      ..addAll(_decodeSessions(saved.savedSessionsJson));
     notifyListeners();
   }
 
@@ -330,6 +360,28 @@ class AppSettingsController extends ChangeNotifier {
     await _persistSettings();
   }
 
+  Future<void> saveLevelSession(SavedLevelSession session) async {
+    if (!session.hasAnyMarks) {
+      await clearLevelSession(session.levelId);
+      return;
+    }
+    _savedSessions[session.levelId] = session;
+    await _persistSessions();
+  }
+
+  Future<void> clearLevelSession(int levelId) async {
+    if (_savedSessions.remove(levelId) == null) return;
+    notifyListeners();
+    await _persistSessions();
+  }
+
+  Future<void> _persistSessions() {
+    final encoded = jsonEncode(<String, Object?>{
+      for (final e in _savedSessions.entries) '${e.key}': e.value.toJson(),
+    });
+    return _store.saveSessionsJson(encoded);
+  }
+
   Future<void> resetProgress() async {
     _completedLevels.clear();
     _bestScores.clear();
@@ -338,6 +390,7 @@ class AppSettingsController extends ChangeNotifier {
     _dailyStreak = 0;
     _bestStreak = 0;
     _lastPlayedDate = null;
+    _savedSessions.clear();
     notifyListeners();
     await _store.resetProgress();
   }

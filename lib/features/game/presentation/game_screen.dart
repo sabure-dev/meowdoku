@@ -139,6 +139,12 @@ class _GameScreenState extends State<GameScreen> {
       autoCrossEnabled: _autoCross,
       softMode: _softMode,
     );
+    if (!widget.isRandomMode) {
+      final saved = widget.settings?.savedSessionFor(puzzle.id);
+      if (saved != null && saved.hasAnyMarks) {
+        ctrl.restoreSession(saved);
+      }
+    }
     ctrl.addListener(_onControllerChanged);
     _controller = ctrl;
     _lastStatus = ctrl.status;
@@ -147,6 +153,10 @@ class _GameScreenState extends State<GameScreen> {
   void _onControllerChanged() {
     final ctrl = _controller;
     if (ctrl == null) return;
+
+    if (!widget.isRandomMode && ctrl.status == GameStatus.playing) {
+      widget.settings?.saveLevelSession(ctrl.exportSession());
+    }
 
     if (ctrl.errorCell != null) {
       if (_haptics) HapticFeedback.heavyImpact();
@@ -161,6 +171,9 @@ class _GameScreenState extends State<GameScreen> {
       if (ctrl.status == GameStatus.won) {
         if (_haptics) HapticFeedback.mediumImpact();
         _showConfetti = true;
+        if (!widget.isRandomMode) {
+          widget.settings?.clearLevelSession(ctrl.puzzle.id);
+        }
         _recordCompletion(ctrl);
         _showVictoryDialog(ctrl);
       } else if (ctrl.status == GameStatus.lost) {
@@ -201,6 +214,10 @@ class _GameScreenState extends State<GameScreen> {
     final nextPuzzle = _levels[_index];
     widget.settings?.setLastLevelId(nextPuzzle.id);
     ctrl.loadPuzzle(nextPuzzle, resetScore: false);
+    final saved = widget.settings?.savedSessionFor(nextPuzzle.id);
+    if (saved != null && saved.hasAnyMarks) {
+      ctrl.restoreSession(saved);
+    }
     _lastStatus = ctrl.status;
   }
 
@@ -235,6 +252,9 @@ class _GameScreenState extends State<GameScreen> {
     );
     if (confirmed == true) {
       _showConfetti = false;
+      if (!widget.isRandomMode) {
+        widget.settings?.clearLevelSession(ctrl.puzzle.id);
+      }
       ctrl.restart();
     }
   }

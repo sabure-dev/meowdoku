@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meowdoku/features/game/domain/domain.dart';
 import 'package:meowdoku/features/game/state/game_controller.dart';
+import 'package:meowdoku/features/game/state/saved_level_session.dart';
 
 void main() {
   final puzzle = Puzzle(
@@ -154,6 +155,27 @@ void main() {
       expect(ctrl.status, GameStatus.won);
       expect(ctrl.score, greaterThan(0));
       expect(ctrl.completedRegions.length, puzzle.size);
+    });
+
+    test('exportSession and restoreSession round-trip full board state', () {
+      final ctrl = GameController(puzzle: puzzle, autoCrossEnabled: true);
+      ctrl.toggleCross(const CellCoord(0, 0));
+      ctrl.togglePet(const CellCoord(0, 1)); // valid pet + auto-X
+      ctrl.togglePet(const CellCoord(1, 0)); // wrong -> red X, lives = 2
+
+      final json = ctrl.exportSession().toJson();
+      final decoded = SavedLevelSession.fromJson(json);
+
+      final restored = GameController(puzzle: puzzle, autoCrossEnabled: true);
+      restored.restoreSession(decoded);
+
+      expect(restored.cellAt(0, 1).hasPet, isTrue);
+      expect(restored.cellAt(0, 0).manualCross, isTrue);
+      expect(restored.cellAt(1, 0).wrongCross, isTrue);
+      expect(restored.cellAt(0, 2).hasAutoCross, isTrue);
+      expect(restored.lives, 2);
+      expect(restored.mistakes, 1);
+      expect(restored.score, ctrl.score);
     });
 
     test('toggling autoCrossEnabled rebuilds auto-crosses dynamically', () {
