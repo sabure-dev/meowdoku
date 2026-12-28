@@ -18,3 +18,15 @@ flutter build web --no-wasm-dry-run \
 
 Индикатор вверху экрана **Онлайн** автоматически покажет **«Supabase подключён»**.
 *(Без `--dart-define` приложение безопасно запускается в локальном демо-режиме.)*
+
+## Автопубликация Android APK в 1 команду (локальный CD)
+1. Один раз скопируйте шаблон и вставьте свой `Secret key` (`sb_secret_...` или legacy `service_role`) из **Project Settings → API Keys**:
+   ```bash
+   cp tool/.release.env.example tool/.release.env
+   ```
+   *(Файл `tool/.release.env` в `.gitignore` — ключ никогда не попадёт в git или внутрь APK.)*
+2. Для каждого нового релиза (после обновления `version:` в `pubspec.yaml` и `AppVersion` в `app_update_service.dart`):
+   ```bash
+   ./tool/release_android.sh "Что нового в этом релизе"
+   ```
+   Полезные флаги: `--skip-tests`, `--skip-build` (залить уже собранный APK), `--force` (`force_update = true`), `--dry-run` (проверить без загрузки).

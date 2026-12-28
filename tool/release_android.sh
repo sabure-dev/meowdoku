@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Meowdoku — 1-command Android release & Supabase publish pipeline.
+# Usage:
+#   ./tool/release_android.sh "Краткое описание изменений"
+#   ./tool/release_android.sh --skip-build --skip-tests "Описание"
+#   ./tool/release_android.sh --force "Критическое обновление"
+#   ./tool/release_android.sh --dry-run "Проверка без публикации"
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+ENV_FILE="$ROOT_DIR/tool/.release.env"
+SKIP_BUILD=false
+SKIP_TESTS=false
+FORCE_UPDATE=false
+DRY_RUN=false
+CHANGELOG=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-build) SKIP_BUILD=true; shift ;;
+    --skip-tests) SKIP_TESTS=true; shift ;;
+    --force) FORCE_UPDATE=true; shift ;;
+    --dry-run) DRY_RUN=true; shift ;;
+    -h|--help)
+      sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      if [[ -z "$CHANGELOG" ]]; then
+        CHANGELOG="$1"
+      else
+        CHANGELOG="$CHANGELOG $1"
+      fi
+      shift
+      ;;
+  esac
+done
+
+# 1. Load local env config (gitignored).
+if [[ -f "$ENV_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
+
+SUPABASE_URL="${SUPABASE_URL:-https://csankeglfgcgqpinhaas.supabase.co}"
+SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-sb_publishable_e9QTSceNbj_8-JZKfUnN5Q_dP-CMYqm}"
+SUPABASE_SERVICE_ROLE_KEY="${SUPABASE_SERVICE_ROLE_KEY:-}"
+RELEASE_BUCKET="${RELEASE_BUCKET:-releases}"
+
+# 2. Extract version from pubspec.yaml & verify AppVersion matches.
+VERSION_RAW="$(python3 -c "
+import re, sys
+txt = open('pubspec.yaml', encoding='utf-8').read()
+m = re.search(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)\s*$', txt, re.M)
+if not m:
+    sys.exit('ERROR: Could not parse version: X.Y.Z+N from pubspec.yaml')
+print(f'{m.group(1)} {m.group(2)}')
+")"
+VERSION_NAME="${VERSION_RAW% *}"
+BUILD_NUMBER="${VERSION_RAW#* }"
+
+python3 -c "
+import re, sys
+txt = open('lib/core/update/app_update_service.dart', encoding='utf-8').read()
+mn = re.search(r\"static const String name = '([^']+)';\", txt)
+mb = re.search(r'static const int buildNumber = ([0-9]+);', txt)
+if not mn or not mb:
+    sys.exit('ERROR: Could not parse AppVersion from app_update_service.dart')
+if mn.group(1) != '$VERSION_NAME' or mb.group(1) != '$BUILD_NUMBER':
+    sys.exit(f'ERROR: Version mismatch! pubspec.yaml=${VERSION_NAME}+${BUILD_NUMBER}, AppVersion={mn.group(1)}+{mb.group(1)}')
+print(f'✓ Version verified: {mn.group(1)}+{mb.group(1)}')
+"
+
+if [[ -z "$CHANGELOG" ]]; then
+  CHANGELOG="Обновление Meowdoku v${VERSION_NAME}"
+fi
+
+# 3. Ensure macOS Flutter/Android SDK env.
+if [[ -d "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home" ]]; then
+  export JAVA_HOME="/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home"
+  export PATH="$JAVA_HOME/bin:$PATH"
+fi
+if [[ -d "/opt/homebrew/share/android-commandlinetools" ]]; then
+  export ANDROID_SDK_ROOT="/opt/homebrew/share/android-commandlinetools"
+fi
+if [[ -d "/Users/denoir/development/flutter/bin" ]]; then
+  export PATH="/Users/denoir/development/flutter/bin:$PATH"
+fi
+
+# 4. Run analyze & tests.
+if [[ "$SKIP_TESTS" == false ]]; then
+  echo "→ Checking flutter analyze & tests..."
+  flutter analyze
+  flutter test
+fi
+
+# 5. Build arm64-v8a release APK (fits Supabase Free 50 MB limit!).
+RAW_APK="$ROOT_DIR/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+if [[ "$SKIP_BUILD" == false ]]; then
+  echo "→ Building release APK v${VERSION_NAME}+${BUILD_NUMBER} (arm64-v8a)..."
+  flutter build apk --release \
+    --split-per-abi \
+    --target-platform android-arm64 \
+    --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+    --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+fi
+
+if [[ ! -f "$RAW_APK" ]]; then
+  echo "ERROR: APK not found at $RAW_APK" >&2
+  exit 1
+fi
+
+# 6. Rename & check size limit (50 MB = 52428800 bytes).
+APK_SIZE="$(stat -f%z "$RAW_APK" 2>/dev/null || stat -c%s "$RAW_APK")"
+MAX_SIZE=52428800
+if (( APK_SIZE > MAX_SIZE )); then
+  echo "ERROR: APK size ($APK_SIZE bytes) exceeds Supabase 50 MB limit!" >&2
+  exit 1
+fi
+
+REMOTE_FILE="meowdoku-${VERSION_NAME}.apk"
+mkdir -p "$ROOT_DIR/build/releases"
+FINAL_APK="$ROOT_DIR/build/releases/$REMOTE_FILE"
+cp "$RAW_APK" "$FINAL_APK"
+APK_MB="$(python3 -c "print(f'{$APK_SIZE / (1024*1024):.1f}')")"
+DOWNLOAD_URL="${SUPABASE_URL}/storage/v1/object/public/${RELEASE_BUCKET}/${REMOTE_FILE}"
+
+echo "✓ Prepared: $FINAL_APK (${APK_MB} MB)"
+echo "  URL:       $DOWNLOAD_URL"
+echo "  Changelog: $CHANGELOG"
+echo "  Force:     $FORCE_UPDATE"
+
+if [[ "$DRY_RUN" == true ]]; then
+  echo "✓ Dry run complete — nothing uploaded."
+  exit 0
+fi
+
+# 7. Require service_role / secret key ONLY for publishing.
+if [[ -z "$SUPABASE_SERVICE_ROLE_KEY" || "$SUPABASE_SERVICE_ROLE_KEY" == *"PASTE_YOUR"* ]]; then
+  cat >&2 <<EOF
+
+⚠️  Не задан SUPABASE_SERVICE_ROLE_KEY!
+   1. cp tool/.release.env.example tool/.release.env
+   2. Вставьте ваш Secret key (sb_secret_... или legacy service_role) из:
+      Supabase Dashboard -> Project Settings -> API Keys
+   3. Повторите: ./tool/release_android.sh --skip-build --skip-tests "$CHANGELOG"
+
+EOF
+  exit 1
+fi
+
+# 8. Upload APK to Supabase Storage (upsert overwrites if re-publishing same version).
+echo "→ Uploading ${REMOTE_FILE} to bucket '${RELEASE_BUCKET}'..."
+UPLOAD_BODY="$(mktemp)"
+UPLOAD_CODE="$(curl -sS -o "$UPLOAD_BODY" -w "%{http_code}" \
+  -X POST "${SUPABASE_URL}/storage/v1/object/${RELEASE_BUCKET}/${REMOTE_FILE}" \
+  -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+  -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+  -H "x-upsert: true" \
+  -H "Content-Type: application/vnd.android.package-archive" \
+  --data-binary "@${FINAL_APK}")"
+
+if [[ "$UPLOAD_CODE" -lt 200 || "$UPLOAD_CODE" -ge 300 ]]; then
+  echo "ERROR: Storage upload failed (HTTP $UPLOAD_CODE):" >&2
+  cat "$UPLOAD_BODY" >&2
+  rm -f "$UPLOAD_BODY"
+  exit 1
+fi
+rm -f "$UPLOAD_BODY"
+echo "✓ Uploaded to Storage (${REMOTE_FILE})"
+
+# 9. Deactivate previous active Android releases.
+echo "→ Deactivating old Android releases..."
+PATCH_BODY="$(mktemp)"
+PATCH_CODE="$(curl -sS -o "$PATCH_BODY" -w "%{http_code}" \
+  -X PATCH "${SUPABASE_URL}/rest/v1/app_releases?platform=eq.android&is_active=eq.true" \
+  -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+  -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=minimal" \
+  -d '{"is_active": false}')"
+
+if [[ "$PATCH_CODE" -lt 200 || "$PATCH_CODE" -ge 300 ]]; then
+  echo "ERROR: Failed to deactivate old releases (HTTP $PATCH_CODE):" >&2
+  cat "$PATCH_BODY" >&2
+  rm -f "$PATCH_BODY"
+  exit 1
+fi
+rm -f "$PATCH_BODY"
+
+# 10. Insert new active release row (JSON-encoded safely via python3).
+PAYLOAD="$(python3 -c "
+import json, sys
+print(json.dumps({
+    'platform': 'android',
+    'version_name': sys.argv[1],
+    'build_number': int(sys.argv[2]),
+    'download_url': sys.argv[3],
+    'changelog': sys.argv[4],
+    'force_update': sys.argv[5] == 'true',
+    'is_active': True,
+}, ensure_ascii=False))
+" "$VERSION_NAME" "$BUILD_NUMBER" "$DOWNLOAD_URL" "$CHANGELOG" "$FORCE_UPDATE")"
+
+echo "→ Publishing row to public.app_releases..."
+POST_BODY="$(mktemp)"
+POST_CODE="$(curl -sS -o "$POST_BODY" -w "%{http_code}" \
+  -X POST "${SUPABASE_URL}/rest/v1/app_releases" \
+  -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+  -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d "$PAYLOAD")"
+
+if [[ "$POST_CODE" -lt 200 || "$POST_CODE" -ge 300 ]]; then
+  echo "ERROR: Failed to insert app_releases row (HTTP $POST_CODE):" >&2
+  cat "$POST_BODY" >&2
+  rm -f "$POST_BODY"
+  exit 1
+fi
+
+echo ""
+echo "🎉 Релиз Meowdoku v${VERSION_NAME}+${BUILD_NUMBER} опубликован!"
+echo "   APK: $DOWNLOAD_URL"
+cat "$POST_BODY"
+echo ""
+rm -f "$POST_BODY"

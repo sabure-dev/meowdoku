@@ -49,5 +49,10 @@ app.*.map.json
 **/*.jks
 **/*.keystore
 
+# Local release/CD credentials (never commit!)
+/tool/.release.env
+*.env
+!*.env.example
+
 # Widget Preview related
 .widget_preview/
