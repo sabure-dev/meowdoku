@@ -117,6 +117,8 @@ class _LevelsScreenState extends State<LevelsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final theme = widget.settings.activeTheme;
     return ListenableBuilder(
       listenable: widget.settings,
       builder: (context, _) {
@@ -139,21 +141,21 @@ class _LevelsScreenState extends State<LevelsScreen> {
                           Expanded(
                             child: Column(
                               children: <Widget>[
-                                const Text(
+                                Text(
                                   'Уровни',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
+                                    color: cs.onSurface,
                                   ),
                                 ),
                                 Text(
                                   'Показано: ${indices.length} из ${widget.levels.length}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
+                                    color: cs.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -183,14 +185,12 @@ class _LevelsScreenState extends State<LevelsScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: selected
-                                    ? Colors.white
-                                    : AppColors.textPrimary,
+                                color: selected ? Colors.white : cs.onSurface,
                               ),
                             ),
                             selected: selected,
-                            selectedColor: const Color(0xFFDE9537),
-                            backgroundColor: AppColors.surface,
+                            selectedColor: theme.accent,
+                            backgroundColor: cs.surface,
                             showCheckmark: false,
                             side: BorderSide.none,
                             onSelected: (_) => setState(() => _filter = f),
@@ -264,18 +264,19 @@ class _CircleHeaderBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       width: 42,
       height: 42,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      decoration: BoxDecoration(
+        color: cs.surface,
         shape: BoxShape.circle,
         boxShadow: AppTheme.softShadow,
       ),
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, color: AppColors.iconPrimary),
+        icon: Icon(icon, color: cs.onSurface),
       ),
     );
   }
@@ -298,9 +299,13 @@ class _LevelTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = done
-        ? const Color(0xFFE7F2E2)
-        : (isCurrent ? const Color(0xFFFFF2DF) : AppColors.surface);
+        ? (isDark ? const Color(0xFF2F4432) : const Color(0xFFE7F2E2))
+        : (isCurrent
+              ? (isDark ? const Color(0xFF473728) : const Color(0xFFFFF2DF))
+              : cs.surface);
     final accent = AppColors.regionColor(puzzle.size - 5);
 
     return Container(
@@ -309,7 +314,7 @@ class _LevelTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: AppTheme.subtleShadow,
         border: isCurrent
-            ? Border.all(color: const Color(0xFFDE9537), width: 2)
+            ? Border.all(color: cs.primary, width: 2)
             : null,
       ),
       child: Material(
@@ -326,10 +331,10 @@ class _LevelTile extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       '${puzzle.id}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        color: cs.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),

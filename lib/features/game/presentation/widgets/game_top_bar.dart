@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 
 /// Top bar matching the reference: circular back button, level & score, settings.
@@ -57,25 +56,26 @@ class _StatCounter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w500,
-            color: AppColors.textSecondary,
+            color: cs.onSurfaceVariant,
             height: 1.15,
           ),
         ),
         const SizedBox(height: 1),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
+            color: cs.onSurface,
             height: 1.15,
           ),
         ),
@@ -97,11 +97,12 @@ class _CircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       width: 42,
       height: 42,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      decoration: BoxDecoration(
+        color: cs.surface,
         shape: BoxShape.circle,
         boxShadow: AppTheme.softShadow,
       ),
@@ -113,7 +114,7 @@ class _CircleIconButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: Tooltip(
             message: tooltip,
-            child: Icon(icon, color: AppColors.iconPrimary, size: 22),
+            child: Icon(icon, color: cs.onSurface, size: 22),
           ),
         ),
       ),

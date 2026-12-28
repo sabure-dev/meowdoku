@@ -170,16 +170,17 @@ class _PetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
         color: selected
-            ? const Color(0xFFFFF2DF)
+            ? cs.primary.withValues(alpha: 0.16)
             : (unlocked
-                  ? AppColors.surfaceSoft
-                  : AppColors.surfaceSoft.withValues(alpha: 0.65)),
+                  ? cs.surfaceContainerHighest
+                  : cs.surfaceContainerHighest.withValues(alpha: 0.55)),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: selected ? const Color(0xFFDE9537) : Colors.transparent,
+          color: selected ? cs.primary : Colors.transparent,
           width: 2.2,
         ),
         boxShadow: selected ? AppTheme.subtleShadow : null,
@@ -209,10 +210,10 @@ class _PetCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         skin.displayName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                          color: cs.onSurface,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -220,10 +221,10 @@ class _PetCard extends StatelessWidget {
                       if (!unlocked && lockHint != null)
                         Text(
                           lockHint!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                            color: cs.onSurfaceVariant,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

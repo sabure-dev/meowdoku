@@ -135,11 +135,7 @@ class SettingsSheet extends StatelessWidget {
                 const SizedBox(height: 14),
                 const Text(
                   'Настройки',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 SwitchListTile(
@@ -266,10 +262,7 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.pets_rounded,
-                    color: AppColors.iconPrimary,
-                  ),
+                  leading: const Icon(Icons.pets_rounded),
                   title: const Text(
                     'Коллекция питомцев',
                     style: TextStyle(fontWeight: FontWeight.w600),
@@ -286,10 +279,7 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.palette_rounded,
-                    color: AppColors.iconPrimary,
-                  ),
+                  leading: const Icon(Icons.palette_rounded),
                   title: const Text(
                     'Темы оформления',
                     style: TextStyle(fontWeight: FontWeight.w600),
@@ -306,10 +296,7 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.school_rounded,
-                    color: AppColors.iconPrimary,
-                  ),
+                  leading: const Icon(Icons.school_rounded),
                   title: const Text(
                     'Как играть (обучение)',
                     style: TextStyle(fontWeight: FontWeight.w600),
@@ -322,10 +309,7 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.cloud_sync_rounded,
-                    color: AppColors.iconPrimary,
-                  ),
+                  leading: const Icon(Icons.cloud_sync_rounded),
                   title: const Text(
                     'Облачное сохранение',
                     style: TextStyle(fontWeight: FontWeight.w600),
@@ -353,10 +337,7 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.info_outline_rounded,
-                    color: AppColors.iconPrimary,
-                  ),
+                  leading: const Icon(Icons.info_outline_rounded),
                   title: const Text(
                     'О приложении',
                     style: TextStyle(fontWeight: FontWeight.w600),

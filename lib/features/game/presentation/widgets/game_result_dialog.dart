@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../core/pets/animated_pet_head.dart';
 import '../../../../core/pets/pet_media_widgets.dart';
 import '../../../../core/pets/pet_skin.dart';
@@ -30,8 +29,9 @@ class VictoryDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: cs.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
@@ -47,10 +47,10 @@ class VictoryDialog extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Уровень $level пройден!',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                color: cs.onSurface,
               ),
               textAlign: TextAlign.center,
             ),
@@ -59,10 +59,10 @@ class VictoryDialog extends StatelessWidget {
               mistakes == 0
                   ? 'Идеально, без единой ошибки!'
                   : 'Ошибок: $mistakes',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
+                color: cs.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),
@@ -70,15 +70,15 @@ class VictoryDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.surfaceSoft,
+                color: cs.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
                 'Очки: $score',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+                  color: cs.onSurface,
                 ),
               ),
             ),
@@ -105,7 +105,7 @@ class VictoryDialog extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFDE9537),
+                  backgroundColor: cs.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -123,15 +123,11 @@ class VictoryDialog extends StatelessWidget {
               const SizedBox(height: 6),
               TextButton.icon(
                 onPressed: onShare,
-                icon: const Icon(
-                  Icons.share_rounded,
-                  size: 18,
-                  color: Color(0xFFDE9537),
-                ),
-                label: const Text(
+                icon: Icon(Icons.share_rounded, size: 18, color: cs.primary),
+                label: Text(
                   'Поделиться результатом',
                   style: TextStyle(
-                    color: Color(0xFFDE9537),
+                    color: cs.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -140,10 +136,10 @@ class VictoryDialog extends StatelessWidget {
             const SizedBox(height: 4),
             TextButton(
               onPressed: onReplay,
-              child: const Text(
+              child: Text(
                 'Пройти ещё раз',
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: cs.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -170,8 +166,9 @@ class DefeatDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: cs.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
@@ -182,20 +179,20 @@ class DefeatDialog extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               skin.emptyTitle,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                color: cs.onSurface,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               'Можно пополнить ${skin.lifeLabel} и продолжить с этого места или начать заново.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
+                color: cs.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),
@@ -204,7 +201,7 @@ class DefeatDialog extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFDE9537),
+                  backgroundColor: cs.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -224,10 +221,10 @@ class DefeatDialog extends StatelessWidget {
             const SizedBox(height: 8),
             TextButton(
               onPressed: onRestart,
-              child: const Text(
+              child: Text(
                 'Начать уровень заново',
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: cs.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
               ),

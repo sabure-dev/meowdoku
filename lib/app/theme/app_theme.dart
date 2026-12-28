@@ -31,11 +31,41 @@ class AppTheme {
         seedColor: theme.accent,
         brightness: brightness,
         surface: theme.surface,
+      ).copyWith(
+        primary: theme.accent,
+        surface: theme.surface,
+        surfaceContainerHighest: theme.surfaceSoft,
+        onSurface: theme.textPrimary,
+        onSurfaceVariant: theme.textSecondary,
       ),
     );
     return base.copyWith(
       scaffoldBackgroundColor: theme.background,
       cardColor: theme.surface,
+      dialogTheme: DialogThemeData(
+        backgroundColor: theme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: theme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: theme.isDark
+            ? const Color(0xFF423750)
+            : const Color(0xFF5A403A),
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
       textTheme: base.textTheme.apply(
         bodyColor: theme.textPrimary,
         displayColor: theme.textPrimary,

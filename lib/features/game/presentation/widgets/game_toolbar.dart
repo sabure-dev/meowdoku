@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 
 /// Compact 4-button toolbar beneath the game board.
@@ -28,10 +27,11 @@ class GameToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: AppTheme.subtleShadow,
       ),
@@ -105,7 +105,8 @@ class _ToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseColor = accent ? const Color(0xFFDE9537) : AppColors.iconPrimary;
+    final cs = Theme.of(context).colorScheme;
+    final baseColor = accent ? cs.primary : cs.onSurface;
     final color = enabled ? baseColor : baseColor.withValues(alpha: 0.35);
 
     return Material(

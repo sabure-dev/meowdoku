@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../domain/domain.dart';
 
@@ -21,10 +20,11 @@ class HintCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final isPlace = hint.kind == HintKind.placePet;
     final isWrongCross = hint.kind == HintKind.wrongCross;
     final targetColor = isNudgeOnly
-        ? const Color(0xFFDE9537)
+        ? cs.primary
         : (isPlace
               ? const Color(0xFF1B8A4E)
               : (isWrongCross
@@ -34,7 +34,7 @@ class HintCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBF0),
+        color: cs.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: targetColor.withValues(alpha: 0.45)),
         boxShadow: AppTheme.subtleShadow,
@@ -55,10 +55,10 @@ class HintCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   isNudgeOnly ? hint.nudgeRu : hint.messageRu,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: cs.onSurface,
                     height: 1.25,
                   ),
                 ),
@@ -66,7 +66,7 @@ class HintCard extends StatelessWidget {
               IconButton(
                 onPressed: onClose,
                 icon: const Icon(Icons.close_rounded, size: 18),
-                color: AppColors.textSecondary,
+                color: cs.onSurfaceVariant,
                 visualDensity: VisualDensity.compact,
               ),
             ],
@@ -150,6 +150,7 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -157,7 +158,7 @@ class _LegendItem extends StatelessWidget {
           width: 14,
           height: 14,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: cs.surface,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(color: borderColor, width: 2),
           ),
@@ -168,10 +169,10 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: cs.onSurfaceVariant,
           ),
         ),
       ],
