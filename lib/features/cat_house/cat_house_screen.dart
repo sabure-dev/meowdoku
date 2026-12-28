@@ -226,10 +226,21 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   double _roomWidth = 360;
   double _roomHeight = 420;
 
-  // Interactive laser pointer state!
+  // Interactive laser pointer & nap mode state!
   bool _laserMode = false;
+  bool _sleepMode = false;
   Offset? _laserPos;
+  Offset? _callMarker;
   final List<Offset> _laserTrail = <Offset>[];
+
+  static const List<String> _purrQuotes = <String>[
+    '♥',
+    'Мрр…',
+    'Мяу!',
+    'Ещё!',
+    'Люблю!',
+    'Пррр!',
+  ];
 
   bool _nightLampOn = true;
   bool _showConfetti = false;
@@ -249,7 +260,9 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       _tickPhysics();
     });
     _aiTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (!_laserMode || _laserPos == null) _pickNextBehavior();
+      if (!_sleepMode && (!_laserMode || _laserPos == null)) {
+        _pickNextBehavior();
+      }
     });
   }
 
@@ -383,11 +396,13 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   }
 
   void _petOne(_RoamingPet p) {
+    final quote = _purrQuotes[_rng.nextInt(_purrQuotes.length)];
     setState(() {
+      _sleepMode = false;
       p.sleeping = false;
       p.hopVel = 0.19; // springs cleanly UP from floor anchor!
       p.hearts++;
-      p.bubble = '♥';
+      p.bubble = quote;
       _pettingBonusCount++;
       _statusToast = '${p.skin.displayName} мурчит от радости!';
     });
@@ -401,7 +416,34 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       _statusToast = 'Бонус за ласку: +5 🐾 лапок!';
     }
     Future<void>.delayed(const Duration(milliseconds: 1400), () {
-      if (mounted && p.bubble == '♥') setState(() => p.bubble = null);
+      if (mounted && p.bubble == quote) setState(() => p.bubble = null);
+    });
+  }
+
+  void _toggleSleepMode() {
+    widget.feedback?.uiPop();
+    setState(() {
+      _sleepMode = !_sleepMode;
+      _laserMode = false;
+      _laserPos = null;
+      _callMarker = null;
+      if (_sleepMode) {
+        _nightLampOn = true;
+        _statusToast = 'Тихий час… Котики уснули калачиком 🌙';
+        for (var i = 0; i < _pets.length; i++) {
+          _pets[i].sleeping = true;
+          _pets[i].targetX = 0.24 + i * 0.17;
+          _pets[i].targetY = 0.72 + (i.isEven ? 0.0 : 0.07);
+          _pets[i].bubble = 'Zzz';
+        }
+      } else {
+        _statusToast = 'Доброе утро! Пора играть!';
+        for (final p in _pets) {
+          p.sleeping = false;
+          p.hopVel = 0.16;
+          p.bubble = 'Мяу!';
+        }
+      }
     });
   }
 
@@ -412,15 +454,17 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     );
     widget.settings.boostPetMood(10);
     setState(() {
+      _sleepMode = false;
       _laserMode = false;
       _laserPos = null;
+      _callMarker = null;
       _statusToast = 'Ням-ням! Все питомцы сытые (+10% настроение)';
       for (var i = 0; i < _pets.length; i++) {
         _pets[i].sleeping = false;
-        _pets[i].targetX = 0.30 + (i % 2) * 0.10;
+        _pets[i].targetX = 0.30 + (i % 2) * 0.12;
         _pets[i].targetY = 0.72 + (i ~/ 2) * 0.07;
-        _pets[i].hopVel = 0.16;
-        _pets[i].bubble = '♥';
+        _pets[i].hopVel = 0.17;
+        _pets[i].bubble = i.isEven ? '♥' : 'Ням!';
       }
     });
   }
@@ -478,7 +522,40 @@ class _CatHouseScreenState extends State<CatHouseScreen>
           }
           _statusToast = 'Клубочек покатился!';
         });
+        return;
       }
+    }
+
+    // 3. Tapping anywhere on the floor gently calls the nearest cats over!
+    if (local.dy >= _roomHeight * 0.60) {
+      widget.feedback?.uiPop();
+      final nx = (local.dx / _roomWidth).clamp(0.14, 0.86);
+      final ny = (local.dy / _roomHeight).clamp(0.67, 0.86);
+      final marker = Offset(local.dx, local.dy);
+      setState(() {
+        _sleepMode = false;
+        _callMarker = marker;
+        final sorted = List<_RoamingPet>.of(_pets)
+          ..sort(
+            (a, b) => ((a.x - nx).abs() + (a.y - ny).abs()).compareTo(
+              (b.x - nx).abs() + (b.y - ny).abs(),
+            ),
+          );
+        final callers = sorted.take(2).toList();
+        for (var i = 0; i < callers.length; i++) {
+          final p = callers[i];
+          p.sleeping = false;
+          p.targetX = (nx + (i == 0 ? -0.05 : 0.05)).clamp(0.14, 0.86);
+          p.targetY = (ny + (i == 0 ? 0.0 : 0.03)).clamp(0.67, 0.86);
+          p.bubble = '?';
+          if (p.hop == 0) p.hopVel = 0.12;
+        }
+      });
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted && _callMarker == marker) {
+          setState(() => _callMarker = null);
+        }
+      });
     }
   }
 
@@ -559,8 +636,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     ),
                                     Text(
                                       _laserMode
-                                          ? 'Водите пальцем — питомцы бегут за лазером!'
-                                          : 'Настроение: $mood% ❤️',
+                                          ? 'Водите пальцем — котики охотятся за лазером!'
+                                          : 'Настроение: $mood% • Уют: ${widget.settings.ownedRoomItems.length}/${CatHouseCatalog.all.length}',
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
@@ -656,9 +733,39 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               yarnOffsetX: _yarnOffsetX,
                                               nightLampOn: _nightLampOn,
                                               fountainBoost: 0,
+                                              sleepMode: _sleepMode,
                                             ),
                                           ),
                                         ),
+                                        if (_callMarker != null)
+                                          Positioned(
+                                            left: _callMarker!.dx - 16,
+                                            top: _callMarker!.dy - 10,
+                                            child: IgnorePointer(
+                                              child: TweenAnimationBuilder<double>(
+                                                key: ValueKey<Offset>(_callMarker!),
+                                                tween: Tween<double>(begin: 0.4, end: 1.4),
+                                                duration: const Duration(milliseconds: 650),
+                                                builder: (_, s, _) => Opacity(
+                                                  opacity: (1.4 - s).clamp(0.0, 0.8),
+                                                  child: Transform.scale(
+                                                    scale: s,
+                                                    child: Container(
+                                                      width: 32,
+                                                      height: 18,
+                                                      decoration: BoxDecoration(
+                                                        borderRadius: BorderRadius.circular(999),
+                                                        border: Border.all(
+                                                          color: const Color(0xFFFFF4C2),
+                                                          width: 2.5,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
                                         if (canGift)
                                           Positioned(
                                             left: w * 0.46,
@@ -819,6 +926,29 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                 ),
                               ),
                               const SizedBox(width: 8),
+                              IconButton(
+                                onPressed: _toggleSleepMode,
+                                tooltip: _sleepMode ? 'Разбудить' : 'Тихий час',
+                                style: IconButton.styleFrom(
+                                  backgroundColor: _sleepMode
+                                      ? const Color(0xFF5C528A)
+                                      : const Color(0xFFEDE6FA),
+                                  foregroundColor: _sleepMode
+                                      ? Colors.white
+                                      : const Color(0xFF5C528A),
+                                  minimumSize: const Size(44, 44),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                icon: Icon(
+                                  _sleepMode
+                                      ? Icons.wb_sunny_rounded
+                                      : Icons.bedtime_rounded,
+                                  size: 19,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: FilledButton.icon(
                                   style: FilledButton.styleFrom(
@@ -844,8 +974,13 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         beforeOwned) {
                                       setState(() {
                                         _showConfetti = true;
+                                        for (final p in _pets) {
+                                          p.sleeping = false;
+                                          p.hopVel = 0.19;
+                                          p.bubble = '♥';
+                                        }
                                         _statusToast =
-                                            'Обновка установлена! Питомцы в восторге!';
+                                            'Обновка установлена! Котики в восторге!';
                                       });
                                       Future<void>.delayed(
                                         const Duration(seconds: 2),

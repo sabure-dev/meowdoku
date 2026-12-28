@@ -6,8 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 class AppVersion {
   const AppVersion._();
 
-  static const String name = '1.2.4';
-  static const int buildNumber = 16;
+  static const String name = '1.3.0';
+  static const int buildNumber = 17;
 }
 
 /// Metadata describing an active remote release from Supabase `app_releases`.

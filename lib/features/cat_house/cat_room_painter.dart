@@ -15,6 +15,7 @@ class CatRoomPainter extends CustomPainter {
     required this.yarnOffsetX,
     required this.nightLampOn,
     required this.fountainBoost,
+    this.sleepMode = false,
   });
 
   final double t; // continuous 0..1 animation phase
@@ -27,6 +28,7 @@ class CatRoomPainter extends CustomPainter {
   final double yarnOffsetX;
   final bool nightLampOn;
   final double fountainBoost;
+  final bool sleepMode;
 
   bool get _isDarkWindow => windowId == 'win_night';
 
@@ -158,6 +160,7 @@ class CatRoomPainter extends CustomPainter {
       'win_night' => const <Color>[Color(0xFF1E254D), Color(0xFF3C4B85)],
       'win_snow' => const <Color>[Color(0xFF8EB8D9), Color(0xFFD8ECF8)],
       'win_rain' => const <Color>[Color(0xFF5D7690), Color(0xFF96AEBE)],
+      'win_sakura' => const <Color>[Color(0xFF9FD4F7), Color(0xFFFFDFE8)],
       _ => const <Color>[Color(0xFF76C7F5), Color(0xFFD4F1FF)],
     };
     canvas.drawRect(
@@ -244,6 +247,41 @@ class CatRoomPainter extends CustomPainter {
         final rx = winRect.left + ((i * 19 - t * 40) % winW);
         final ry = winRect.top + ((t * winH * 2.2 + i * 17) % winH);
         canvas.drawLine(Offset(rx, ry), Offset(rx - 4, ry + 11), drop);
+      }
+    } else if (windowId == 'win_sakura') {
+      // Soft sakura branch + drifting pink petals!
+      canvas.drawLine(
+        Offset(winRect.left, winRect.top + 28),
+        Offset(winRect.left + winW * 0.62, winRect.top + 10),
+        Paint()
+          ..color = const Color(0xFF6B4E42)
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round,
+      );
+      for (var i = 0; i < 7; i++) {
+        final bx = winRect.left + 12 + i * 14.0;
+        final by = winRect.top + 26 - i * 2.4 + (i.isEven ? -4 : 5);
+        canvas.drawCircle(
+          Offset(bx, by),
+          10.5,
+          Paint()
+            ..color = i.isEven
+                ? const Color(0xFFFFC1D4)
+                : const Color(0xFFFFDCE7),
+        );
+      }
+      for (var i = 0; i < 12; i++) {
+        final px =
+            winRect.left + ((i * 23 + t * 55 + sin(t * 2 * pi + i) * 14) % winW);
+        final py = winRect.top + ((t * winH * 1.1 + i * 19) % winH);
+        canvas.save();
+        canvas.translate(px, py);
+        canvas.rotate(t * 2 * pi + i);
+        canvas.drawOval(
+          const Rect.fromLTWH(-4.5, -2.5, 9, 5),
+          Paint()..color = const Color(0xFFFFA8C2).withValues(alpha: 0.9),
+        );
+        canvas.restore();
       }
     }
 
@@ -507,6 +545,67 @@ class CatRoomPainter extends CustomPainter {
       return;
     }
 
+    if (plantId == 'plant_fireplace') {
+      final base = Offset(w * 0.85, floorY);
+      // Warm amber floor glow!
+      final flicker = 0.85 + 0.15 * sin(t * 2 * pi * 5);
+      canvas.drawCircle(
+        base.translate(0, -18),
+        68 * flicker,
+        Paint()
+          ..shader = RadialGradient(
+            colors: <Color>[
+              const Color(0xFFFFA854).withValues(alpha: 0.34),
+              const Color(0xFFFFA854).withValues(alpha: 0.0),
+            ],
+          ).createShader(
+            Rect.fromCircle(center: base.translate(0, -18), radius: 68 * flicker),
+          ),
+      );
+      // Mantle body.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: base.translate(0, -32), width: 66, height: 64),
+          const Radius.circular(8),
+        ),
+        Paint()..color = const Color(0xFFC47D64),
+      );
+      // Mantelpiece top shelf.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: base.translate(0, -66), width: 76, height: 10),
+          const Radius.circular(5),
+        ),
+        Paint()..color = const Color(0xFFF3E4D4),
+      );
+      // Dark hearth opening.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: base.translate(0, -22), width: 42, height: 38),
+          const Radius.circular(18),
+        ),
+        Paint()..color = const Color(0xFF3A2926),
+      );
+      // Animated cozy flame!
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: base.translate(0, -15 - sin(t * 2 * pi * 4) * 2),
+          width: 24 * flicker,
+          height: 28 * flicker,
+        ),
+        Paint()..color = const Color(0xFFFF8C42),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: base.translate(0, -11),
+          width: 13 * flicker,
+          height: 16 * flicker,
+        ),
+        Paint()..color = const Color(0xFFFFE073),
+      );
+      return;
+    }
+
     if (plantId == 'plant_monstera') {
       final base = Offset(w * 0.84, floorY - 2);
       canvas.drawOval(
@@ -551,9 +650,40 @@ class CatRoomPainter extends CustomPainter {
       'rug_meadow' => const Color(0xFF93CC86),
       'rug_cloud' => const Color(0xFFF7FAFF),
       'rug_patchwork' => const Color(0xFFE8A662),
+      'rug_tartan' => const Color(0xFFC97A63),
       _ => const Color(0xFFF3E4D4),
     };
     canvas.drawOval(rugRect, Paint()..color = mainColor);
+    if (rugId == 'rug_tartan') {
+      canvas.save();
+      canvas.clipPath(Path()..addOval(rugRect));
+      final stripeA = Paint()
+        ..color = const Color(0xFF6B3E2E).withValues(alpha: 0.24)
+        ..strokeWidth = 9;
+      final stripeB = Paint()
+        ..color = const Color(0xFFFFEBC2).withValues(alpha: 0.34)
+        ..strokeWidth = 4;
+      for (double dx = -160; dx <= 160; dx += 36) {
+        canvas.drawLine(
+          Offset(center.dx + dx, rugRect.top),
+          Offset(center.dx + dx, rugRect.bottom),
+          stripeA,
+        );
+        canvas.drawLine(
+          Offset(center.dx + dx + 14, rugRect.top),
+          Offset(center.dx + dx + 14, rugRect.bottom),
+          stripeB,
+        );
+      }
+      for (double dy = -60; dy <= 60; dy += 28) {
+        canvas.drawLine(
+          Offset(rugRect.left, center.dy + dy),
+          Offset(rugRect.right, center.dy + dy),
+          stripeA,
+        );
+      }
+      canvas.restore();
+    }
     canvas.drawOval(
       rugRect.deflate(10),
       Paint()
@@ -679,6 +809,64 @@ class CatRoomPainter extends CustomPainter {
       }
     }
 
+    if (activeToys.contains('toy_mouse')) {
+      final mx = w * (0.50 + sin(t * 2 * pi) * 0.26);
+      final my = floorY + 72 + cos(t * 2 * pi * 2) * 10;
+      final dir = cos(t * 2 * pi) >= 0 ? 1.0 : -1.0;
+      canvas.save();
+      canvas.translate(mx, my);
+      canvas.scale(dir, 1.0);
+      canvas.drawOval(
+        Rect.fromCenter(center: const Offset(0, 6), width: 22, height: 6),
+        Paint()..color = Colors.black.withValues(alpha: 0.14),
+      );
+      canvas.drawLine(
+        const Offset(-10, 1),
+        const Offset(-20, -3),
+        Paint()
+          ..color = const Color(0xFFE89EB2)
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 22, height: 13),
+        Paint()..color = const Color(0xFFB3A9A4),
+      );
+      canvas.drawCircle(
+        const Offset(6, -6),
+        4,
+        Paint()..color = const Color(0xFFD6B8BC),
+      );
+      canvas.drawCircle(
+        const Offset(11, -1),
+        2.1,
+        Paint()..color = const Color(0xFFE87E9C),
+      );
+      canvas.restore();
+    }
+
+    if (activeToys.contains('toy_butterfly')) {
+      // Gentle figure-eight fluttering butterfly!
+      final bx = w * (0.50 + sin(t * 2 * pi) * 0.28);
+      final by = floorY - 38 + sin(t * 2 * pi * 2) * 26;
+      final flap = 0.55 + 0.45 * sin(t * 2 * pi * 9).abs();
+      canvas.save();
+      canvas.translate(bx, by);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(-6 * flap, -3), width: 12 * flap, height: 9),
+        Paint()..color = const Color(0xFFB5A4EB).withValues(alpha: 0.92),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(6 * flap, -3), width: 12 * flap, height: 9),
+        Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.92),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 3.5, height: 10),
+        Paint()..color = const Color(0xFF5A403A),
+      );
+      canvas.restore();
+    }
+
     if (activeToys.contains('toy_yarn')) {
       // Interactive yarn ball!
       final yCenter = Offset(
@@ -744,6 +932,36 @@ class CatRoomPainter extends CustomPainter {
         Rect.fromCenter(center: center.translate(0, -2), width: 74, height: 24),
         Paint()..color = const Color(0xFFFDF3E8),
       );
+    } else if (bedId == 'bed_tent') {
+      final tent = Path()
+        ..moveTo(center.dx, center.dy - 66)
+        ..lineTo(center.dx - 46, center.dy + 16)
+        ..lineTo(center.dx + 46, center.dy + 16)
+        ..close();
+      canvas.drawPath(tent, Paint()..color = const Color(0xFFEAD4BC));
+      final opening = Path()
+        ..moveTo(center.dx, center.dy - 36)
+        ..lineTo(center.dx - 18, center.dy + 16)
+        ..lineTo(center.dx + 18, center.dy + 16)
+        ..close();
+      canvas.drawPath(opening, Paint()..color = const Color(0xFF7D5F4E));
+      // Tiny wooden poles sticking out top!
+      canvas.drawLine(
+        Offset(center.dx - 8, center.dy - 78),
+        Offset(center.dx + 8, center.dy - 54),
+        Paint()
+          ..color = const Color(0xFFA87E5A)
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        Offset(center.dx + 8, center.dy - 78),
+        Offset(center.dx - 8, center.dy - 54),
+        Paint()
+          ..color = const Color(0xFFA87E5A)
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round,
+      );
     } else if (bedId == 'bed_royal') {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -800,14 +1018,28 @@ class CatRoomPainter extends CustomPainter {
     canvas.drawOval(
       Rect.fromCenter(center: center, width: 38, height: 18),
       Paint()
-        ..color = bowlId == 'bowl_fish'
-            ? const Color(0xFFF09854)
-            : const Color(0xFF7CB4D2),
+        ..color = switch (bowlId) {
+          'bowl_fish' => const Color(0xFFF09854),
+          'bowl_sakura' => const Color(0xFFF2A6BE),
+          _ => const Color(0xFF7CB4D2),
+        },
     );
     canvas.drawOval(
       Rect.fromCenter(center: center.translate(0, -4), width: 30, height: 10),
-      Paint()..color = const Color(0xFF8C5932),
+      Paint()
+        ..color = bowlId == 'bowl_sakura'
+            ? const Color(0xFFFFFBF4)
+            : const Color(0xFF8C5932),
     );
+    if (bowlId == 'bowl_sakura') {
+      canvas.drawOval(
+        Rect.fromCenter(center: center.translate(0, -4), width: 32, height: 12),
+        Paint()
+          ..color = const Color(0xFFE3B954)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+    }
     if (bowlId == 'bowl_fish') {
       canvas.drawOval(
         Rect.fromCenter(center: center.translate(42, 0), width: 36, height: 17),
@@ -849,6 +1081,12 @@ class CatRoomPainter extends CustomPainter {
           ).createShader(Rect.fromCircle(center: Offset(w * 0.5, floorY * 0.5), radius: w * 0.55)),
       );
     }
+    if (sleepMode) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, w, h),
+        Paint()..color = const Color(0xFF1F1B33).withValues(alpha: 0.30),
+      );
+    }
   }
 
   @override
@@ -862,5 +1100,6 @@ class CatRoomPainter extends CustomPainter {
       old.bowlId != bowlId ||
       old.yarnOffsetX != yarnOffsetX ||
       old.nightLampOn != nightLampOn ||
-      old.fountainBoost != fountainBoost;
+      old.fountainBoost != fountainBoost ||
+      old.sleepMode != sleepMode;
 }

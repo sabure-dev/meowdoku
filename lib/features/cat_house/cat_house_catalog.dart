@@ -83,6 +83,14 @@ class CatHouseCatalog {
       price: 90,
       swatch: Color(0xFF7B9EB8),
     ),
+    RoomItem(
+      id: 'win_sakura',
+      slot: RoomSlot.window,
+      name: 'Цветущая сакура',
+      subtitle: 'Лепестки за окном',
+      price: 110,
+      swatch: Color(0xFFF6B7C9),
+    ),
 
     // --- RUG ---
     RoomItem(
@@ -126,6 +134,14 @@ class CatHouseCatalog {
       price: 110,
       swatch: Color(0xFFE8A45D),
     ),
+    RoomItem(
+      id: 'rug_tartan',
+      slot: RoomSlot.rug,
+      name: 'Клетчатый плед',
+      subtitle: 'Уютная карамель',
+      price: 95,
+      swatch: Color(0xFFC97A63),
+    ),
 
     // --- BED ---
     RoomItem(
@@ -161,6 +177,14 @@ class CatHouseCatalog {
       price: 130,
       swatch: Color(0xFFD86C8C),
     ),
+    RoomItem(
+      id: 'bed_tent',
+      slot: RoomSlot.bed,
+      name: 'Вигвам-домик',
+      subtitle: 'Уютная палатка',
+      price: 145,
+      swatch: Color(0xFFE8CEAF),
+    ),
 
     // --- TOY ---
     RoomItem(
@@ -195,6 +219,22 @@ class CatHouseCatalog {
       subtitle: 'Колышутся под потолком',
       price: 95,
       swatch: Color(0xFFF2CC5A),
+    ),
+    RoomItem(
+      id: 'toy_butterfly',
+      slot: RoomSlot.toy,
+      name: 'Живая бабочка',
+      subtitle: 'Порхает по комнате',
+      price: 85,
+      swatch: Color(0xFFA799E0),
+    ),
+    RoomItem(
+      id: 'toy_mouse',
+      slot: RoomSlot.toy,
+      name: 'Заводная мышка',
+      subtitle: 'Бегает по полу',
+      price: 65,
+      swatch: Color(0xFFB5A9A2),
     ),
 
     // --- PLANT / COZY WALL ---
@@ -239,6 +279,14 @@ class CatHouseCatalog {
       price: 100,
       swatch: Color(0xFFEAA0B5),
     ),
+    RoomItem(
+      id: 'plant_fireplace',
+      slot: RoomSlot.plant,
+      name: 'Каминчик',
+      subtitle: 'Живой тёплый огонёк',
+      price: 150,
+      swatch: Color(0xFFE07A48),
+    ),
 
     // --- BOWL ---
     RoomItem(
@@ -265,6 +313,14 @@ class CatHouseCatalog {
       subtitle: 'С живыми брызгами',
       price: 95,
       swatch: Color(0xFF66D1D1),
+    ),
+    RoomItem(
+      id: 'bowl_sakura',
+      slot: RoomSlot.bowl,
+      name: 'Пиалка сакура',
+      subtitle: 'С тёплым молочком',
+      price: 75,
+      swatch: Color(0xFFF4A9C1),
     ),
   ];
 
