@@ -453,6 +453,7 @@ class _GameScreenState extends State<GameScreen> {
                         notes: ctrl.notes,
                         skin: _skin,
                         colorTheme: _colorTheme,
+                        ceramicTiles: widget.settings?.isCeramicTiles ?? true,
                         boardEpoch: ctrl.boardEpoch,
                         errorCell: ctrl.errorCell,
                         errorPulseId: ctrl.errorPulseId,

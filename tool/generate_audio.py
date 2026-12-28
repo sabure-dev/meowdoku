@@ -146,6 +146,11 @@ def synth_pet_note(pet: str, base_freq: float) -> list[float]:
 import random
 
 
+def make_sfx_ui() -> list[float]:
+    """Soft, tiny warm wooden pop for tabs, buttons & room interactions."""
+    return bell_tone(640.0, 0.065, vol=0.28, decay=44.0)
+
+
 def make_sfx_tap() -> list[float]:
     """Realistic cozy two-stroke felt-tip/pencil X cross-out sound ('shk-shk!')."""
     rng = random.Random(42)
@@ -265,6 +270,7 @@ def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
     print("Generating Meowdoku cozy audio assets...")
     write_wav("sfx_tap.wav", make_sfx_tap())
+    write_wav("sfx_ui.wav", make_sfx_ui())
     write_wav("sfx_pet.wav", make_sfx_pet())
     write_wav("sfx_error.wav", make_sfx_error())
     write_wav("sfx_hint.wav", make_sfx_hint())

@@ -192,6 +192,12 @@ class FeedbackService {
     }
   }
 
+  void uiPop() {
+    ensureMusicPlaying();
+    _playSfx('sfx_ui.wav', gain: 0.45);
+    _vibrate(durationMs: 12);
+  }
+
   void tapCross() {
     ensureMusicPlaying();
     // 55ms cooldown so fast 10x10 swipes feel crisp & velvety instead of rattling!

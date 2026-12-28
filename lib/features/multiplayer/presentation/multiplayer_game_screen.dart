@@ -155,7 +155,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   void _sendReaction(String emoji, String label) {
     if (_room.mode != RoomMode.coop) return;
     setState(() => _coopToast = '$emoji ${widget.settings.profileName}: $label');
-    widget.feedback?.tapCross();
+    widget.feedback?.uiPop();
     widget.repository.sendCoopMove(
       _room.code,
       CoopMoveEvent(
@@ -232,7 +232,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
         return;
       case CoopMoveKind.reaction:
         _applyingRemote = false;
-        widget.feedback?.tapCross();
+        widget.feedback?.uiPop();
         if (mounted) {
           setState(
             () => _coopToast = '${move.senderName}: ${move.message ?? '👍'}',
@@ -529,6 +529,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         wrongCrosses: _controller.wrongCrosses,
                         skin: skin,
                         colorTheme: theme,
+                        ceramicTiles: widget.settings.isCeramicTiles,
                         boardEpoch: _controller.boardEpoch,
                         errorCell: _controller.errorCell,
                         errorPulseId: _controller.errorPulseId,

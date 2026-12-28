@@ -190,6 +190,38 @@ class SettingsSheet extends StatelessWidget {
                   value: settings.skipHomeToGame,
                   onChanged: settings.setSkipHomeToGame,
                 ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: <Widget>[
+                      const Text(
+                        'Стиль плиток:',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ChoiceChip(
+                        label: const Text(
+                          'Керамика 3D',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        selected: settings.isCeramicTiles,
+                        onSelected: (_) => settings.setTileStyle('ceramic'),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text(
+                          'Плоские',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        selected: !settings.isCeramicTiles,
+                        onSelected: (_) => settings.setTileStyle('flat'),
+                      ),
+                    ],
+                  ),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(

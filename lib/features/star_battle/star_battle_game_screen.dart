@@ -479,6 +479,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
                             notes: _notes,
                             skin: skin,
                             colorTheme: theme,
+                            ceramicTiles: widget.settings.isCeramicTiles,
                             boardEpoch: _boardEpoch,
                             petsPerRegion: _puzzle.petsPerUnit,
                             errorCell: _errorCell,

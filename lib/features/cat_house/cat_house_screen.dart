@@ -420,7 +420,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     // 1. Tapping upper window toggles cozy night lamp.
     if (local.dy < _roomHeight * 0.45) {
       setState(() => _nightLampOn = !_nightLampOn);
-      widget.feedback?.tapCross();
+      widget.feedback?.uiPop();
       return;
     }
 
@@ -432,7 +432,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
         floorY + 34,
       );
       if ((local - yarnCenter).distance <= 48) {
-        widget.feedback?.tapCross();
+        widget.feedback?.uiPop();
         // Roll away from where the user tapped (smooth velocity, zero teleport!).
         final pushDir = local.dx > yarnCenter.dx ? -1.0 : 1.0;
         final kick = (8.0 + _rng.nextDouble() * 5.0) * pushDir;
@@ -890,7 +890,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     ),
                                   ),
                                   onPressed: () {
-                                    widget.feedback?.tapCross();
+                                    widget.feedback?.uiPop();
                                     setState(() {
                                       _laserMode = !_laserMode;
                                       if (!_laserMode) {

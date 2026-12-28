@@ -31,6 +31,7 @@ class PuzzleBoard extends StatefulWidget {
     this.hintHighlightCells = const <CellCoord>{},
     this.pingCell,
     this.petsPerRegion = 1,
+    this.ceramicTiles = true,
     this.onSingleTap,
     this.onDoubleTap,
     this.onSwipeStart,
@@ -54,6 +55,7 @@ class PuzzleBoard extends StatefulWidget {
   final Set<CellCoord> hintHighlightCells;
   final CellCoord? pingCell;
   final int petsPerRegion;
+  final bool ceramicTiles;
   final bool Function(CellCoord coord)? onSingleTap;
   final void Function(CellCoord coord, {required bool revertLastCrossToggle})?
   onDoubleTap;
@@ -337,6 +339,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       hintKind: widget.hintKind,
       isHintArea: widget.hintHighlightCells.contains(coord),
       isPinged: widget.pingCell == coord,
+      ceramicTiles: widget.ceramicTiles,
       dimForHint:
           (widget.hintTarget != null || widget.hintHighlightCells.isNotEmpty) &&
           widget.hintTarget != coord &&
@@ -370,6 +373,7 @@ class _BoardTile extends StatelessWidget {
     required this.hintKind,
     required this.isHintArea,
     this.isPinged = false,
+    this.ceramicTiles = true,
     required this.dimForHint,
     required this.skin,
   });
@@ -390,6 +394,7 @@ class _BoardTile extends StatelessWidget {
   final HintKind? hintKind;
   final bool isHintArea;
   final bool isPinged;
+  final bool ceramicTiles;
   final bool dimForHint;
   final PetSkin skin;
 
@@ -516,22 +521,29 @@ class _BoardTile extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           decoration: BoxDecoration(
+            color: ceramicTiles ? null : tileColor,
             borderRadius: BorderRadius.circular(radius),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[
-                Color.lerp(tileColor, Colors.white, 0.14)!,
-                tileColor,
-                Color.lerp(tileColor, const Color(0xFF432A20), 0.10)!,
-              ],
-              stops: const <double>[0.0, 0.25, 1.0],
-            ),
-            boxShadow: isPressed || dimForHint
+            gradient: ceramicTiles
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[
+                      Color.lerp(tileColor, Colors.white, 0.14)!,
+                      tileColor,
+                      Color.lerp(tileColor, const Color(0xFF432A20), 0.10)!,
+                    ],
+                    stops: const <double>[0.0, 0.25, 1.0],
+                  )
+                : null,
+            boxShadow: !ceramicTiles || isPressed || dimForHint
                 ? const <BoxShadow>[]
                 : <BoxShadow>[
                     BoxShadow(
-                      color: Color.lerp(tileColor, const Color(0xFF3E261C), 0.26)!,
+                      color: Color.lerp(
+                        tileColor,
+                        const Color(0xFF3E261C),
+                        0.26,
+                      )!,
                       offset: const Offset(0, 2.2),
                       blurRadius: 0,
                     ),
@@ -545,10 +557,14 @@ class _BoardTile extends StatelessWidget {
                                 color: const Color(0xFF3B241E),
                                 width: 2.6,
                               )
-                            : Border.all(
-                                color: Colors.white.withValues(alpha: 0.22),
-                                width: 0.9,
-                              ))),
+                            : (ceramicTiles
+                                  ? Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.22,
+                                      ),
+                                      width: 0.9,
+                                    )
+                                  : null))),
           ),
           foregroundDecoration: isHintTarget
               ? BoxDecoration(

@@ -258,7 +258,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                   accent: theme.accent,
                   muted: theme.textSecondary,
                   onSelect: (i) {
-                    _feedback.tapCross();
+                    _feedback.uiPop();
                     setState(() => _tabIndex = i);
                   },
                 ),

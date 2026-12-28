@@ -30,6 +30,7 @@ class AppSettingsController extends ChangeNotifier {
        _sfxVolume = initial.sfxVolume,
        _musicVolume = initial.musicVolume,
        _bgmMode = initial.bgmMode,
+       _tileStyle = initial.tileStyle,
        _twoStepHints = initial.twoStepHints,
        _followSystemTheme = initial.followSystemTheme,
        _hasSeenTutorial = initial.hasSeenTutorial,
@@ -86,6 +87,7 @@ class AppSettingsController extends ChangeNotifier {
   double _sfxVolume;
   double _musicVolume;
   String _bgmMode;
+  String _tileStyle;
   bool _twoStepHints;
   bool _followSystemTheme;
   bool _hasSeenTutorial;
@@ -133,6 +135,8 @@ class AppSettingsController extends ChangeNotifier {
   double get sfxVolume => _sfxVolume;
   double get musicVolume => _musicVolume;
   String get bgmMode => _bgmMode;
+  String get tileStyle => _tileStyle;
+  bool get isCeramicTiles => _tileStyle != 'flat';
   bool get twoStepHints => _twoStepHints;
   bool get followSystemTheme => _followSystemTheme;
   bool get hasSeenTutorial => _hasSeenTutorial;
@@ -163,6 +167,13 @@ class AppSettingsController extends ChangeNotifier {
     _bgmMode = mode;
     notifyListeners();
     await _store.saveBgmMode(mode);
+  }
+
+  Future<void> setTileStyle(String style) async {
+    if (_tileStyle == style) return;
+    _tileStyle = style;
+    notifyListeners();
+    await _store.saveTileStyle(style);
   }
 
   bool get canClaimDailyRoomGift =>
@@ -346,6 +357,7 @@ class AppSettingsController extends ChangeNotifier {
     _sfxVolume = saved.sfxVolume;
     _musicVolume = saved.musicVolume;
     _bgmMode = saved.bgmMode;
+    _tileStyle = saved.tileStyle;
     _twoStepHints = saved.twoStepHints;
     _followSystemTheme = saved.followSystemTheme;
     _hasSeenTutorial = saved.hasSeenTutorial;

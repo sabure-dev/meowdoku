@@ -18,6 +18,7 @@ class SavedProgress {
     this.sfxVolume = 0.72,
     this.musicVolume = 0.24,
     this.bgmMode = 'music_box',
+    this.tileStyle = 'ceramic',
     this.twoStepHints = true,
     this.followSystemTheme = false,
     this.hasSeenTutorial = false,
@@ -65,6 +66,7 @@ class SavedProgress {
   final double sfxVolume;
   final double musicVolume;
   final String bgmMode;
+  final String tileStyle;
   final bool twoStepHints;
   final bool followSystemTheme;
   final bool hasSeenTutorial;
@@ -116,6 +118,7 @@ class AppProgressStore {
   static const String _kSfxVolume = 'sfx_volume';
   static const String _kMusicVolume = 'music_volume';
   static const String _kBgmMode = 'bgm_mode';
+  static const String _kTileStyle = 'tile_style';
   static const String _kTwoStepHints = 'two_step_hints';
   static const String _kFollowSystemTheme = 'follow_system_theme';
   static const String _kSeenTutorial = 'has_seen_tutorial';
@@ -214,6 +217,7 @@ class AppProgressStore {
       sfxVolume: prefs.getDouble(_kSfxVolume) ?? 0.72,
       musicVolume: prefs.getDouble(_kMusicVolume) ?? 0.24,
       bgmMode: prefs.getString(_kBgmMode) ?? 'music_box',
+      tileStyle: prefs.getString(_kTileStyle) ?? 'ceramic',
       twoStepHints: prefs.getBool(_kTwoStepHints) ?? true,
       followSystemTheme: prefs.getBool(_kFollowSystemTheme) ?? false,
       hasSeenTutorial: prefs.getBool(_kSeenTutorial) ?? false,
@@ -416,6 +420,11 @@ class AppProgressStore {
   Future<void> saveBgmMode(String mode) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kBgmMode, mode);
+  }
+
+  Future<void> saveTileStyle(String style) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTileStyle, style);
   }
 
   Future<void> saveSessionsJson(String json) async {
