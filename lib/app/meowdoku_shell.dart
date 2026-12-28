@@ -30,6 +30,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
 
   List<Puzzle> _levels = const <Puzzle>[];
   bool _loading = true;
+  bool _directLaunchActive = false;
   int _randomCounter = 1;
 
   @override
@@ -54,8 +55,15 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
     if (!mounted) return;
     setState(() {
       _levels = levels;
+      _directLaunchActive = _settings.skipHomeToGame && levels.isNotEmpty;
       _loading = false;
     });
+  }
+
+  int _lastLevelIndex() {
+    if (_levels.isEmpty) return 0;
+    final idx = _levels.indexWhere((p) => p.id == _settings.lastLevelId);
+    return idx >= 0 ? idx : 0;
   }
 
   Puzzle _generateRandomPuzzle() {
@@ -85,8 +93,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
 
   void _openContinue() {
     if (_levels.isEmpty) return;
-    final idx = _levels.indexWhere((p) => p.id == _settings.lastLevelId);
-    _openLevel(idx >= 0 ? idx : 0);
+    _openLevel(_lastLevelIndex());
   }
 
   void _openLevels() {
@@ -127,6 +134,16 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
         ),
       );
     }
+
+    if (_directLaunchActive) {
+      return GameScreen(
+        levels: _levels,
+        initialIndex: _lastLevelIndex(),
+        settings: _settings,
+        onOpenMenu: () => setState(() => _directLaunchActive = false),
+      );
+    }
+
     return HomeScreen(
       settings: _settings,
       totalLevels: _levels.length,

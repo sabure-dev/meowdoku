@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 
-/// Compact comfort toolbar beneath the game board.
+/// Compact 4-button toolbar beneath the game board.
 class GameToolbar extends StatelessWidget {
   const GameToolbar({
     super.key,
@@ -11,7 +11,6 @@ class GameToolbar extends StatelessWidget {
     required this.canRedo,
     required this.onUndo,
     required this.onRedo,
-    required this.onClearCrosses,
     required this.onHint,
     required this.onRestart,
   });
@@ -20,14 +19,13 @@ class GameToolbar extends StatelessWidget {
   final bool canRedo;
   final VoidCallback onUndo;
   final VoidCallback onRedo;
-  final VoidCallback onClearCrosses;
   final VoidCallback onHint;
   final VoidCallback onRestart;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
@@ -49,14 +47,6 @@ class GameToolbar extends StatelessWidget {
               label: 'Повтор',
               enabled: canRedo,
               onTap: onRedo,
-            ),
-          ),
-          Expanded(
-            child: _ToolButton(
-              icon: Icons.clear_all_rounded,
-              label: 'Очистить',
-              enabled: true,
-              onTap: onClearCrosses,
             ),
           ),
           Expanded(
@@ -99,9 +89,7 @@ class _ToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseColor = accent
-        ? const Color(0xFFDE9537)
-        : AppColors.iconPrimary;
+    final baseColor = accent ? const Color(0xFFDE9537) : AppColors.iconPrimary;
     final color = enabled ? baseColor : baseColor.withValues(alpha: 0.35);
 
     return Material(
@@ -120,7 +108,7 @@ class _ToolButton extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w700,
                   color: color,
                 ),

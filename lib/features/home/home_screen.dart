@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../pets/pet_collection_sheet.dart';
 import '../settings/app_settings_controller.dart';
 import '../settings/settings_sheet.dart';
 
@@ -63,17 +64,43 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(32),
-                          boxShadow: AppTheme.softShadow,
-                        ),
-                        child: SvgPicture.asset(
-                          skin.headAsset,
-                          width: 96,
-                          height: 96,
+                      GestureDetector(
+                        onTap: () =>
+                            PetCollectionSheet.show(context, settings),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: <Widget>[
+                            Container(
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(32),
+                                boxShadow: AppTheme.softShadow,
+                              ),
+                              child: SvgPicture.asset(
+                                skin.headAsset,
+                                width: 96,
+                                height: 96,
+                              ),
+                            ),
+                            Positioned(
+                              right: -4,
+                              bottom: -4,
+                              child: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFDE9537),
+                                  shape: BoxShape.circle,
+                                  boxShadow: AppTheme.subtleShadow,
+                                ),
+                                child: const Icon(
+                                  Icons.pets_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 18),

@@ -90,33 +90,41 @@ class _TrackerSlot extends StatelessWidget {
       );
     }
 
-    return SizedBox(
-      width: size + 2,
-      height: size + 2,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          Center(
-            child: SvgPicture.asset(
-              skin.headAsset,
-              width: size + 1,
-              height: size + 1,
-            ),
-          ),
-          Positioned(
-            right: -1,
-            bottom: 0,
-            child: Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.2),
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<String>('done_${skin.id}_$regionId'),
+      tween: Tween<double>(begin: 0.6, end: 1.0),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.elasticOut,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: SizedBox(
+        width: size + 2,
+        height: size + 2,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Center(
+              child: SvgPicture.asset(
+                skin.headAsset,
+                width: size + 1,
+                height: size + 1,
               ),
             ),
-          ),
-        ],
+            Positioned(
+              right: -1,
+              bottom: 0,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.2),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

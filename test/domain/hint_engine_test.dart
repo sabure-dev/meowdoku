@@ -36,24 +36,30 @@ void main() {
       expect(hint, isNull);
     });
 
-    test('always suggests a valid move on generated 9x9 puzzles', () {
-      final generated = PuzzleGenerator().generate(id: 50, size: 9);
-      final hint = HintEngine.nextHint(
-        puzzle: generated,
-        placedPets: const <CellCoord>{},
-      );
+    test('always returns real logical proof (never lazy guess) on 5..9 boards',
+        () {
+      final generator = PuzzleGenerator();
+      for (final size in <int>[5, 6, 7, 8, 9]) {
+        final generated = generator.generate(id: size, size: size);
+        final hint = HintEngine.nextHint(
+          puzzle: generated,
+          placedPets: const <CellCoord>{},
+        );
 
-      expect(hint, isNotNull);
-      if (hint!.kind == HintKind.placePet) {
-        expect(
-          generated.isSolutionCell(hint.target.row, hint.target.col),
-          isTrue,
-        );
-      } else {
-        expect(
-          generated.isSolutionCell(hint.target.row, hint.target.col),
-          isFalse,
-        );
+        expect(hint, isNotNull);
+        expect(hint!.messageRu, isNot(contains('попробуйте')));
+        expect(hint.highlightCells, isNotEmpty);
+        if (hint.kind == HintKind.placePet) {
+          expect(
+            generated.isSolutionCell(hint.target.row, hint.target.col),
+            isTrue,
+          );
+        } else {
+          expect(
+            generated.isSolutionCell(hint.target.row, hint.target.col),
+            isFalse,
+          );
+        }
       }
     });
   });

@@ -23,6 +23,7 @@ class PuzzleBoard extends StatefulWidget {
     this.errorPulseId = 0,
     this.conflictCells = const <CellCoord>{},
     this.hintTarget,
+    this.hintKind,
     this.hintHighlightCells = const <CellCoord>{},
     this.onSingleTap,
     this.onDoubleTap,
@@ -39,6 +40,7 @@ class PuzzleBoard extends StatefulWidget {
   final int errorPulseId;
   final Set<CellCoord> conflictCells;
   final CellCoord? hintTarget;
+  final HintKind? hintKind;
   final Set<CellCoord> hintHighlightCells;
 
   /// Returns true if the single tap actually flipped a manual X.
@@ -219,8 +221,16 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
                                           .contains(CellCoord(r, c)),
                                       isHintTarget:
                                           widget.hintTarget == CellCoord(r, c),
+                                      hintKind: widget.hintKind,
                                       isHintArea: widget.hintHighlightCells
                                           .contains(CellCoord(r, c)),
+                                      dimForHint:
+                                          widget.hintTarget != null &&
+                                          widget.hintTarget !=
+                                              CellCoord(r, c) &&
+                                          !widget.hintHighlightCells.contains(
+                                            CellCoord(r, c),
+                                          ),
                                       skin: widget.skin,
                                     ),
                                   ),
@@ -258,7 +268,9 @@ class _BoardTile extends StatelessWidget {
     required this.errorPulseId,
     required this.hasConflict,
     required this.isHintTarget,
+    required this.hintKind,
     required this.isHintArea,
+    required this.dimForHint,
     required this.skin,
   });
 
@@ -271,50 +283,90 @@ class _BoardTile extends StatelessWidget {
   final int errorPulseId;
   final bool hasConflict;
   final bool isHintTarget;
+  final HintKind? hintKind;
   final bool isHintArea;
+  final bool dimForHint;
   final PetSkin skin;
 
   @override
   Widget build(BuildContext context) {
-    final hasBorder = isError || hasConflict || isHintTarget || isHintArea;
-    final borderColor = (isError || hasConflict)
-        ? AppColors.danger
-        : (isHintTarget
-              ? const Color(0xFFFFD54F)
-              : Colors.white.withValues(alpha: 0.72));
-    final borderWidth = isHintTarget ? 3.2 : (isError || hasConflict ? 2.5 : 1.6);
+    final targetColor = hintKind == HintKind.placePet
+        ? const Color(0xFF1B8A4E)
+        : const Color(0xFFC62828);
+
+    final tileColor = isError
+        ? Color.lerp(color, AppColors.danger, 0.35)!
+        : (dimForHint ? Color.lerp(color, const Color(0xFF6B4D44), 0.32)! : color);
+
+    Widget inner = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 150),
+      transitionBuilder: (child, anim) {
+        return ScaleTransition(scale: anim, child: child);
+      },
+      child: hasPet
+          ? Padding(
+              key: const ValueKey<String>('pet'),
+              padding: EdgeInsets.all(radius * 0.35),
+              child: SvgPicture.asset(skin.headAsset),
+            )
+          : (hasCross
+                ? const SizedBox.expand(
+                    key: ValueKey<String>('cross'),
+                    child: CustomPaint(painter: CrossMarkPainter()),
+                  )
+                : const SizedBox.expand(key: ValueKey<String>('empty'))),
+    );
+
+    if (isHintTarget && !hasPet && !hasCross) {
+      inner = Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          inner,
+          Center(
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.94),
+                shape: BoxShape.circle,
+                border: Border.all(color: targetColor, width: 2.2),
+              ),
+              child: Icon(
+                hintKind == HintKind.placePet
+                    ? Icons.pets_rounded
+                    : Icons.close_rounded,
+                size: 13,
+                color: targetColor,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     Widget content = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
       decoration: BoxDecoration(
-        color: isError
-            ? Color.lerp(color, AppColors.danger, 0.35)
-            : (isHintTarget
-                  ? Color.lerp(color, Colors.white, 0.18)
-                  : color),
+        color: tileColor,
         borderRadius: BorderRadius.circular(radius),
-        border: hasBorder
-            ? Border.all(color: borderColor, width: borderWidth)
-            : null,
+        border: isError || hasConflict
+            ? Border.all(color: AppColors.danger, width: 2.6)
+            : (isHintTarget
+                  ? Border.all(color: Colors.white, width: 3.0)
+                  : (isHintArea
+                        ? Border.all(
+                            color: const Color(0xFF3B241E),
+                            width: 2.6,
+                          )
+                        : null)),
       ),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 150),
-        transitionBuilder: (child, anim) {
-          return ScaleTransition(scale: anim, child: child);
-        },
-        child: hasPet
-            ? Padding(
-                key: const ValueKey<String>('pet'),
-                padding: EdgeInsets.all(radius * 0.35),
-                child: SvgPicture.asset(skin.headAsset),
-              )
-            : (hasCross
-                  ? const SizedBox.expand(
-                      key: ValueKey<String>('cross'),
-                      child: CustomPaint(painter: CrossMarkPainter()),
-                    )
-                  : const SizedBox.expand(key: ValueKey<String>('empty'))),
-      ),
+      foregroundDecoration: isHintTarget
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: targetColor, width: 3.0),
+            )
+          : null,
+      child: inner,
     );
 
     if (isError) {

@@ -11,6 +11,7 @@ import '../../settings/app_settings_controller.dart';
 import '../../settings/settings_sheet.dart';
 import '../domain/domain.dart';
 import '../state/game_controller.dart';
+import 'widgets/confetti_overlay.dart';
 import 'widgets/game_result_dialog.dart';
 import 'widgets/game_toolbar.dart';
 import 'widgets/game_top_bar.dart';
@@ -27,6 +28,7 @@ class GameScreen extends StatefulWidget {
     this.initialIndex = 0,
     this.isRandomMode = false,
     this.onGenerateNextRandom,
+    this.onOpenMenu,
     this.repository = const LevelRepository(),
     this.settings,
     this.skin = PetSkins.cat,
@@ -37,6 +39,7 @@ class GameScreen extends StatefulWidget {
   final int initialIndex;
   final bool isRandomMode;
   final Puzzle Function()? onGenerateNextRandom;
+  final VoidCallback? onOpenMenu;
   final LevelRepository repository;
   final AppSettingsController? settings;
   final PetSkin skin;
@@ -53,6 +56,7 @@ class _GameScreenState extends State<GameScreen> {
   Timer? _errorClearTimer;
   bool _loading = true;
   bool _dialogOpen = false;
+  bool _showConfetti = false;
   String? _error;
 
   bool get _autoCross => widget.settings?.autoCrossEnabled ?? true;
@@ -153,6 +157,7 @@ class _GameScreenState extends State<GameScreen> {
       _lastStatus = ctrl.status;
       if (ctrl.status == GameStatus.won) {
         if (_haptics) HapticFeedback.mediumImpact();
+        _showConfetti = true;
         _recordCompletion(ctrl);
         _showVictoryDialog(ctrl);
       } else if (ctrl.status == GameStatus.lost) {
@@ -181,6 +186,7 @@ class _GameScreenState extends State<GameScreen> {
   void _nextLevel() {
     final ctrl = _controller;
     if (ctrl == null) return;
+    _showConfetti = false;
     if (widget.isRandomMode && widget.onGenerateNextRandom != null) {
       final next = widget.onGenerateNextRandom!();
       ctrl.loadPuzzle(next, resetScore: false);
@@ -193,6 +199,41 @@ class _GameScreenState extends State<GameScreen> {
     widget.settings?.setLastLevelId(nextPuzzle.id);
     ctrl.loadPuzzle(nextPuzzle, resetScore: false);
     _lastStatus = ctrl.status;
+  }
+
+  Future<void> _confirmRestart(GameController ctrl) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Начать заново?',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: const Text(
+          'Текущий прогресс этого уровня будет сброшен.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDE9537),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Заново'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _showConfetti = false;
+      ctrl.restart();
+    }
   }
 
   Future<void> _showVictoryDialog(GameController ctrl) async {
@@ -211,6 +252,7 @@ class _GameScreenState extends State<GameScreen> {
         },
         onReplay: () {
           Navigator.of(dialogContext).pop();
+          _showConfetti = false;
           ctrl.restart();
         },
       ),
@@ -271,91 +313,101 @@ class _GameScreenState extends State<GameScreen> {
 
     final hint = ctrl.activeHint;
     final canPop = Navigator.of(context).canPop();
+    final VoidCallback? backAction = canPop
+        ? () => Navigator.of(context).pop()
+        : widget.onOpenMenu;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  GameTopBar(
-                    level: ctrl.puzzle.id,
-                    score: ctrl.score,
-                    onBack: canPop ? () => Navigator.of(context).pop() : null,
-                    onSettings: widget.settings != null ? _openSettings : null,
+      body: Stack(
+        children: <Widget>[
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      GameTopBar(
+                        level: ctrl.puzzle.id,
+                        score: ctrl.score,
+                        onBack: backAction,
+                        onSettings: widget.settings != null
+                            ? _openSettings
+                            : null,
+                      ),
+                      const SizedBox(height: 14),
+                      LivesPill(
+                        lives: ctrl.softMode ? ctrl.maxLives : ctrl.lives,
+                        maxLives: ctrl.maxLives,
+                        skin: _skin,
+                      ),
+                      if (_showRules) ...<Widget>[
+                        const SizedBox(height: 12),
+                        RulesBanner(skin: _skin),
+                      ],
+                      const SizedBox(height: 18),
+                      PuzzleBoard(
+                        puzzle: ctrl.puzzle,
+                        pets: ctrl.pets,
+                        crosses: ctrl.crosses,
+                        skin: _skin,
+                        errorCell: ctrl.errorCell,
+                        errorPulseId: ctrl.errorPulseId,
+                        conflictCells: ctrl.conflictCells,
+                        hintTarget: hint?.target,
+                        hintKind: hint?.kind,
+                        hintHighlightCells:
+                            hint?.highlightCells ?? const <CellCoord>{},
+                        onSingleTap: ctrl.toggleCross,
+                        onDoubleTap: (coord, {required revertLastCrossToggle}) {
+                          if (_haptics) HapticFeedback.lightImpact();
+                          ctrl.togglePet(
+                            coord,
+                            revertLastCrossToggle: revertLastCrossToggle,
+                          );
+                        },
+                        onSwipeStart: ctrl.beginSwipe,
+                        onSwipeUpdate: ctrl.updateSwipe,
+                        onSwipeEnd: ctrl.endSwipe,
+                      ),
+                      if (hint != null) ...<Widget>[
+                        const SizedBox(height: 12),
+                        _HintCard(
+                          hint: hint,
+                          onClose: ctrl.clearHint,
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      GameToolbar(
+                        canUndo: ctrl.canUndo,
+                        canRedo: ctrl.canRedo,
+                        onUndo: ctrl.undo,
+                        onRedo: ctrl.redo,
+                        onHint: ctrl.requestHint,
+                        onRestart: () => _confirmRestart(ctrl),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        ctrl.softMode
+                            ? 'Мягкий режим: ${_skin.lifeLabel} не тратятся  •  Тап — X  •  Двойной — питомец'
+                            : 'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  LivesPill(
-                    lives: ctrl.softMode ? ctrl.maxLives : ctrl.lives,
-                    maxLives: ctrl.maxLives,
-                    skin: _skin,
-                  ),
-                  if (_showRules) ...<Widget>[
-                    const SizedBox(height: 12),
-                    RulesBanner(skin: _skin),
-                  ],
-                  const SizedBox(height: 18),
-                  PuzzleBoard(
-                    puzzle: ctrl.puzzle,
-                    pets: ctrl.pets,
-                    crosses: ctrl.crosses,
-                    skin: _skin,
-                    errorCell: ctrl.errorCell,
-                    errorPulseId: ctrl.errorPulseId,
-                    conflictCells: ctrl.conflictCells,
-                    hintTarget: hint?.target,
-                    hintHighlightCells:
-                        hint?.highlightCells ?? const <CellCoord>{},
-                    onSingleTap: ctrl.toggleCross,
-                    onDoubleTap: (coord, {required revertLastCrossToggle}) {
-                      if (_haptics) HapticFeedback.lightImpact();
-                      ctrl.togglePet(
-                        coord,
-                        revertLastCrossToggle: revertLastCrossToggle,
-                      );
-                    },
-                    onSwipeStart: ctrl.beginSwipe,
-                    onSwipeUpdate: ctrl.updateSwipe,
-                    onSwipeEnd: ctrl.endSwipe,
-                  ),
-                  if (hint != null) ...<Widget>[
-                    const SizedBox(height: 12),
-                    _HintCard(
-                      message: hint.messageRu,
-                      onClose: ctrl.clearHint,
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  GameToolbar(
-                    canUndo: ctrl.canUndo,
-                    canRedo: ctrl.canRedo,
-                    onUndo: ctrl.undo,
-                    onRedo: ctrl.redo,
-                    onClearCrosses: ctrl.clearManualCrosses,
-                    onHint: ctrl.requestHint,
-                    onRestart: ctrl.restart,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    ctrl.softMode
-                        ? 'Мягкий режим: рыбки не тратятся  •  Тап — X  •  Двойной — питомец'
-                        : 'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+          if (_showConfetti) const ConfettiOverlay(),
+        ],
       ),
     );
   }
@@ -363,49 +415,121 @@ class _GameScreenState extends State<GameScreen> {
 
 class _HintCard extends StatelessWidget {
   const _HintCard({
-    required this.message,
+    required this.hint,
     required this.onClose,
   });
 
-  final String message;
+  final HintSuggestion hint;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
+    final isPlace = hint.kind == HintKind.placePet;
+    final targetColor = isPlace
+        ? const Color(0xFF1B8A4E)
+        : const Color(0xFFC62828);
+
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E1),
+        color: const Color(0xFFFFFBF0),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF3CE6B)),
+        border: Border.all(color: targetColor.withValues(alpha: 0.45)),
         boxShadow: AppTheme.subtleShadow,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(
-            Icons.lightbulb_rounded,
-            color: Color(0xFFDE9537),
-            size: 20,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.lightbulb_rounded,
+                color: targetColor,
+                size: 20,
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hint.messageRu,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: onClose,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                color: AppColors.textSecondary,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
-          IconButton(
-            onPressed: onClose,
-            icon: const Icon(Icons.close_rounded, size: 18),
-            color: AppColors.textSecondary,
-            visualDensity: VisualDensity.compact,
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 28, right: 8),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: <Widget>[
+                _LegendItem(
+                  borderColor: targetColor,
+                  label: isPlace ? 'сюда питомца' : 'сюда X',
+                  icon: isPlace ? Icons.pets_rounded : Icons.close_rounded,
+                ),
+                const _LegendItem(
+                  borderColor: Color(0xFF3B241E),
+                  label: 'причина (клетки-опора)',
+                ),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  const _LegendItem({
+    required this.borderColor,
+    required this.label,
+    this.icon,
+  });
+
+  final Color borderColor;
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: borderColor, width: 2),
+          ),
+          child: icon != null
+              ? Icon(icon, size: 9, color: borderColor)
+              : null,
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }

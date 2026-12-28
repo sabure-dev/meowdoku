@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Big corgi ears -->
+  <path d="M18 45 L10 15 C9 10 16 8 22 12 L42 27 Z" fill="#E39748" stroke="#D18032" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M82 45 L90 15 C91 10 84 8 78 12 L58 27 Z" fill="#E39748" stroke="#D18032" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M21 38 L16 19 L34 30 Z" fill="#F8C2B8"/>
+  <path d="M79 38 L84 19 L66 30 Z" fill="#F8C2B8"/>
+  <!-- Round fluffy head -->
+  <path d="M15 57 C15 35 30 24 50 24 C70 24 85 35 85 57 C85 77 71 86 50 86 C29 86 15 77 15 57 Z" fill="#E99F4F"/>
+  <!-- White face blaze & cheeks -->
+  <path d="M50 28 C44 40 36 47 20 55 C16 58 15 62 17 67 C22 79 35 86 50 86 C65 86 78 79 83 67 C85 62 84 58 80 55 C64 47 56 40 50 28 Z" fill="#FFFDF8"/>
+  <!-- Eyes -->
+  <circle cx="35" cy="51" r="6" fill="#2F211B"/>
+  <circle cx="65" cy="51" r="6" fill="#2F211B"/>
+  <circle cx="37" cy="48.8" r="2.2" fill="#FFFFFF"/>
+  <circle cx="67" cy="48.8" r="2.2" fill="#FFFFFF"/>
+  <!-- Blush -->
+  <ellipse cx="25" cy="64" rx="5.5" ry="3.2" fill="#F7B3BE" opacity="0.7"/>
+  <ellipse cx="75" cy="64" rx="5.5" ry="3.2" fill="#F7B3BE" opacity="0.7"/>
+  <!-- Happy nose & tongue -->
+  <path d="M44 61 Q50 58 56 61 Q54 68 50 68 Q46 68 44 61 Z" fill="#3B2B26"/>
+  <path d="M46 70 Q50 79 54 70 Z" fill="#F18090"/>
+  <path d="M50 67.5 Q44 73 39 69.5" fill="none" stroke="#4D352B" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M50 67.5 Q56 73 61 69.5" fill="none" stroke="#4D352B" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

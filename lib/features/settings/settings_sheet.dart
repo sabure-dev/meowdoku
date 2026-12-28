@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../pets/pet_collection_sheet.dart';
 import 'app_settings_controller.dart';
 
 /// Modal bottom sheet with gameplay preferences and progress reset.
@@ -130,12 +131,46 @@ class SettingsSheet extends StatelessWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
+                    'Сразу запускать уровень',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'При открытии игры сразу переходить к текущему уровню',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.skipHomeToGame,
+                  onChanged: settings.setSkipHomeToGame,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
                     'Вибрация',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   activeThumbColor: const Color(0xFFDE9537),
                   value: settings.hapticsEnabled,
                   onChanged: settings.setHapticsEnabled,
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.pets_rounded,
+                    color: AppColors.iconPrimary,
+                  ),
+                  title: const Text(
+                    'Коллекция питомцев',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    settings.activeSkin.displayName,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    PetCollectionSheet.show(context, settings);
+                  },
                 ),
                 const Divider(height: 20),
                 SizedBox(

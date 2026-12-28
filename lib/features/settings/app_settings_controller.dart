@@ -17,6 +17,7 @@ class AppSettingsController extends ChangeNotifier {
        _softMode = initial.softMode,
        _showRules = initial.showRules,
        _hapticsEnabled = initial.hapticsEnabled,
+       _skipHomeToGame = initial.skipHomeToGame,
        _selectedSkinId = initial.selectedSkinId;
 
   final AppProgressStore _store;
@@ -29,6 +30,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _softMode;
   bool _showRules;
   bool _hapticsEnabled;
+  bool _skipHomeToGame;
   String _selectedSkinId;
 
   Set<int> get completedLevels => Set<int>.unmodifiable(_completedLevels);
@@ -39,6 +41,8 @@ class AppSettingsController extends ChangeNotifier {
   bool get softMode => _softMode;
   bool get showRules => _showRules;
   bool get hapticsEnabled => _hapticsEnabled;
+  bool get skipHomeToGame => _skipHomeToGame;
+  String get selectedSkinId => _selectedSkinId;
   PetSkin get activeSkin => PetSkins.byId(_selectedSkinId);
 
   bool isLevelCompleted(int levelId) => _completedLevels.contains(levelId);
@@ -59,6 +63,7 @@ class AppSettingsController extends ChangeNotifier {
     _softMode = saved.softMode;
     _showRules = saved.showRules;
     _hapticsEnabled = saved.hapticsEnabled;
+    _skipHomeToGame = saved.skipHomeToGame;
     _selectedSkinId = saved.selectedSkinId;
     notifyListeners();
   }
@@ -124,6 +129,20 @@ class AppSettingsController extends ChangeNotifier {
     await _persistSettings();
   }
 
+  Future<void> setSkipHomeToGame(bool value) async {
+    if (_skipHomeToGame == value) return;
+    _skipHomeToGame = value;
+    notifyListeners();
+    await _persistSettings();
+  }
+
+  Future<void> setSelectedSkinId(String skinId) async {
+    if (_selectedSkinId == skinId) return;
+    _selectedSkinId = skinId;
+    notifyListeners();
+    await _persistSettings();
+  }
+
   Future<void> resetProgress() async {
     _completedLevels.clear();
     _bestScores.clear();
@@ -139,6 +158,7 @@ class AppSettingsController extends ChangeNotifier {
       softMode: _softMode,
       showRules: _showRules,
       hapticsEnabled: _hapticsEnabled,
+      skipHomeToGame: _skipHomeToGame,
       selectedSkinId: _selectedSkinId,
     );
   }

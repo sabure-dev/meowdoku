@@ -164,10 +164,16 @@ class GameController extends ChangeNotifier {
     if (cell.hasAutoCross && !cell.manualCross) return false;
 
     _pushUndo(_takeSnapshot());
+    final nextManualCross = !cell.manualCross;
     _grid[coord.row][coord.col] = cell.copyWith(
-      manualCross: !cell.manualCross,
+      manualCross: nextManualCross,
     );
     _errorCell = null;
+    if (nextManualCross &&
+        _activeHint?.kind == HintKind.eliminateCross &&
+        _activeHint?.target == coord) {
+      _activeHint = null;
+    }
     notifyListeners();
     return true;
   }

@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meowdoku/app/theme/app_theme.dart';
 import 'package:meowdoku/features/game/domain/domain.dart';
+import 'package:meowdoku/features/game/presentation/game_screen.dart';
 import 'package:meowdoku/features/home/home_screen.dart';
 import 'package:meowdoku/features/levels/levels_screen.dart';
+import 'package:meowdoku/features/pets/pet_collection_sheet.dart';
 import 'package:meowdoku/features/settings/app_settings_controller.dart';
 import 'package:meowdoku/features/settings/settings_sheet.dart';
 
@@ -61,7 +63,8 @@ void main() {
     expect(selected, 1);
   });
 
-  testWidgets('SettingsSheet toggles soft mode and auto-cross', (tester) async {
+  testWidgets('SettingsSheet toggles soft mode and quick-start option',
+      (tester) async {
     final settings = AppSettingsController();
     addTearDown(settings.dispose);
 
@@ -77,5 +80,52 @@ void main() {
     await tester.tap(find.text('Мягкий режим'));
     await tester.pumpAndSettle();
     expect(settings.softMode, isTrue);
+
+    expect(settings.skipHomeToGame, isFalse);
+    await tester.ensureVisible(find.text('Сразу запускать уровень'));
+    await tester.tap(find.text('Сразу запускать уровень'));
+    await tester.pumpAndSettle();
+    expect(settings.skipHomeToGame, isTrue);
+  });
+
+  testWidgets('PetCollectionSheet switches active pet skin', (tester) async {
+    final settings = AppSettingsController();
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        home: Scaffold(body: PetCollectionSheet(settings: settings)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(settings.activeSkin.id, 'cat');
+    await tester.tap(find.text('Корги'));
+    await tester.pumpAndSettle();
+    expect(settings.activeSkin.id, 'corgi');
+  });
+
+  testWidgets('Restart button asks for confirmation and clear button is gone',
+      (tester) async {
+    final puzzle = PuzzleGenerator().generate(id: 1, size: 5);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        home: GameScreen(initialPuzzle: puzzle),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Очистить'), findsNothing);
+    await tester.ensureVisible(find.text('Заново'));
+    await tester.tap(find.text('Заново'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Начать заново?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Отмена'));
+    await tester.pumpAndSettle();
+    expect(find.text('Начать заново?'), findsNothing);
   });
 }
