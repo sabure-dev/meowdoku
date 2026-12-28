@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/feedback/feedback_service.dart';
 import '../features/game/domain/domain.dart';
 import '../features/game/presentation/game_screen.dart';
 import '../features/home/home_screen.dart';
@@ -28,8 +29,10 @@ class MeowdokuShell extends StatefulWidget {
   State<MeowdokuShell> createState() => _MeowdokuShellState();
 }
 
-class _MeowdokuShellState extends State<MeowdokuShell> {
+class _MeowdokuShellState extends State<MeowdokuShell>
+    with WidgetsBindingObserver {
   final AppSettingsController _settings = AppSettingsController();
+  final FeedbackService _feedback = FeedbackService();
   final PuzzleGenerator _generator = PuzzleGenerator();
   final Random _random = Random();
 
@@ -42,13 +45,31 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _settings.addListener(_syncFeedback);
     _bootstrap();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _feedback.handleLifecycle(state);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _settings.removeListener(_syncFeedback);
+    _feedback.dispose();
     _settings.dispose();
     super.dispose();
+  }
+
+  void _syncFeedback() {
+    _feedback.syncSettings(
+      soundEnabled: _settings.soundEnabled,
+      musicEnabled: _settings.musicEnabled,
+      hapticsEnabled: _settings.hapticsEnabled,
+    );
   }
 
   Future<void> _bootstrap() async {
@@ -60,12 +81,16 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
     final levels = await widget.repository.loadCampaign();
     final mpRepo = await MultiplayerService.create();
     if (!mounted) return;
+    _syncFeedback();
     setState(() {
       _levels = levels;
       _mpRepo = mpRepo;
       _directLaunchActive = _settings.skipHomeToGame && levels.isNotEmpty;
       _loading = false;
     });
+    if (_settings.musicEnabled) {
+      _feedback.ensureMusicPlaying();
+    }
   }
 
   int _lastLevelIndex() {
@@ -94,6 +119,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
           levels: _levels,
           initialIndex: clamped,
           settings: _settings,
+          feedback: _feedback,
         ),
       ),
     );
@@ -128,6 +154,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
           isRandomMode: true,
           onGenerateNextRandom: _generateRandomPuzzle,
           settings: _settings,
+          feedback: _feedback,
         ),
       ),
     );
@@ -141,6 +168,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
           initialPuzzle: puzzle,
           isDailyMode: true,
           settings: _settings,
+          feedback: _feedback,
         ),
       ),
     );
@@ -153,6 +181,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
           repository: _mpRepo,
           settings: _settings,
           campaignLevels: _levels,
+          feedback: _feedback,
         ),
       ),
     );
@@ -184,6 +213,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
                   levels: _levels,
                   initialIndex: _lastLevelIndex(),
                   settings: _settings,
+                  feedback: _feedback,
                   onOpenMenu: () =>
                       setState(() => _directLaunchActive = false),
                 );

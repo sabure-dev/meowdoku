@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_color_theme.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/feedback/feedback_service.dart';
 import '../../../core/pets/pet_skin.dart';
 import '../../levels/level_repository.dart';
 import '../../settings/app_settings_controller.dart';
@@ -33,6 +33,7 @@ class GameScreen extends StatefulWidget {
     this.onOpenMenu,
     this.repository = const LevelRepository(),
     this.settings,
+    this.feedback,
     this.skin = PetSkins.cat,
   });
 
@@ -45,6 +46,7 @@ class GameScreen extends StatefulWidget {
   final VoidCallback? onOpenMenu;
   final LevelRepository repository;
   final AppSettingsController? settings;
+  final FeedbackService? feedback;
   final PetSkin skin;
 
   @override
@@ -65,7 +67,6 @@ class _GameScreenState extends State<GameScreen> {
   bool get _autoCross => widget.settings?.autoCrossEnabled ?? true;
   bool get _softMode => widget.settings?.softMode ?? false;
   bool get _showRules => widget.settings?.showRules ?? true;
-  bool get _haptics => widget.settings?.hapticsEnabled ?? true;
   PetSkin get _skin => widget.settings?.activeSkin ?? widget.skin;
   AppColorTheme get _colorTheme =>
       widget.settings?.activeTheme ?? AppThemes.cream;
@@ -163,7 +164,7 @@ class _GameScreenState extends State<GameScreen> {
     }
 
     if (ctrl.errorCell != null) {
-      if (_haptics) HapticFeedback.heavyImpact();
+      widget.feedback?.mistakeError();
       _errorClearTimer?.cancel();
       _errorClearTimer = Timer(const Duration(milliseconds: 650), () {
         if (mounted) _controller?.clearErrorHighlight();
@@ -173,7 +174,7 @@ class _GameScreenState extends State<GameScreen> {
     if (ctrl.status != _lastStatus && !_dialogOpen) {
       _lastStatus = ctrl.status;
       if (ctrl.status == GameStatus.won) {
-        if (_haptics) HapticFeedback.mediumImpact();
+        widget.feedback?.levelWon();
         _showConfetti = true;
         if (!widget.isRandomMode) {
           widget.settings?.clearLevelSession(ctrl.puzzle.id);
@@ -181,7 +182,7 @@ class _GameScreenState extends State<GameScreen> {
         _recordCompletion(ctrl);
         _showVictoryDialog(ctrl);
       } else if (ctrl.status == GameStatus.lost) {
-        if (_haptics) HapticFeedback.heavyImpact();
+        widget.feedback?.mistakeError();
         _showDefeatDialog(ctrl);
       }
     } else {
@@ -398,16 +399,46 @@ class _GameScreenState extends State<GameScreen> {
                         hintKind: hint?.kind,
                         hintHighlightCells:
                             hint?.highlightCells ?? const <CellCoord>{},
-                        onSingleTap: ctrl.toggleCross,
+                        onSingleTap: (coord) {
+                          final changed = ctrl.toggleCross(coord);
+                          if (changed) widget.feedback?.tapCross();
+                          return changed;
+                        },
                         onDoubleTap: (coord, {required revertLastCrossToggle}) {
-                          if (_haptics) HapticFeedback.lightImpact();
+                          final hadPet = ctrl
+                              .cellAt(coord.row, coord.col)
+                              .hasPet;
                           ctrl.togglePet(
                             coord,
                             revertLastCrossToggle: revertLastCrossToggle,
                           );
+                          final hasNow = ctrl
+                              .cellAt(coord.row, coord.col)
+                              .hasPet;
+                          if (hasNow && !hadPet && ctrl.status == GameStatus.playing) {
+                            widget.feedback?.placePetSuccess();
+                          }
                         },
-                        onSwipeStart: ctrl.beginSwipe,
-                        onSwipeUpdate: ctrl.updateSwipe,
+                        onSwipeStart: (start) {
+                          final before = ctrl
+                              .cellAt(start.row, start.col)
+                              .manualCross;
+                          ctrl.beginSwipe(start);
+                          if (ctrl.cellAt(start.row, start.col).manualCross !=
+                              before) {
+                            widget.feedback?.tapCross();
+                          }
+                        },
+                        onSwipeUpdate: (coord) {
+                          final before = ctrl
+                              .cellAt(coord.row, coord.col)
+                              .manualCross;
+                          ctrl.updateSwipe(coord);
+                          if (ctrl.cellAt(coord.row, coord.col).manualCross !=
+                              before) {
+                            widget.feedback?.tapCross();
+                          }
+                        },
                         onSwipeEnd: ctrl.endSwipe,
                       ),
                       if (hint != null) ...<Widget>[
@@ -423,7 +454,10 @@ class _GameScreenState extends State<GameScreen> {
                         canRedo: ctrl.canRedo,
                         onUndo: ctrl.undo,
                         onRedo: ctrl.redo,
-                        onHint: ctrl.requestHint,
+                        onHint: () {
+                          widget.feedback?.hintRequested();
+                          ctrl.requestHint();
+                        },
                         onRestart: () => _confirmRestart(ctrl),
                       ),
                       const SizedBox(height: 8),

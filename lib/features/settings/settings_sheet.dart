@@ -147,6 +147,26 @@ class SettingsSheet extends StatelessWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
+                    'Звуковые эффекты',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.soundEnabled,
+                  onChanged: settings.setSoundEnabled,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Фоновая музыка',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.musicEnabled,
+                  onChanged: settings.setMusicEnabled,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
                     'Вибрация',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),

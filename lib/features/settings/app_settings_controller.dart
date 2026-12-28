@@ -22,6 +22,8 @@ class AppSettingsController extends ChangeNotifier {
        _softMode = initial.softMode,
        _showRules = initial.showRules,
        _hapticsEnabled = initial.hapticsEnabled,
+       _soundEnabled = initial.soundEnabled,
+       _musicEnabled = initial.musicEnabled,
        _skipHomeToGame = initial.skipHomeToGame,
        _selectedSkinId = initial.selectedSkinId,
        _selectedThemeId = initial.selectedThemeId,
@@ -50,6 +52,8 @@ class AppSettingsController extends ChangeNotifier {
   bool _softMode;
   bool _showRules;
   bool _hapticsEnabled;
+  bool _soundEnabled;
+  bool _musicEnabled;
   bool _skipHomeToGame;
   String _selectedSkinId;
   String _selectedThemeId;
@@ -76,6 +80,8 @@ class AppSettingsController extends ChangeNotifier {
   bool get softMode => _softMode;
   bool get showRules => _showRules;
   bool get hapticsEnabled => _hapticsEnabled;
+  bool get soundEnabled => _soundEnabled;
+  bool get musicEnabled => _musicEnabled;
   bool get skipHomeToGame => _skipHomeToGame;
   String get selectedSkinId => _selectedSkinId;
   String get selectedThemeId => _selectedThemeId;
@@ -198,6 +204,8 @@ class AppSettingsController extends ChangeNotifier {
     _softMode = saved.softMode;
     _showRules = saved.showRules;
     _hapticsEnabled = saved.hapticsEnabled;
+    _soundEnabled = saved.soundEnabled;
+    _musicEnabled = saved.musicEnabled;
     _skipHomeToGame = saved.skipHomeToGame;
     _selectedSkinId = saved.selectedSkinId;
     _selectedThemeId = saved.selectedThemeId;
@@ -355,6 +363,20 @@ class AppSettingsController extends ChangeNotifier {
     await _persistSettings();
   }
 
+  Future<void> setSoundEnabled(bool value) async {
+    if (_soundEnabled == value) return;
+    _soundEnabled = value;
+    notifyListeners();
+    await _persistSettings();
+  }
+
+  Future<void> setMusicEnabled(bool value) async {
+    if (_musicEnabled == value) return;
+    _musicEnabled = value;
+    notifyListeners();
+    await _persistSettings();
+  }
+
   Future<void> setSkipHomeToGame(bool value) async {
     if (_skipHomeToGame == value) return;
     _skipHomeToGame = value;
@@ -440,6 +462,8 @@ class AppSettingsController extends ChangeNotifier {
       softMode: _softMode,
       showRules: _showRules,
       hapticsEnabled: _hapticsEnabled,
+      soundEnabled: _soundEnabled,
+      musicEnabled: _musicEnabled,
       skipHomeToGame: _skipHomeToGame,
       selectedSkinId: _selectedSkinId,
       selectedThemeId: _selectedThemeId,

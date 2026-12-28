@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/pets/pet_skin.dart';
+import '../../../core/feedback/feedback_service.dart';
 import '../../game/domain/domain.dart';
 import '../../profile/avatar_frame.dart';
 import '../../settings/app_settings_controller.dart';
@@ -18,11 +19,13 @@ class MultiplayerHubScreen extends StatefulWidget {
     required this.repository,
     required this.settings,
     this.campaignLevels = const <Puzzle>[],
+    this.feedback,
   });
 
   final MultiplayerRepository repository;
   final AppSettingsController settings;
   final List<Puzzle> campaignLevels;
+  final FeedbackService? feedback;
 
   @override
   State<MultiplayerHubScreen> createState() => _MultiplayerHubScreenState();
@@ -182,6 +185,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
           repository: widget.repository,
           settings: widget.settings,
           campaignLevels: widget.campaignLevels,
+          feedback: widget.feedback,
         ),
       ),
     );
@@ -204,6 +208,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
           repository: widget.repository,
           settings: widget.settings,
           campaignLevels: widget.campaignLevels,
+          feedback: widget.feedback,
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../core/feedback/feedback_service.dart';
 import '../../../core/pets/pet_skin.dart';
 import '../../game/domain/domain.dart';
 import '../../game/presentation/widgets/confetti_overlay.dart';
@@ -31,12 +32,14 @@ class MultiplayerGameScreen extends StatefulWidget {
     required this.repository,
     required this.settings,
     this.campaignLevels = const <Puzzle>[],
+    this.feedback,
   });
 
   final MultiplayerRoom room;
   final MultiplayerRepository repository;
   final AppSettingsController settings;
   final List<Puzzle> campaignLevels;
+  final FeedbackService? feedback;
 
   @override
   State<MultiplayerGameScreen> createState() => _MultiplayerGameScreenState();
@@ -275,7 +278,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
 
   void _onBoardChanged() {
     if (_controller.errorCell != null) {
-      if (widget.settings.hapticsEnabled) HapticFeedback.heavyImpact();
+      widget.feedback?.mistakeError();
       _errorClearTimer?.cancel();
       _errorClearTimer = Timer(const Duration(milliseconds: 650), () {
         if (mounted) _controller.clearErrorHighlight();
@@ -303,6 +306,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   Future<void> _ensureWinCredited() async {
     if (_creditedThisLevel) return;
     _creditedThisLevel = true;
+    widget.feedback?.levelWon();
     await widget.settings.recordMultiplayerCompleted(
       campaignLevelId: _room.campaignLevelId,
       earnedScore: _controller.score > 0 ? _controller.score : 50,
@@ -468,19 +472,21 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                             hint?.highlightCells ?? const <CellCoord>{},
                         onSingleTap: (coord) {
                           final changed = _controller.toggleCross(coord);
-                          if (changed && isCoop) {
-                            _broadcastCross(
-                              coord,
-                              _controller.cellAt(coord.row, coord.col).manualCross,
-                            );
+                          if (changed) {
+                            widget.feedback?.tapCross();
+                            if (isCoop) {
+                              _broadcastCross(
+                                coord,
+                                _controller
+                                    .cellAt(coord.row, coord.col)
+                                    .manualCross,
+                              );
+                            }
                           }
                           return changed;
                         },
                         onDoubleTap:
                             (coord, {required revertLastCrossToggle}) {
-                              if (widget.settings.hapticsEnabled) {
-                                HapticFeedback.lightImpact();
-                              }
                               final hadPet = _controller
                                   .cellAt(coord.row, coord.col)
                                   .hasPet;
@@ -488,25 +494,28 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                                 coord,
                                 revertLastCrossToggle: revertLastCrossToggle,
                               );
-                              if (isCoop) {
-                                final hasNow = _controller
-                                    .cellAt(coord.row, coord.col)
-                                    .hasPet;
-                                if (hasNow != hadPet) {
-                                  widget.repository.sendCoopMove(
-                                    _room.code,
-                                    CoopMoveEvent(
-                                      row: coord.row,
-                                      col: coord.col,
-                                      kind: hasNow
-                                          ? CoopMoveKind.placePet
-                                          : CoopMoveKind.removePet,
-                                      senderId:
-                                          widget.repository.currentUserId ?? '',
-                                      senderName: widget.settings.profileName,
-                                    ),
-                                  );
-                                }
+                              final hasNow = _controller
+                                  .cellAt(coord.row, coord.col)
+                                  .hasPet;
+                              if (hasNow &&
+                                  !hadPet &&
+                                  _controller.status == GameStatus.playing) {
+                                widget.feedback?.placePetSuccess();
+                              }
+                              if (isCoop && hasNow != hadPet) {
+                                widget.repository.sendCoopMove(
+                                  _room.code,
+                                  CoopMoveEvent(
+                                    row: coord.row,
+                                    col: coord.col,
+                                    kind: hasNow
+                                        ? CoopMoveKind.placePet
+                                        : CoopMoveKind.removePet,
+                                    senderId:
+                                        widget.repository.currentUserId ?? '',
+                                    senderName: widget.settings.profileName,
+                                  ),
+                                );
                               }
                             },
                         onSwipeStart: (start) {
@@ -518,6 +527,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                               .cellAt(start.row, start.col)
                               .manualCross;
                           if (after != before) {
+                            widget.feedback?.tapCross();
                             _broadcastCross(start, after);
                           }
                         },
@@ -530,6 +540,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                               .cellAt(coord.row, coord.col)
                               .manualCross;
                           if (after != before) {
+                            widget.feedback?.tapCross();
                             _broadcastCross(coord, after);
                           }
                         },
@@ -559,7 +570,10 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                               toast: '${widget.settings.profileName} повторил(а) ход',
                             );
                           },
-                          onHint: _controller.requestHint,
+                          onHint: () {
+                            widget.feedback?.hintRequested();
+                            _controller.requestHint();
+                          },
                           onRestart: _confirmRestart,
                         ),
                       ],

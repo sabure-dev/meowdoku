@@ -13,6 +13,8 @@ class SavedProgress {
     this.softMode = false,
     this.showRules = true,
     this.hapticsEnabled = true,
+    this.soundEnabled = true,
+    this.musicEnabled = true,
     this.skipHomeToGame = false,
     this.selectedSkinId = 'cat',
     this.selectedThemeId = 'cream',
@@ -40,6 +42,8 @@ class SavedProgress {
   final bool softMode;
   final bool showRules;
   final bool hapticsEnabled;
+  final bool soundEnabled;
+  final bool musicEnabled;
   final bool skipHomeToGame;
   final String selectedSkinId;
   final String selectedThemeId;
@@ -71,6 +75,8 @@ class AppProgressStore {
   static const String _kSoftMode = 'soft_mode';
   static const String _kShowRules = 'show_rules';
   static const String _kHaptics = 'haptics_enabled';
+  static const String _kSound = 'sound_enabled';
+  static const String _kMusic = 'music_enabled';
   static const String _kSkipHome = 'skip_home_to_game';
   static const String _kSkin = 'selected_skin_id';
   static const String _kTheme = 'selected_theme_id';
@@ -119,6 +125,8 @@ class AppProgressStore {
       softMode: prefs.getBool(_kSoftMode) ?? false,
       showRules: prefs.getBool(_kShowRules) ?? true,
       hapticsEnabled: prefs.getBool(_kHaptics) ?? true,
+      soundEnabled: prefs.getBool(_kSound) ?? true,
+      musicEnabled: prefs.getBool(_kMusic) ?? true,
       skipHomeToGame: prefs.getBool(_kSkipHome) ?? false,
       selectedSkinId: prefs.getString(_kSkin) ?? 'cat',
       selectedThemeId: prefs.getString(_kTheme) ?? 'cream',
@@ -194,6 +202,8 @@ class AppProgressStore {
     required bool softMode,
     required bool showRules,
     required bool hapticsEnabled,
+    required bool soundEnabled,
+    required bool musicEnabled,
     required bool skipHomeToGame,
     required String selectedSkinId,
     required String selectedThemeId,
@@ -208,6 +218,8 @@ class AppProgressStore {
     await prefs.setBool(_kSoftMode, softMode);
     await prefs.setBool(_kShowRules, showRules);
     await prefs.setBool(_kHaptics, hapticsEnabled);
+    await prefs.setBool(_kSound, soundEnabled);
+    await prefs.setBool(_kMusic, musicEnabled);
     await prefs.setBool(_kSkipHome, skipHomeToGame);
     await prefs.setString(_kSkin, selectedSkinId);
     await prefs.setString(_kTheme, selectedThemeId);
