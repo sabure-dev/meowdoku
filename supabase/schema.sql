@@ -229,3 +229,13 @@ drop policy if exists "Public can read active releases" on public.app_releases;
 create policy "Public can read active releases"
   on public.app_releases for select to anon, authenticated
   using (is_active = true);
+
+-- Public read-only Storage bucket for arm64 release APKs (upload via Dashboard only)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('releases', 'releases', true, 52428800, array['application/vnd.android.package-archive', 'application/octet-stream'])
+on conflict (id) do nothing;
+
+drop policy if exists "Public read releases bucket" on storage.objects;
+create policy "Public read releases bucket"
+  on storage.objects for select to anon, authenticated
+  using (bucket_id = 'releases');
