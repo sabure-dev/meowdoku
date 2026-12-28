@@ -4,10 +4,12 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/pets/pet_media_widgets.dart';
 import '../pets/pet_collection_sheet.dart';
+import '../profile/avatar_frame.dart';
+import '../profile/profile_sheet.dart';
 import '../settings/app_settings_controller.dart';
 import '../settings/settings_sheet.dart';
 
-/// Cozy landing screen for Meowdoku.
+/// Cozy landing screen with player profile (top-left), daily streak, and CTA.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -30,8 +32,11 @@ class HomeScreen extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         final skin = settings.activeSkin;
+        final theme = settings.activeTheme;
         final completed = settings.completedLevels.length;
         final hasProgress = completed > 0;
+        final streak = settings.currentStreak;
+        final playedToday = settings.playedToday;
 
         return Scaffold(
           body: SafeArea(
@@ -42,38 +47,77 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
                   child: Column(
                     children: <Widget>[
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: const BoxDecoration(
-                            color: AppColors.surface,
-                            shape: BoxShape.circle,
-                            boxShadow: AppTheme.softShadow,
-                          ),
-                          child: IconButton(
-                            onPressed: () =>
-                                SettingsSheet.show(context, settings),
-                            tooltip: 'Настройки',
-                            icon: const Icon(
-                              Icons.settings_rounded,
-                              color: AppColors.iconPrimary,
+                      Row(
+                        children: <Widget>[
+                          GestureDetector(
+                            onTap: () => ProfileSheet.show(context, settings),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                ProfileAvatar(
+                                  frame: settings.profileFrame,
+                                  skin: settings.profileAvatarSkin,
+                                  customBytes: settings.profileAvatarBytes,
+                                  size: 46,
+                                  borderWidth: 3,
+                                ),
+                                const SizedBox(width: 10),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Text(
+                                      settings.profileName,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: theme.textPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Профиль',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: theme.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
-                        ),
+                          const Spacer(),
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: theme.surface,
+                              shape: BoxShape.circle,
+                              boxShadow: AppTheme.softShadow,
+                            ),
+                            child: IconButton(
+                              onPressed: () =>
+                                  SettingsSheet.show(context, settings),
+                              tooltip: 'Настройки',
+                              icon: const Icon(
+                                Icons.settings_rounded,
+                                color: AppColors.iconPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const Spacer(),
                       GestureDetector(
-                        onTap: () =>
-                            PetCollectionSheet.show(context, settings),
+                        onTap: () => PetCollectionSheet.show(context, settings),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: <Widget>[
                             Container(
                               padding: const EdgeInsets.all(20),
                               decoration: BoxDecoration(
-                                color: AppColors.surface,
+                                color: theme.surface,
                                 borderRadius: BorderRadius.circular(32),
                                 boxShadow: AppTheme.softShadow,
                               ),
@@ -84,8 +128,8 @@ class HomeScreen extends StatelessWidget {
                               bottom: -4,
                               child: Container(
                                 padding: const EdgeInsets.all(7),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFDE9537),
+                                decoration: BoxDecoration(
+                                  color: theme.accent,
                                   shape: BoxShape.circle,
                                   boxShadow: AppTheme.subtleShadow,
                                 ),
@@ -100,32 +144,32 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const Text(
+                      Text(
                         'Meowdoku',
                         style: TextStyle(
                           fontSize: 36,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.textPrimary,
+                          color: theme.textPrimary,
                           letterSpacing: -0.5,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Уютная логическая головоломка',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
+                          color: theme.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 22),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
+                          horizontal: 14,
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: theme.surface,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: AppTheme.subtleShadow,
                         ),
@@ -134,7 +178,9 @@ class HomeScreen extends StatelessWidget {
                           children: <Widget>[
                             _MiniStat(
                               label: 'Пройдено',
-                              value: '$completed / $totalLevels',
+                              value: '$completed/$totalLevels',
+                              themeColor: theme.textPrimary,
+                              labelColor: theme.textSecondary,
                             ),
                             Container(
                               width: 1,
@@ -144,16 +190,28 @@ class HomeScreen extends StatelessWidget {
                             _MiniStat(
                               label: 'Очки',
                               value: '${settings.totalScore}',
+                              themeColor: theme.textPrimary,
+                              labelColor: theme.textSecondary,
+                            ),
+                            Container(
+                              width: 1,
+                              height: 30,
+                              color: AppColors.ruleCellEmpty,
+                            ),
+                            _StreakStat(
+                              streak: streak,
+                              playedToday: playedToday,
+                              labelColor: theme.textSecondary,
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 26),
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFDE9537),
+                            backgroundColor: theme.accent,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
@@ -179,6 +237,8 @@ class HomeScreen extends StatelessWidget {
                             child: _SecondaryCardButton(
                               icon: Icons.grid_view_rounded,
                               label: 'Уровни',
+                              surfaceColor: theme.surface,
+                              textColor: theme.textPrimary,
                               onTap: onOpenLevels,
                             ),
                           ),
@@ -187,6 +247,8 @@ class HomeScreen extends StatelessWidget {
                             child: _SecondaryCardButton(
                               icon: Icons.shuffle_rounded,
                               label: 'Случайный',
+                              surfaceColor: theme.surface,
+                              textColor: theme.textPrimary,
                               onTap: onPlayRandom,
                             ),
                           ),
@@ -206,10 +268,17 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value});
+  const _MiniStat({
+    required this.label,
+    required this.value,
+    required this.themeColor,
+    required this.labelColor,
+  });
 
   final String label;
   final String value;
+  final Color themeColor;
+  final Color labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -218,20 +287,73 @@ class _MiniStat extends StatelessWidget {
       children: <Widget>[
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 12.5,
+          style: TextStyle(
+            fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: AppColors.textSecondary,
+            color: labelColor,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 20,
+          style: TextStyle(
+            fontSize: 19,
             fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
+            color: themeColor,
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StreakStat extends StatelessWidget {
+  const _StreakStat({
+    required this.streak,
+    required this.playedToday,
+    required this.labelColor,
+  });
+
+  final int streak;
+  final bool playedToday;
+  final Color labelColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final flameColor = playedToday
+        ? const Color(0xFFFF7A18)
+        : (streak > 0 ? const Color(0xFFD9A16B) : const Color(0xFFB5A49B));
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          'Серия',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: labelColor,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              Icons.local_fire_department_rounded,
+              size: 20,
+              color: flameColor,
+            ),
+            const SizedBox(width: 2),
+            Text(
+              '$streak',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: flameColor,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -242,18 +364,22 @@ class _SecondaryCardButton extends StatelessWidget {
   const _SecondaryCardButton({
     required this.icon,
     required this.label,
+    required this.surfaceColor,
+    required this.textColor,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+  final Color surfaceColor;
+  final Color textColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: surfaceColor,
         borderRadius: BorderRadius.circular(18),
         boxShadow: AppTheme.subtleShadow,
       ),
@@ -272,10 +398,10 @@ class _SecondaryCardButton extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: textColor,
                   ),
                 ),
               ],

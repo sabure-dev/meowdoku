@@ -20,9 +20,22 @@ class PetTrackerTab extends StatelessWidget {
   final PetSkin skin;
   final AppColorTheme colorTheme;
 
+  /// Exact icon size for a given [regionCount], shared with [PuzzleBoard]
+  /// so the tab never overlaps the top row of colored tiles.
+  static double iconSizeFor(int regionCount) {
+    if (regionCount >= 9) return 23.0;
+    if (regionCount >= 7) return 26.0;
+    return 28.0;
+  }
+
+  /// Exact total height of the tracker tab (icon + vertical padding).
+  static double heightFor(int regionCount) {
+    return iconSizeFor(regionCount) + 14.0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final iconSize = regionCount >= 9 ? 23.0 : (regionCount >= 7 ? 26.0 : 28.0);
+    final iconSize = iconSizeFor(regionCount);
     final orderedRegions = <int>[
       ...List<int>.generate(regionCount, (i) => i)
           .where((id) => completedRegions.contains(id)),
@@ -31,7 +44,8 @@ class PetTrackerTab extends StatelessWidget {
     ];
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      height: heightFor(regionCount),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       decoration: BoxDecoration(
         color: colorTheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),

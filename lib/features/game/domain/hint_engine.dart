@@ -21,15 +21,8 @@ class HintSuggestion {
   final Set<CellCoord> highlightCells;
 }
 
-/// Pure Dart logical hint engine (zero random guessing).
-///
-/// Follows human deduction order:
-/// 1. Single candidate in region / row / column
-/// 2. Pointing line (region confined to 1 row or column)
-/// 3. Line claiming (row/col confined to 1 region)
-/// 4. Region neighborhood (all candidates of a region attack a cell)
-/// 5. Line subsets (2 or 3 regions confined to 2 or 3 rows/columns)
-/// 6. 1-step contradiction proof (placing pet at X leaves a line/color empty)
+/// Pure Dart logical hint engine (zero random guessing, never suggests an X
+/// on a cell that already has one).
 class HintEngine {
   const HintEngine._();
 
@@ -53,7 +46,7 @@ class HintEngine {
       _markPetPlaced(puzzle, alive, placedRows, placedCols, placedRegs, pet);
     }
 
-    // 1. Check whether the player's own manual X marks caused a dead end
+    // 1. Check whether player's manual X marks caused a dead end
     // (0 remaining cells in an unplaced region, row, or column).
     final userAlive = alive
         .map((row) => List<bool>.from(row))
@@ -73,109 +66,126 @@ class HintEngine {
     );
     if (wrongCrossHint != null) return wrongCrossHint;
 
-    // 2. Always derive forward deductions strictly from placed pets (ignoring
-    // unverified manual X marks) so spamming X can never cheat the hint into
-    // handing out a free "only 1 cell left" answer.
-    return _findSingle(puzzle, alive, placedRows, placedCols, placedRegs) ??
-        _findPointingLine(puzzle, alive, placedRegs) ??
-        _findLineClaiming(puzzle, alive, placedRows, placedCols) ??
-        _findNeighborhood(puzzle, alive, placedRegs) ??
-        _findSubsetLines(puzzle, alive, placedRegs) ??
-        _findContradiction(puzzle, alive, placedRows, placedCols, placedRegs);
-  }
+    // 2. Run genuine logical propagation strictly from placed pets (so spamming
+    // X cannot cheat placePet). When an elimination target ALREADY has a player
+    // X, apply that verified elimination and keep deducing until we find an
+    // actionable NEW move!
+    for (var iter = 0; iter < size * size; iter++) {
+      final single = _findSingle(
+        puzzle,
+        alive,
+        placedRows,
+        placedCols,
+        placedRegs,
+      );
+      if (single != null) return single;
 
-  /// Detects when player's manual X marks leave a region/row/col with zero
-  /// available cells and points to the mistaken X without giving away a win.
-  static HintSuggestion? _detectMistakenCrossDeadEnd(
-    Puzzle puzzle,
-    List<List<bool>> userAlive,
-    List<bool> placedRows,
-    List<bool> placedCols,
-    List<bool> placedRegs,
-    Set<CellCoord> crossedCells,
-  ) {
-    final size = puzzle.size;
-    final wrongManual = crossedCells
-        .where((c) => puzzle.isInBounds(c.row, c.col) && puzzle.isSolutionCell(c.row, c.col))
-        .toList(growable: false);
-    if (wrongManual.isEmpty) return null;
+      final step =
+          _findPointingLine(puzzle, alive, placedRegs, crossedCells) ??
+          _findLineClaiming(puzzle, alive, placedRows, placedCols, crossedCells) ??
+          _findNeighborhood(puzzle, alive, placedRegs, crossedCells) ??
+          _findSubsetLines(puzzle, alive, placedRegs, crossedCells) ??
+          _findContradiction(
+            puzzle,
+            alive,
+            placedRows,
+            placedCols,
+            placedRegs,
+            crossedCells,
+          );
 
-    // Empty unplaced region?
-    for (var reg = 0; reg < size; reg++) {
-      if (placedRegs[reg]) continue;
-      if (_regionCandidates(puzzle, userAlive, reg).isEmpty) {
-        final culprit = wrongManual.firstWhere(
-          (c) => puzzle.regionAtCoord(c) == reg,
-          orElse: () => wrongManual.first,
-        );
-        return HintSuggestion(
-          target: culprit,
-          kind: HintKind.wrongCross,
-          messageRu:
-              'В отмеченном цвете не осталось свободных клеток — кажется, здесь стоит лишний X. '
-              'Попробуйте убрать его и перепроверить.',
-          highlightCells: puzzle.cellsInRegion(reg).toSet(),
-        );
-      }
-    }
+      if (step != null) return step;
 
-    // Empty unplaced row?
-    for (var r = 0; r < size; r++) {
-      if (placedRows[r]) continue;
-      var any = false;
-      for (var c = 0; c < size; c++) {
-        if (userAlive[r][c]) {
-          any = true;
-          break;
-        }
-      }
-      if (!any) {
-        final culprit = wrongManual.firstWhere(
-          (c) => c.row == r,
-          orElse: () => wrongManual.first,
-        );
-        return HintSuggestion(
-          target: culprit,
-          kind: HintKind.wrongCross,
-          messageRu:
-              'В строке ${r + 1} не осталось свободных клеток — среди крестиков есть ошибка. '
-              'Попробуйте убрать отмеченный X.',
-          highlightCells: <CellCoord>{
-            for (var c = 0; c < size; c++) CellCoord(r, c),
-          },
-        );
-      }
-    }
-
-    // Empty unplaced column?
-    for (var c = 0; c < size; c++) {
-      if (placedCols[c]) continue;
-      var any = false;
-      for (var r = 0; r < size; r++) {
-        if (userAlive[r][c]) {
-          any = true;
-          break;
-        }
-      }
-      if (!any) {
-        final culprit = wrongManual.firstWhere(
-          (cell) => cell.col == c,
-          orElse: () => wrongManual.first,
-        );
-        return HintSuggestion(
-          target: culprit,
-          kind: HintKind.wrongCross,
-          messageRu:
-              'В столбце ${c + 1} не осталось свободных клеток — среди крестиков есть ошибка. '
-              'Попробуйте убрать отмеченный X.',
-          highlightCells: <CellCoord>{
-            for (var r = 0; r < size; r++) CellCoord(r, c),
-          },
-        );
-      }
+      // Apply verified deductions that the player already crossed out so the
+      // engine can advance to the next genuinely new move.
+      final advanced = _advanceVerifiedEliminations(
+        puzzle,
+        alive,
+        placedRows,
+        placedCols,
+        placedRegs,
+        crossedCells,
+      );
+      if (!advanced) break;
     }
 
     return null;
+  }
+
+  static bool _advanceVerifiedEliminations(
+    Puzzle puzzle,
+    List<List<bool>> alive,
+    List<bool> placedRows,
+    List<bool> placedCols,
+    List<bool> placedRegs,
+    Set<CellCoord> alreadyCrossed,
+  ) {
+    final size = puzzle.size;
+    var changed = false;
+
+    for (final c in alreadyCrossed) {
+      if (!puzzle.isInBounds(c.row, c.col) || !alive[c.row][c.col]) continue;
+      if (puzzle.isSolutionCell(c.row, c.col)) continue;
+      // Advance only when at least one single-step rule actually eliminates c.
+      if (_isProvablyEliminated(puzzle, alive, placedRows, placedCols, placedRegs, c)) {
+        alive[c.row][c.col] = false;
+        changed = true;
+      }
+    }
+    if (changed) return true;
+
+    // Also allow advancing a single already-crossed pointing/claiming/subset.
+    for (var reg = 0; reg < size; reg++) {
+      if (placedRegs[reg]) continue;
+      final cands = _regionCandidates(puzzle, alive, reg);
+      if (cands.isEmpty) continue;
+      final rows = cands.map((e) => e.row).toSet();
+      final cols = cands.map((e) => e.col).toSet();
+      if (rows.length == 1) {
+        final r = rows.first;
+        for (var c = 0; c < size; c++) {
+          if (puzzle.regionAt(r, c) != reg && alive[r][c]) {
+            alive[r][c] = false;
+            changed = true;
+          }
+        }
+      }
+      if (cols.length == 1) {
+        final c = cols.first;
+        for (var r = 0; r < size; r++) {
+          if (puzzle.regionAt(r, c) != reg && alive[r][c]) {
+            alive[r][c] = false;
+            changed = true;
+          }
+        }
+      }
+    }
+    return changed;
+  }
+
+  static bool _isProvablyEliminated(
+    Puzzle puzzle,
+    List<List<bool>> alive,
+    List<bool> placedRows,
+    List<bool> placedCols,
+    List<bool> placedRegs,
+    CellCoord cell,
+  ) {
+    final size = puzzle.size;
+    final cellReg = puzzle.regionAtCoord(cell);
+    for (var reg = 0; reg < size; reg++) {
+      if (placedRegs[reg] || reg == cellReg) continue;
+      final cands = _regionCandidates(puzzle, alive, reg);
+      if (cands.isEmpty || cands.length > 5) continue;
+      final attacksAll = cands.every(
+        (cand) =>
+            cand.row == cell.row ||
+            cand.col == cell.col ||
+            cand.touches(cell),
+      );
+      if (attacksAll) return true;
+    }
+    return false;
   }
 
   static void _markPetPlaced(
@@ -207,6 +217,99 @@ class HintEngine {
         if (puzzle.regionAt(r, c) == reg) alive[r][c] = false;
       }
     }
+  }
+
+  static HintSuggestion? _detectMistakenCrossDeadEnd(
+    Puzzle puzzle,
+    List<List<bool>> userAlive,
+    List<bool> placedRows,
+    List<bool> placedCols,
+    List<bool> placedRegs,
+    Set<CellCoord> crossedCells,
+  ) {
+    final size = puzzle.size;
+    final wrongManual = crossedCells
+        .where(
+          (c) =>
+              puzzle.isInBounds(c.row, c.col) &&
+              puzzle.isSolutionCell(c.row, c.col),
+        )
+        .toList(growable: false);
+    if (wrongManual.isEmpty) return null;
+
+    for (var reg = 0; reg < size; reg++) {
+      if (placedRegs[reg]) continue;
+      if (_regionCandidates(puzzle, userAlive, reg).isEmpty) {
+        final culprit = wrongManual.firstWhere(
+          (c) => puzzle.regionAtCoord(c) == reg,
+          orElse: () => wrongManual.first,
+        );
+        return HintSuggestion(
+          target: culprit,
+          kind: HintKind.wrongCross,
+          messageRu:
+              'В отмеченном цвете не осталось свободных клеток — кажется, здесь стоит лишний X. '
+              'Попробуйте убрать его и перепроверить.',
+          highlightCells: puzzle.cellsInRegion(reg).toSet(),
+        );
+      }
+    }
+
+    for (var r = 0; r < size; r++) {
+      if (placedRows[r]) continue;
+      var any = false;
+      for (var c = 0; c < size; c++) {
+        if (userAlive[r][c]) {
+          any = true;
+          break;
+        }
+      }
+      if (!any) {
+        final culprit = wrongManual.firstWhere(
+          (c) => c.row == r,
+          orElse: () => wrongManual.first,
+        );
+        return HintSuggestion(
+          target: culprit,
+          kind: HintKind.wrongCross,
+          messageRu:
+              'В строке ${r + 1} не осталось свободных клеток — среди крестиков есть ошибка. '
+              'Попробуйте убрать отмеченный X.',
+          highlightCells: <CellCoord>{
+            for (var c = 0; c < size; c++) CellCoord(r, c),
+          },
+        );
+      }
+    }
+
+    for (var c = 0; c < size; c++) {
+      if (placedCols[c]) continue;
+      var any = false;
+      for (var r = 0; r < size; r++) {
+        if (userAlive[r][c]) {
+          any = true;
+          break;
+        }
+      }
+      if (!any) {
+        final culprit = wrongManual.firstWhere(
+          (cell) => cell.col == c,
+          orElse: () => wrongManual.first,
+        );
+        return HintSuggestion(
+          target: culprit,
+          kind: HintKind.wrongCross,
+          messageRu:
+              'В столбце ${c + 1} не осталось свободных клеток — среди крестиков есть ошибка. '
+              'Попробуйте убрать отмеченный X.',
+          highlightCells: <CellCoord>{
+            for (var r = 0; r < size; r++) CellCoord(r, c),
+          },
+        );
+      }
+    }
+
+    return null;
   }
 
   static HintSuggestion? _findSingle(
@@ -277,6 +380,7 @@ class HintEngine {
     Puzzle puzzle,
     List<List<bool>> alive,
     List<bool> placedRegs,
+    Set<CellCoord> alreadyCrossed,
   ) {
     final size = puzzle.size;
     for (var reg = 0; reg < size; reg++) {
@@ -289,9 +393,12 @@ class HintEngine {
       if (rows.length == 1) {
         final targetRow = rows.first;
         for (var c = 0; c < size; c++) {
-          if (puzzle.regionAt(targetRow, c) != reg && alive[targetRow][c]) {
+          final target = CellCoord(targetRow, c);
+          if (puzzle.regionAt(targetRow, c) != reg &&
+              alive[targetRow][c] &&
+              !alreadyCrossed.contains(target)) {
             return HintSuggestion(
-              target: CellCoord(targetRow, c),
+              target: target,
               kind: HintKind.eliminateCross,
               messageRu:
                   'Все свободные клетки отмеченного цвета лежат в строке ${targetRow + 1}. '
@@ -305,9 +412,12 @@ class HintEngine {
       if (cols.length == 1) {
         final targetCol = cols.first;
         for (var r = 0; r < size; r++) {
-          if (puzzle.regionAt(r, targetCol) != reg && alive[r][targetCol]) {
+          final target = CellCoord(r, targetCol);
+          if (puzzle.regionAt(r, targetCol) != reg &&
+              alive[r][targetCol] &&
+              !alreadyCrossed.contains(target)) {
             return HintSuggestion(
-              target: CellCoord(r, targetCol),
+              target: target,
               kind: HintKind.eliminateCross,
               messageRu:
                   'Все свободные клетки отмеченного цвета лежат в столбце ${targetCol + 1}. '
@@ -326,6 +436,7 @@ class HintEngine {
     List<List<bool>> alive,
     List<bool> placedRows,
     List<bool> placedCols,
+    Set<CellCoord> alreadyCrossed,
   ) {
     final size = puzzle.size;
 
@@ -341,9 +452,12 @@ class HintEngine {
         for (var rr = 0; rr < size; rr++) {
           if (rr == r) continue;
           for (var cc = 0; cc < size; cc++) {
-            if (puzzle.regionAt(rr, cc) == reg && alive[rr][cc]) {
+            final target = CellCoord(rr, cc);
+            if (puzzle.regionAt(rr, cc) == reg &&
+                alive[rr][cc] &&
+                !alreadyCrossed.contains(target)) {
               return HintSuggestion(
-                target: CellCoord(rr, cc),
+                target: target,
                 kind: HintKind.eliminateCross,
                 messageRu:
                     'Все свободные клетки строки ${r + 1} относятся к одному цвету — '
@@ -368,9 +482,12 @@ class HintEngine {
         for (var rr = 0; rr < size; rr++) {
           for (var cc = 0; cc < size; cc++) {
             if (cc == c) continue;
-            if (puzzle.regionAt(rr, cc) == reg && alive[rr][cc]) {
+            final target = CellCoord(rr, cc);
+            if (puzzle.regionAt(rr, cc) == reg &&
+                alive[rr][cc] &&
+                !alreadyCrossed.contains(target)) {
               return HintSuggestion(
-                target: CellCoord(rr, cc),
+                target: target,
                 kind: HintKind.eliminateCross,
                 messageRu:
                     'Все свободные клетки столбца ${c + 1} относятся к одному цвету — '
@@ -390,6 +507,7 @@ class HintEngine {
     Puzzle puzzle,
     List<List<bool>> alive,
     List<bool> placedRegs,
+    Set<CellCoord> alreadyCrossed,
   ) {
     final size = puzzle.size;
     for (var reg = 0; reg < size; reg++) {
@@ -399,8 +517,12 @@ class HintEngine {
 
       for (var r = 0; r < size; r++) {
         for (var c = 0; c < size; c++) {
-          if (!alive[r][c] || puzzle.regionAt(r, c) == reg) continue;
           final cell = CellCoord(r, c);
+          if (!alive[r][c] ||
+              puzzle.regionAt(r, c) == reg ||
+              alreadyCrossed.contains(cell)) {
+            continue;
+          }
           final attacksAll = cands.every(
             (cand) => cand.row == r || cand.col == c || cand.touches(cell),
           );
@@ -424,6 +546,7 @@ class HintEngine {
     Puzzle puzzle,
     List<List<bool>> alive,
     List<bool> placedRegs,
+    Set<CellCoord> alreadyCrossed,
   ) {
     final size = puzzle.size;
     final activeRegs = <int>[
@@ -433,9 +556,11 @@ class HintEngine {
 
     for (final k in <int>[2, 3]) {
       if (activeRegs.length < k + 1) continue;
-      final rowHint = _findSubset(puzzle, alive, activeRegs, k, true);
+      final rowHint =
+          _findSubset(puzzle, alive, activeRegs, k, true, alreadyCrossed);
       if (rowHint != null) return rowHint;
-      final colHint = _findSubset(puzzle, alive, activeRegs, k, false);
+      final colHint =
+          _findSubset(puzzle, alive, activeRegs, k, false, alreadyCrossed);
       if (colHint != null) return colHint;
     }
     return null;
@@ -447,6 +572,7 @@ class HintEngine {
     List<int> activeRegs,
     int k,
     bool byRow,
+    Set<CellCoord> alreadyCrossed,
   ) {
     final size = puzzle.size;
     final chosen = <int>[];
@@ -465,7 +591,10 @@ class HintEngine {
           for (var other = 0; other < size; other++) {
             final r = byRow ? line : other;
             final c = byRow ? other : line;
-            if (!chosenSet.contains(puzzle.regionAt(r, c)) && alive[r][c]) {
+            final target = CellCoord(r, c);
+            if (!chosenSet.contains(puzzle.regionAt(r, c)) &&
+                alive[r][c] &&
+                !alreadyCrossed.contains(target)) {
               final lineList = (unionLines.toList()..sort())
                   .map((i) => '${i + 1}')
                   .join(', ');
@@ -474,7 +603,7 @@ class HintEngine {
                   ..._regionCandidates(puzzle, alive, reg),
               };
               return HintSuggestion(
-                target: CellCoord(r, c),
+                target: target,
                 kind: HintKind.eliminateCross,
                 messageRu: byRow
                     ? 'Эти $k цвета помещаются только в строках $lineList — '
@@ -506,20 +635,24 @@ class HintEngine {
     return search(0, <int>{});
   }
 
-  /// 1-step contradiction proof: shows a concrete rule break if a pet were
-  /// placed in a wrong candidate cell.
   static HintSuggestion? _findContradiction(
     Puzzle puzzle,
     List<List<bool>> alive,
     List<bool> placedRows,
     List<bool> placedCols,
     List<bool> placedRegs,
+    Set<CellCoord> alreadyCrossed,
   ) {
     final size = puzzle.size;
     for (var r = 0; r < size; r++) {
       if (placedRows[r]) continue;
       for (var c = 0; c < size; c++) {
-        if (!alive[r][c] || puzzle.isSolutionCell(r, c)) continue;
+        final target = CellCoord(r, c);
+        if (!alive[r][c] ||
+            puzzle.isSolutionCell(r, c) ||
+            alreadyCrossed.contains(target)) {
+          continue;
+        }
 
         final testAlive = alive
             .map((row) => List<bool>.from(row))
@@ -527,20 +660,13 @@ class HintEngine {
         final testRows = List<bool>.from(placedRows);
         final testCols = List<bool>.from(placedCols);
         final testRegs = List<bool>.from(placedRegs);
-        _markPetPlaced(
-          puzzle,
-          testAlive,
-          testRows,
-          testCols,
-          testRegs,
-          CellCoord(r, c),
-        );
+        _markPetPlaced(puzzle, testAlive, testRows, testCols, testRegs, target);
 
         for (var reg = 0; reg < size; reg++) {
           if (!testRegs[reg] &&
               _regionCandidates(puzzle, testAlive, reg).isEmpty) {
             return HintSuggestion(
-              target: CellCoord(r, c),
+              target: target,
               kind: HintKind.eliminateCross,
               messageRu:
                   'Если поставить питомца сюда, у отмеченного цвета не останется '
@@ -554,7 +680,7 @@ class HintEngine {
               !<bool>[for (var cc = 0; cc < size; cc++) testAlive[rr][cc]]
                   .contains(true)) {
             return HintSuggestion(
-              target: CellCoord(r, c),
+              target: target,
               kind: HintKind.eliminateCross,
               messageRu:
                   'Если поставить питомца сюда, строка ${rr + 1} останется без '
@@ -571,7 +697,7 @@ class HintEngine {
               !<bool>[for (var rr = 0; rr < size; rr++) testAlive[rr][cc]]
                   .contains(true)) {
             return HintSuggestion(
-              target: CellCoord(r, c),
+              target: target,
               kind: HintKind.eliminateCross,
               messageRu:
                   'Если поставить питомца сюда, столбец ${cc + 1} останется без '

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../app/theme/app_color_theme.dart';
 import '../../core/pets/pet_skin.dart';
 import '../../core/storage/app_progress_store.dart';
+import '../profile/avatar_frame.dart';
 
 /// Holds app-wide settings, theme, custom pet skin, and campaign progress.
 class AppSettingsController extends ChangeNotifier {
@@ -27,7 +28,14 @@ class AppSettingsController extends ChangeNotifier {
        _customTreatPreset = TreatPreset.byName(initial.customTreatPreset),
        _customPetImageBytes = _decodeB64(initial.customPetImageB64),
        _customLifeImageBytes = _decodeB64(initial.customLifeImageB64),
-       _customTheme = _decodeTheme(initial.customThemeJson);
+       _customTheme = _decodeTheme(initial.customThemeJson),
+       _dailyStreak = initial.dailyStreak,
+       _bestStreak = initial.bestStreak,
+       _lastPlayedDate = initial.lastPlayedDate,
+       _profileName = initial.profileName,
+       _profileAvatarSkinId = initial.profileAvatarSkinId,
+       _profileAvatarBytes = _decodeB64(initial.profileAvatarB64),
+       _profileFrame = AvatarFrame.byName(initial.profileFrameId);
 
   final AppProgressStore _store;
 
@@ -47,6 +55,13 @@ class AppSettingsController extends ChangeNotifier {
   TreatPreset _customTreatPreset;
   Uint8List? _customPetImageBytes;
   Uint8List? _customLifeImageBytes;
+  int _dailyStreak;
+  int _bestStreak;
+  String? _lastPlayedDate;
+  String _profileName;
+  String _profileAvatarSkinId;
+  Uint8List? _profileAvatarBytes;
+  AvatarFrame _profileFrame;
 
   Set<int> get completedLevels => Set<int>.unmodifiable(_completedLevels);
   Map<int, int> get bestScores => Map<int, int>.unmodifiable(_bestScores);
@@ -64,6 +79,34 @@ class AppSettingsController extends ChangeNotifier {
   TreatPreset get customTreatPreset => _customTreatPreset;
   Uint8List? get customPetImageBytes => _customPetImageBytes;
   Uint8List? get customLifeImageBytes => _customLifeImageBytes;
+  int get bestStreak => _bestStreak;
+  String get profileName => _profileName;
+  String get profileAvatarSkinId => _profileAvatarSkinId;
+  Uint8List? get profileAvatarBytes => _profileAvatarBytes;
+  AvatarFrame get profileFrame => _profileFrame;
+  PetSkin get profileAvatarSkin =>
+      PetSkins.byId(_profileAvatarSkinId, customSkin: customSkin);
+
+  static String dateKey(DateTime dt) {
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '${dt.year}-$m-$d';
+  }
+
+  /// True if the player completed at least one level today.
+  bool get playedToday => _lastPlayedDate == dateKey(DateTime.now());
+
+  /// Current active daily streak (0 if missed more than 1 full day).
+  int get currentStreak {
+    if (_lastPlayedDate == null || _dailyStreak <= 0) return 0;
+    final now = DateTime.now();
+    final today = dateKey(now);
+    final yesterday = dateKey(now.subtract(const Duration(days: 1)));
+    if (_lastPlayedDate == today || _lastPlayedDate == yesterday) {
+      return _dailyStreak;
+    }
+    return 0;
+  }
 
   bool get hasCustomPet => _customPetImageBytes != null;
 
@@ -131,6 +174,13 @@ class AppSettingsController extends ChangeNotifier {
     _customTreatPreset = TreatPreset.byName(saved.customTreatPreset);
     _customPetImageBytes = _decodeB64(saved.customPetImageB64);
     _customLifeImageBytes = _decodeB64(saved.customLifeImageB64);
+    _dailyStreak = saved.dailyStreak;
+    _bestStreak = saved.bestStreak;
+    _lastPlayedDate = saved.lastPlayedDate;
+    _profileName = saved.profileName;
+    _profileAvatarSkinId = saved.profileAvatarSkinId;
+    _profileAvatarBytes = _decodeB64(saved.profileAvatarB64);
+    _profileFrame = AvatarFrame.byName(saved.profileFrameId);
     notifyListeners();
   }
 
@@ -146,12 +196,30 @@ class AppSettingsController extends ChangeNotifier {
       _bestScores[levelId] = levelScore;
     }
     _lastLevelId = nextLevelId;
+
+    // Update daily Duolingo-style streak.
+    final now = DateTime.now();
+    final today = dateKey(now);
+    final yesterday = dateKey(now.subtract(const Duration(days: 1)));
+    if (_lastPlayedDate == today) {
+      // Already counted today.
+    } else if (_lastPlayedDate == yesterday) {
+      _dailyStreak++;
+    } else {
+      _dailyStreak = 1;
+    }
+    _lastPlayedDate = today;
+    if (_dailyStreak > _bestStreak) _bestStreak = _dailyStreak;
+
     notifyListeners();
     await _store.saveProgress(
       completedLevels: _completedLevels,
       bestScores: _bestScores,
       totalScore: _totalScore,
       lastLevelId: _lastLevelId,
+      dailyStreak: _dailyStreak,
+      bestStreak: _bestStreak,
+      lastPlayedDate: _lastPlayedDate,
     );
   }
 
@@ -164,6 +232,30 @@ class AppSettingsController extends ChangeNotifier {
       bestScores: _bestScores,
       totalScore: _totalScore,
       lastLevelId: _lastLevelId,
+      dailyStreak: _dailyStreak,
+      bestStreak: _bestStreak,
+      lastPlayedDate: _lastPlayedDate,
+    );
+  }
+
+  Future<void> saveProfile({
+    required String name,
+    required String avatarSkinId,
+    Uint8List? avatarBytes,
+    required AvatarFrame frame,
+  }) async {
+    _profileName = name.trim().isEmpty ? 'Игрок' : name.trim();
+    _profileAvatarSkinId = avatarSkinId;
+    _profileAvatarBytes = avatarBytes;
+    _profileFrame = frame;
+    notifyListeners();
+    await _store.saveProfile(
+      profileName: _profileName,
+      profileAvatarSkinId: _profileAvatarSkinId,
+      profileAvatarB64: _profileAvatarBytes != null
+          ? base64Encode(_profileAvatarBytes!)
+          : null,
+      profileFrameId: _profileFrame.name,
     );
   }
 
@@ -243,6 +335,9 @@ class AppSettingsController extends ChangeNotifier {
     _bestScores.clear();
     _totalScore = 0;
     _lastLevelId = 1;
+    _dailyStreak = 0;
+    _bestStreak = 0;
+    _lastPlayedDate = null;
     notifyListeners();
     await _store.resetProgress();
   }

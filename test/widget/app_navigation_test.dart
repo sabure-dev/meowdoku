@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meowdoku/app/theme/app_theme.dart';
+import 'package:meowdoku/core/storage/app_progress_store.dart';
 import 'package:meowdoku/features/game/domain/domain.dart';
 import 'package:meowdoku/features/game/presentation/game_screen.dart';
 import 'package:meowdoku/features/home/home_screen.dart';
 import 'package:meowdoku/features/levels/levels_screen.dart';
 import 'package:meowdoku/features/pets/pet_collection_sheet.dart';
+import 'package:meowdoku/features/profile/avatar_frame.dart';
+import 'package:meowdoku/features/profile/profile_sheet.dart';
 import 'package:meowdoku/features/settings/app_settings_controller.dart';
 import 'package:meowdoku/features/settings/settings_sheet.dart';
 
@@ -127,5 +130,55 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Отмена'));
     await tester.pumpAndSettle();
     expect(find.text('Начать заново?'), findsNothing);
+  });
+
+  testWidgets('ProfileSheet updates nickname and avatar frame', (tester) async {
+    final settings = AppSettingsController();
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        home: Scaffold(body: ProfileSheet(settings: settings)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Мурзик');
+    await tester.tap(find.text('Радуга'));
+    await tester.tap(find.text('Сохранить профиль'));
+    await tester.pumpAndSettle();
+
+    expect(settings.profileName, 'Мурзик');
+    expect(settings.profileFrame, AvatarFrame.rainbow);
+  });
+
+  test('Daily streak increments cleanly on consecutive days', () {
+    final yesterday = AppSettingsController.dateKey(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    final active = AppSettingsController(
+      initial: SavedProgress(
+        dailyStreak: 4,
+        bestStreak: 4,
+        lastPlayedDate: yesterday,
+      ),
+    );
+    expect(active.currentStreak, 4);
+    expect(active.playedToday, isFalse);
+    active.dispose();
+
+    final expired = AppSettingsController(
+      initial: SavedProgress(
+        dailyStreak: 4,
+        bestStreak: 4,
+        lastPlayedDate: AppSettingsController.dateKey(
+          DateTime.now().subtract(const Duration(days: 3)),
+        ),
+      ),
+    );
+    expect(expired.currentStreak, 0);
+    expect(expired.bestStreak, 4);
+    expired.dispose();
   });
 }

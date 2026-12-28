@@ -21,6 +21,13 @@ class SavedProgress {
     this.customPetImageB64,
     this.customTreatPreset = 'fish',
     this.customLifeImageB64,
+    this.dailyStreak = 0,
+    this.bestStreak = 0,
+    this.lastPlayedDate,
+    this.profileName = 'Игрок',
+    this.profileAvatarSkinId = 'cat',
+    this.profileAvatarB64,
+    this.profileFrameId = 'gold',
   });
 
   final Set<int> completedLevels;
@@ -39,6 +46,13 @@ class SavedProgress {
   final String? customPetImageB64;
   final String customTreatPreset;
   final String? customLifeImageB64;
+  final int dailyStreak;
+  final int bestStreak;
+  final String? lastPlayedDate;
+  final String profileName;
+  final String profileAvatarSkinId;
+  final String? profileAvatarB64;
+  final String profileFrameId;
 }
 
 /// Local storage wrapper backed by `shared_preferences`.
@@ -61,6 +75,13 @@ class AppProgressStore {
   static const String _kCustomPetB64 = 'custom_pet_image_b64';
   static const String _kCustomTreatPreset = 'custom_treat_preset';
   static const String _kCustomLifeB64 = 'custom_life_image_b64';
+  static const String _kDailyStreak = 'daily_streak';
+  static const String _kBestStreak = 'best_streak';
+  static const String _kLastPlayedDate = 'last_played_date';
+  static const String _kProfileName = 'profile_name';
+  static const String _kProfileAvatarSkin = 'profile_avatar_skin';
+  static const String _kProfileAvatarB64 = 'profile_avatar_b64';
+  static const String _kProfileFrame = 'profile_frame';
 
   Future<SavedProgress> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -100,6 +121,13 @@ class AppProgressStore {
       customPetImageB64: prefs.getString(_kCustomPetB64),
       customTreatPreset: prefs.getString(_kCustomTreatPreset) ?? 'fish',
       customLifeImageB64: prefs.getString(_kCustomLifeB64),
+      dailyStreak: prefs.getInt(_kDailyStreak) ?? 0,
+      bestStreak: prefs.getInt(_kBestStreak) ?? 0,
+      lastPlayedDate: prefs.getString(_kLastPlayedDate),
+      profileName: prefs.getString(_kProfileName) ?? 'Игрок',
+      profileAvatarSkinId: prefs.getString(_kProfileAvatarSkin) ?? 'cat',
+      profileAvatarB64: prefs.getString(_kProfileAvatarB64),
+      profileFrameId: prefs.getString(_kProfileFrame) ?? 'gold',
     );
   }
 
@@ -108,6 +136,9 @@ class AppProgressStore {
     required Map<int, int> bestScores,
     required int totalScore,
     required int lastLevelId,
+    required int dailyStreak,
+    required int bestStreak,
+    String? lastPlayedDate,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
@@ -122,6 +153,28 @@ class AppProgressStore {
     );
     await prefs.setInt(_kTotalScore, totalScore);
     await prefs.setInt(_kLastLevel, lastLevelId);
+    await prefs.setInt(_kDailyStreak, dailyStreak);
+    await prefs.setInt(_kBestStreak, bestStreak);
+    if (lastPlayedDate != null) {
+      await prefs.setString(_kLastPlayedDate, lastPlayedDate);
+    }
+  }
+
+  Future<void> saveProfile({
+    required String profileName,
+    required String profileAvatarSkinId,
+    String? profileAvatarB64,
+    required String profileFrameId,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kProfileName, profileName);
+    await prefs.setString(_kProfileAvatarSkin, profileAvatarSkinId);
+    await prefs.setString(_kProfileFrame, profileFrameId);
+    if (profileAvatarB64 != null) {
+      await prefs.setString(_kProfileAvatarB64, profileAvatarB64);
+    } else {
+      await prefs.remove(_kProfileAvatarB64);
+    }
   }
 
   Future<void> saveSettings({

@@ -407,7 +407,7 @@ class GameController extends ChangeNotifier {
     final hint = HintEngine.nextHint(
       puzzle: _puzzle,
       placedPets: pets,
-      crossedCells: manualCrosses,
+      crossedCells: <CellCoord>{...manualCrosses, ...wrongCrosses},
     );
     if (hint != null) {
       _activeHint = hint;

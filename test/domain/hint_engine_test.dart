@@ -53,6 +53,24 @@ void main() {
       expect(hint.messageRu, contains('лишний X'));
     });
 
+    test('never suggests putting X on a cell that already has an X', () {
+      // On this generated 5x5, cross out the first hinted X target and verify
+      // the next hint NEVER picks that already-crossed cell again.
+      final generated = PuzzleGenerator().generate(id: 1, size: 5);
+      final crossed = <CellCoord>{};
+
+      for (var step = 0; step < 5; step++) {
+        final hint = HintEngine.nextHint(
+          puzzle: generated,
+          placedPets: const <CellCoord>{},
+          crossedCells: crossed,
+        );
+        if (hint == null || hint.kind != HintKind.eliminateCross) break;
+        expect(crossed, isNot(contains(hint.target)));
+        crossed.add(hint.target);
+      }
+    });
+
     test('always returns real logical proof (never lazy guess) on 5..9 boards',
         () {
       final generator = PuzzleGenerator();

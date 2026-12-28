@@ -216,7 +216,11 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       alignment: Alignment.topCenter,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.only(top: 34),
+          // Overlap ONLY the 6px white board frame so the tab never touches
+          // colored tiles even on 5x5 boards.
+          padding: EdgeInsets.only(
+            top: PetTrackerTab.heightFor(widget.puzzle.size) - 6,
+          ),
           child: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
@@ -414,16 +418,37 @@ class _BoardTile extends StatelessWidget {
       inner = const SizedBox.expand(key: ValueKey<String>('empty'));
     }
 
-    if (isHintTarget && !hasPet && (!hasCross || hintKind == HintKind.wrongCross)) {
+    final Widget animatedInner = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 170),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, anim) {
+        final isRemoving = child.key == const ValueKey<String>('empty');
+        if (isRemoving) return child;
+        return FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.35, end: 1.0).animate(anim),
+            child: child,
+          ),
+        );
+      },
+      child: inner,
+    );
+
+    Widget content = animatedInner;
+    if (isHintTarget &&
+        !hasPet &&
+        (!hasCross || hintKind == HintKind.wrongCross)) {
       final hintIcon = switch (hintKind) {
         HintKind.placePet => Icons.pets_rounded,
         HintKind.wrongCross => Icons.undo_rounded,
         _ => Icons.close_rounded,
       };
-      inner = Stack(
+      content = Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          inner,
+          animatedInner,
           Center(
             child: Container(
               width: 22,
@@ -440,50 +465,100 @@ class _BoardTile extends StatelessWidget {
       );
     }
 
-    Widget content = AnimatedScale(
-      scale: isPressed ? 0.87 : 1.0,
-      duration: const Duration(milliseconds: 110),
-      curve: Curves.easeOutCubic,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        decoration: BoxDecoration(
-          color: tileColor,
-          borderRadius: BorderRadius.circular(radius),
-          border: isError || hasConflict
-              ? Border.all(color: AppColors.danger, width: 2.6)
-              : (isHintTarget
-                    ? Border.all(color: Colors.white, width: 3.0)
-                    : (isHintArea
-                          ? Border.all(
-                              color: const Color(0xFF3B241E),
-                              width: 2.6,
-                            )
-                          : null)),
+    // Use a stateful shake wrapper with a stable tree position so clearing
+    // `isError` never remounts the child or replays the red X draw animation.
+    return _ErrorShakeWrapper(
+      isError: isError,
+      errorPulseId: errorPulseId,
+      child: AnimatedScale(
+        scale: isPressed ? 0.87 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          decoration: BoxDecoration(
+            color: tileColor,
+            borderRadius: BorderRadius.circular(radius),
+            border: isError || hasConflict
+                ? Border.all(color: AppColors.danger, width: 2.6)
+                : (isHintTarget
+                      ? Border.all(color: Colors.white, width: 3.0)
+                      : (isHintArea
+                            ? Border.all(
+                                color: const Color(0xFF3B241E),
+                                width: 2.6,
+                              )
+                            : null)),
+          ),
+          foregroundDecoration: isHintTarget
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(radius),
+                  border: Border.all(color: targetColor, width: 3.0),
+                )
+              : null,
+          child: content,
         ),
-        foregroundDecoration: isHintTarget
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(radius),
-                border: Border.all(color: targetColor, width: 3.0),
-              )
-            : null,
-        child: inner,
       ),
     );
+  }
+}
 
-    if (isError) {
-      content = TweenAnimationBuilder<double>(
-        key: ValueKey<int>(errorPulseId),
-        tween: Tween<double>(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 340),
-        builder: (context, t, child) {
-          final decay = 1 - t;
-          final dx = 5.0 * decay * ((t * 6).floor().isEven ? 1 : -1);
-          return Transform.translate(offset: Offset(dx, 0), child: child);
-        },
-        child: content,
-      );
+class _ErrorShakeWrapper extends StatefulWidget {
+  const _ErrorShakeWrapper({
+    required this.isError,
+    required this.errorPulseId,
+    required this.child,
+  });
+
+  final bool isError;
+  final int errorPulseId;
+  final Widget child;
+
+  @override
+  State<_ErrorShakeWrapper> createState() => _ErrorShakeWrapperState();
+}
+
+class _ErrorShakeWrapperState extends State<_ErrorShakeWrapper>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+    );
+    if (widget.isError) _controller.forward(from: 0);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ErrorShakeWrapper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isError &&
+        (!oldWidget.isError || widget.errorPulseId != oldWidget.errorPulseId)) {
+      _controller.forward(from: 0);
     }
+  }
 
-    return content;
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = _controller.value;
+        final dx = (t > 0 && t < 1)
+            ? 5.0 * (1 - t) * ((t * 6).floor().isEven ? 1 : -1)
+            : 0.0;
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
+      child: widget.child,
+    );
   }
 }
