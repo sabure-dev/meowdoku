@@ -13,7 +13,7 @@
 Flutter SDK установлен в `/Users/denoir/development/flutter/bin` (если не в `PATH`, используй полный путь или добавь в `~/.zshrc`).
 - Анализ кода: `flutter analyze`
 - Все тесты: `flutter test`
-- Только доменные тесты (быстро, без Flutter): `dart test test/domain`
+- Только доменные тесты (быстро, без эмулятора): `flutter test test/domain`
 - Генерация уровней: `dart run tool/generate_levels.dart`
 - Запуск в браузере (быстрый превью на macOS без Xcode): `flutter run -d web-server` (или `flutter build web`)
 - Сборка Android (Samsung): `flutter build apk --release`
