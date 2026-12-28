@@ -31,14 +31,59 @@ class _RoamingPet {
   double targetY;
   final int seed;
   bool sleeping = false;
-  double hop = 0;
+  double hop = 0; // smooth 0..1 upward jump height
+  double hopVel = 0;
   int hearts = 0;
   String? bubble;
 }
 
+class _LaserOverlayPainter extends CustomPainter {
+  _LaserOverlayPainter({required this.dot, required this.trail});
+
+  final Offset? dot;
+  final List<Offset> trail;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < trail.length; i++) {
+      final alpha = (i + 1) / (trail.length + 1) * 0.45;
+      final r = 2.0 + (i / trail.length) * 4.0;
+      canvas.drawCircle(
+        trail[i],
+        r,
+        Paint()..color = const Color(0xFFFF2E4D).withValues(alpha: alpha),
+      );
+    }
+    if (dot != null) {
+      // Soft outer red glow.
+      canvas.drawCircle(
+        dot!,
+        16,
+        Paint()
+          ..shader = RadialGradient(
+            colors: <Color>[
+              const Color(0xFFFF2E4D).withValues(alpha: 0.72),
+              const Color(0xFFFF2E4D).withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromCircle(center: dot!, radius: 16)),
+      );
+      // Bright hot laser core.
+      canvas.drawCircle(
+        dot!,
+        5.2,
+        Paint()..color = const Color(0xFFFFF2F4),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LaserOverlayPainter old) =>
+      old.dot != dot || old.trail.length != trail.length;
+}
+
 /// Interactive living **Кото-дом**: roaming pets with AI behaviors (sleeping
-/// on the bed, playing with yarn, watching the aquarium), daily gift box,
-/// feeding treats, petting with voice sounds & hearts, and a full decor shop!
+/// on the bed, playing with yarn physics, chasing the laser pointer, watching
+/// the aquarium), daily gift box, feeding treats, petting with hearts & voice!
 class CatHouseScreen extends StatefulWidget {
   const CatHouseScreen({
     super.key,
@@ -61,7 +106,17 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   Timer? _aiTimer;
   Timer? _motionTimer;
 
+  // Smooth yarn ball physics (offset relative to w*0.22).
   double _yarnOffsetX = 0;
+  double _yarnVx = 0;
+  double _roomWidth = 360;
+  double _roomHeight = 420;
+
+  // Interactive laser pointer state!
+  bool _laserMode = false;
+  Offset? _laserPos;
+  final List<Offset> _laserTrail = <Offset>[];
+
   bool _nightLampOn = true;
   bool _showConfetti = false;
   int _pettingBonusCount = 0;
@@ -76,11 +131,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     )..repeat();
 
     _initPets();
-    _motionTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      _tickMotion();
+    _motionTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
+      _tickPhysics();
     });
     _aiTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      _pickNextBehavior();
+      if (!_laserMode || _laserPos == null) _pickNextBehavior();
     });
   }
 
@@ -110,22 +165,53 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     }
   }
 
-  void _tickMotion() {
+  void _tickPhysics() {
     if (!mounted) return;
     var dirty = false;
+
+    // 1. Yarn ball rolling physics with friction & soft wall bounces.
+    if (_yarnVx.abs() > 0.25) {
+      _yarnOffsetX += _yarnVx;
+      _yarnVx *= 0.93;
+      final minOff = -(0.22 * _roomWidth - 34);
+      final maxOff = 0.78 * _roomWidth - 34;
+      if (_yarnOffsetX < minOff) {
+        _yarnOffsetX = minOff;
+        _yarnVx = -_yarnVx * 0.65;
+      } else if (_yarnOffsetX > maxOff) {
+        _yarnOffsetX = maxOff;
+        _yarnVx = -_yarnVx * 0.65;
+      }
+      dirty = true;
+    }
+
+    // 2. Smooth pet movement + gravity hop physics (never snaps downward!).
     for (final p in _pets) {
+      final speed = _laserMode && _laserPos != null ? 0.095 : 0.038;
       final dx = p.targetX - p.x;
       final dy = p.targetY - p.y;
-      if (dx.abs() > 0.005 || dy.abs() > 0.005) {
-        p.x += dx * 0.045;
-        p.y += dy * 0.045;
+      if (dx.abs() > 0.004 || dy.abs() > 0.004) {
+        p.x += dx * speed;
+        p.y += dy * speed;
         dirty = true;
       }
-      if (p.hop > 0.01) {
-        p.hop = max(0.0, p.hop - 0.08);
+      if (p.hop > 0 || p.hopVel > 0) {
+        p.hop += p.hopVel;
+        p.hopVel -= 0.022; // gentle cozy gravity
+        if (p.hop <= 0) {
+          p.hop = 0;
+          p.hopVel = 0;
+        }
         dirty = true;
       }
     }
+
+    // 3. Laser trail fade.
+    if (_laserPos == null && _laserTrail.isNotEmpty) {
+      _laserTrail.removeAt(0);
+      dirty = true;
+    }
+
     if (dirty) setState(() {});
   }
 
@@ -135,14 +221,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     final roll = _rng.nextDouble();
     setState(() {
       if (roll < 0.25) {
-        // Curl up on the bed!
         p.sleeping = true;
         p.targetX = 0.76 + (_rng.nextDouble() - 0.5) * 0.06;
         p.targetY = 0.67;
         p.bubble = 'Zzz';
       } else if (roll < 0.45 &&
           widget.settings.equippedItemFor(RoomSlot.toy) == 'toy_aquarium') {
-        // Watch the swimming fish!
         p.sleeping = false;
         p.targetX = 0.20 + (_rng.nextDouble() - 0.5) * 0.06;
         p.targetY = 0.67;
@@ -159,7 +243,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   void _petOne(_RoamingPet p) {
     setState(() {
       p.sleeping = false;
-      p.hop = 1.0;
+      p.hopVel = 0.19; // springs cleanly UP from floor anchor!
       p.hearts++;
       p.bubble = '♥';
       _pettingBonusCount++;
@@ -186,30 +270,74 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     );
     widget.settings.boostPetMood(10);
     setState(() {
-      _statusToast = 'Ням-ням! Все питомцы сытые и довольные (+10% настроение)';
+      _laserMode = false;
+      _laserPos = null;
+      _statusToast = 'Ням-ням! Все питомцы сытые (+10% настроение)';
       for (var i = 0; i < _pets.length; i++) {
         _pets[i].sleeping = false;
         _pets[i].targetX = 0.30 + (i % 2) * 0.10;
         _pets[i].targetY = 0.72 + (i ~/ 2) * 0.07;
-        _pets[i].hop = 0.85;
+        _pets[i].hopVel = 0.16;
         _pets[i].bubble = '♥';
       }
     });
   }
 
-  void _rollYarn() {
-    widget.feedback?.tapCross();
+  void _updateLaser(Offset local) {
+    final nx = (local.dx / _roomWidth).clamp(0.10, 0.90);
+    final ny = (local.dy / _roomHeight).clamp(0.64, 0.88);
     setState(() {
-      _yarnOffsetX = (_rng.nextDouble() - 0.3) * 140;
-      if (_pets.isNotEmpty) {
-        final chaser = _pets.first;
-        chaser.sleeping = false;
-        chaser.targetX = (0.22 + _yarnOffsetX / 360).clamp(0.14, 0.84);
-        chaser.targetY = 0.75;
-        chaser.hop = 0.9;
-        chaser.bubble = '✨';
+      _laserPos = local;
+      _laserTrail.add(local);
+      if (_laserTrail.length > 10) _laserTrail.removeAt(0);
+      for (var i = 0; i < _pets.length; i++) {
+        final p = _pets[i];
+        p.sleeping = false;
+        // Slight offset per pet so they playfully crowd around the dot.
+        p.targetX = (nx + (i - 1.5) * 0.045).clamp(0.10, 0.90);
+        p.targetY = (ny + (i.isEven ? -0.01 : 0.025)).clamp(0.64, 0.88);
+        if (p.bubble != '✨') p.bubble = '✨';
+        if (p.hop == 0 && _rng.nextDouble() < 0.06) p.hopVel = 0.13;
       }
     });
+  }
+
+  void _handleRoomTapUp(Offset local) {
+    // 1. Tapping upper window toggles cozy night lamp.
+    if (local.dy < _roomHeight * 0.45) {
+      setState(() => _nightLampOn = !_nightLampOn);
+      widget.feedback?.tapCross();
+      return;
+    }
+
+    // 2. Only kick/roll the yarn ball if tapping NEAR the ball itself!
+    if (widget.settings.equippedItemFor(RoomSlot.toy) == 'toy_yarn') {
+      final floorY = _roomHeight * 0.62;
+      final yarnCenter = Offset(
+        (_roomWidth * 0.22 + _yarnOffsetX).clamp(32.0, _roomWidth - 32.0),
+        floorY + 34,
+      );
+      if ((local - yarnCenter).distance <= 48) {
+        widget.feedback?.tapCross();
+        // Roll away from where the user tapped (smooth velocity, zero teleport!).
+        final pushDir = local.dx > yarnCenter.dx ? -1.0 : 1.0;
+        final kick = (8.0 + _rng.nextDouble() * 5.0) * pushDir;
+        setState(() {
+          _yarnVx = kick;
+          if (_pets.isNotEmpty) {
+            final chaser = _pets.first;
+            chaser.sleeping = false;
+            chaser.hopVel = 0.15;
+            chaser.bubble = '✨';
+            final predictedX =
+                (_roomWidth * 0.22 + _yarnOffsetX + kick * 8) / _roomWidth;
+            chaser.targetX = predictedX.clamp(0.14, 0.86);
+            chaser.targetY = 0.75;
+          }
+          _statusToast = 'Клубочек покатился!';
+        });
+      }
+    }
   }
 
   Future<void> _claimGift() async {
@@ -285,11 +413,15 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       ),
                                     ),
                                     Text(
-                                      'Настроение: $mood% ❤️',
+                                      _laserMode
+                                          ? 'Водите пальцем — питомцы бегут за лазером!'
+                                          : 'Настроение: $mood% ❤️',
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
-                                        color: theme.textSecondary,
+                                        color: _laserMode
+                                            ? const Color(0xFFE0314D)
+                                            : theme.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -324,22 +456,32 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                               borderRadius: BorderRadius.circular(24),
                               child: LayoutBuilder(
                                 builder: (context, constraints) {
-                                  final w = constraints.maxWidth;
-                                  final h = constraints.maxHeight;
+                                  _roomWidth = constraints.maxWidth;
+                                  _roomHeight = constraints.maxHeight;
+                                  final w = _roomWidth;
+                                  final h = _roomHeight;
                                   return GestureDetector(
-                                    onTapUp: (details) {
-                                      // Tapping upper window toggles cozy night lamp.
-                                      if (details.localPosition.dy < h * 0.45) {
-                                        setState(
-                                          () => _nightLampOn = !_nightLampOn,
-                                        );
-                                        widget.feedback?.tapCross();
-                                      } else if (widget.settings
-                                              .equippedItemFor(RoomSlot.toy) ==
-                                          'toy_yarn') {
-                                        _rollYarn();
-                                      }
-                                    },
+                                    onTapUp: _laserMode
+                                        ? null
+                                        : (d) =>
+                                              _handleRoomTapUp(d.localPosition),
+                                    onPanStart: _laserMode
+                                        ? (d) => _updateLaser(d.localPosition)
+                                        : null,
+                                    onPanUpdate: _laserMode
+                                        ? (d) => _updateLaser(d.localPosition)
+                                        : null,
+                                    onPanEnd: _laserMode
+                                        ? (_) => setState(() {
+                                            _laserPos = null;
+                                            for (final p in _pets) {
+                                              if (p.bubble == '✨') {
+                                                p.bubble = '♥';
+                                              }
+                                            }
+                                            widget.settings.boostPetMood(6);
+                                          })
+                                        : null,
                                     child: Stack(
                                       children: <Widget>[
                                         AnimatedBuilder(
@@ -372,7 +514,6 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             ),
                                           ),
                                         ),
-                                        // Daily gift box!
                                         if (canGift)
                                           Positioned(
                                             left: w * 0.46,
@@ -417,53 +558,77 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               ),
                                             ),
                                           ),
-                                        // Roaming living pets!
+                                        // Roaming pets — Stack keeps feet anchored so
+                                        // bubbles NEVER push the pet downward!
                                         for (final p in _pets)
                                           Positioned(
                                             left: p.x * w - 32,
-                                            top: p.y * h - 38 - p.hop * 28,
+                                            top: p.y * h - 32 - p.hop * 42,
                                             child: GestureDetector(
-                                              onTap: () => _petOne(p),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: <Widget>[
-                                                  if (p.bubble != null)
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 6,
-                                                            vertical: 2,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white
-                                                            .withValues(
-                                                              alpha: 0.92,
-                                                            ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              999,
-                                                            ),
-                                                      ),
-                                                      child: Text(
-                                                        p.bubble!,
-                                                        style: const TextStyle(
-                                                          fontSize: 11,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                          color:
-                                                              Color(0xFFD85B7B),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  SizedBox(
-                                                    width: 64,
-                                                    height: 64,
-                                                    child: AnimatedPetHead(
+                                              onTap: _laserMode
+                                                  ? null
+                                                  : () => _petOne(p),
+                                              child: SizedBox(
+                                                width: 64,
+                                                height: 64,
+                                                child: Stack(
+                                                  clipBehavior: Clip.none,
+                                                  alignment: Alignment.center,
+                                                  children: <Widget>[
+                                                    AnimatedPetHead(
                                                       skin: p.skin,
+                                                      size: 64,
                                                       seed: p.seed,
                                                     ),
-                                                  ),
-                                                ],
+                                                    if (p.bubble != null)
+                                                      Positioned(
+                                                        top: -20,
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 7,
+                                                                vertical: 2,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                  alpha: 0.94,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  999,
+                                                                ),
+                                                            boxShadow: AppTheme
+                                                                .subtleShadow,
+                                                          ),
+                                                          child: Text(
+                                                            p.bubble!,
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                  color: Color(
+                                                                    0xFFD85B7B,
+                                                                  ),
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        // Glowing laser dot overlay on top!
+                                        if (_laserMode)
+                                          IgnorePointer(
+                                            child: CustomPaint(
+                                              size: Size(w, h),
+                                              painter: _LaserOverlayPainter(
+                                                dot: _laserPos,
+                                                trail: _laserTrail,
                                               ),
                                             ),
                                           ),
@@ -495,7 +660,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                 child: OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 13,
+                                      vertical: 12,
                                     ),
                                     side: const BorderSide(
                                       color: Color(0xFFDE9537),
@@ -503,33 +668,78 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     ),
                                     foregroundColor: theme.textPrimary,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
+                                      borderRadius: BorderRadius.circular(14),
                                     ),
                                   ),
                                   onPressed: _feedPets,
                                   icon: const Icon(
                                     Icons.restaurant_rounded,
+                                    size: 18,
                                     color: Color(0xFFDE9537),
                                   ),
                                   label: const Text(
-                                    'Покормить',
+                                    'Еда',
                                     style: TextStyle(
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: FilledButton.icon(
                                   style: FilledButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 13,
+                                      vertical: 12,
+                                    ),
+                                    backgroundColor: _laserMode
+                                        ? const Color(0xFFE0314D)
+                                        : const Color(0xFFFDE4E8),
+                                    foregroundColor: _laserMode
+                                        ? Colors.white
+                                        : const Color(0xFFC92A43),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    widget.feedback?.tapCross();
+                                    setState(() {
+                                      _laserMode = !_laserMode;
+                                      if (!_laserMode) {
+                                        _laserPos = null;
+                                        _laserTrail.clear();
+                                      } else {
+                                        _statusToast =
+                                            'Лазер включён! Водите пальцем по комнате 🔴';
+                                      }
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Icons.flare_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'Лазер',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
                                     ),
                                     backgroundColor: const Color(0xFFDE9537),
                                     foregroundColor: Colors.white,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
+                                      borderRadius: BorderRadius.circular(14),
                                     ),
                                   ),
                                   onPressed: () => RoomShopSheet.show(
@@ -537,10 +747,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     widget.settings,
                                     feedback: widget.feedback,
                                   ),
-                                  icon: const Icon(Icons.storefront_rounded),
+                                  icon: const Icon(
+                                    Icons.storefront_rounded,
+                                    size: 18,
+                                  ),
                                   label: const Text(
                                     'Магазин',
                                     style: TextStyle(
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),

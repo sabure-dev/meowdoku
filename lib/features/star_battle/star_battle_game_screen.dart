@@ -12,6 +12,7 @@ import '../game/presentation/widgets/cross_painter.dart';
 import '../game/presentation/widgets/game_result_dialog.dart';
 import '../game/presentation/widgets/game_toolbar.dart';
 import '../game/presentation/widgets/game_top_bar.dart';
+import '../game/presentation/widgets/hint_card.dart';
 import '../game/presentation/widgets/lives_pill.dart';
 import '../settings/app_settings_controller.dart';
 import '../settings/settings_sheet.dart';
@@ -55,11 +56,8 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
   bool _won = false;
   bool _lost = false;
 
-  // Logical hint state (2-step safe).
-  CellCoord? _hintTarget;
-  bool _hintIsPlace = false;
-  String? _hintMsg;
-  Set<CellCoord> _hintEvidence = const <CellCoord>{};
+  // Logical hint state.
+  HintSuggestion? _activeHint;
 
   // Undo/Redo snapshots.
   final List<(Set<CellCoord>, Set<CellCoord>, Set<CellCoord>, int, int)>
@@ -165,9 +163,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
       : const <CellCoord>{};
 
   void _clearHint() {
-    _hintTarget = null;
-    _hintMsg = null;
-    _hintEvidence = const <CellCoord>{};
+    _activeHint = null;
   }
 
   void _onTapCell(CellCoord coord) {
@@ -189,7 +185,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
         _manualCrosses.add(coord);
         _notes.remove(coord);
       }
-      if (_hintTarget == coord) _clearHint();
+      if (_activeHint?.target == coord) _clearHint();
     });
     widget.feedback?.tapCross();
   }
@@ -267,12 +263,27 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
       placedPets: _pets,
       crossedCells: <CellCoord>{..._manualCrosses, ..._wrongCrosses},
     );
-    if (h == null) return;
+    if (h == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Сложный момент — попробуйте поставить крестик в одной из узких зон и проверьте снова.',
+            ),
+          ),
+        );
+      return;
+    }
     setState(() {
-      _hintTarget = h.target;
-      _hintIsPlace = h.isPlacePet;
-      _hintMsg = h.messageRu;
-      _hintEvidence = h.evidence;
+      _activeHint = HintSuggestion(
+        target: h.target,
+        kind: h.isWrongCross
+            ? HintKind.wrongCross
+            : (h.isPlacePet ? HintKind.placePet : HintKind.eliminateCross),
+        messageRu: h.messageRu,
+        highlightCells: h.evidence,
+      );
     });
   }
 
@@ -515,9 +526,24 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
                                             allCrosses.contains(coord);
                                         final isWrong =
                                             _wrongCrosses.contains(coord);
-                                        final isHintT = _hintTarget == coord;
-                                        final isHintE =
-                                            _hintEvidence.contains(coord);
+                                        final isHintT =
+                                            _activeHint?.target == coord;
+                                        final isHintE = _activeHint
+                                                ?.highlightCells
+                                                .contains(coord) ??
+                                            false;
+                                        final hintTargetColor =
+                                            switch (_activeHint?.kind) {
+                                              HintKind.placePet =>
+                                                const Color(0xFF1B8A4E),
+                                              HintKind.wrongCross =>
+                                                const Color(0xFFD97706),
+                                              _ => const Color(0xFFC62828),
+                                            };
+                                        final dimForHint =
+                                            _activeHint != null &&
+                                            !isHintT &&
+                                            !isHintE;
                                         final isNote = _notes.contains(coord) &&
                                             !hasPet &&
                                             !hasCross;
@@ -535,29 +561,43 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
                                                       AppColors.danger,
                                                       0.4,
                                                     )
-                                                  : color,
+                                                  : (dimForHint
+                                                        ? Color.lerp(
+                                                            color,
+                                                            const Color(
+                                                              0xFF5A403A,
+                                                            ),
+                                                            0.34,
+                                                          )
+                                                        : color),
                                               borderRadius:
                                                   BorderRadius.circular(6),
                                               border: isHintT
                                                   ? Border.all(
-                                                      color: _hintIsPlace
-                                                          ? const Color(
-                                                              0xFF1B8A4E,
-                                                            )
-                                                          : const Color(
-                                                              0xFFC62828,
-                                                            ),
-                                                      width: 3,
+                                                      color: Colors.white,
+                                                      width: 2.5,
                                                     )
                                                   : (isHintE
                                                         ? Border.all(
                                                             color: const Color(
                                                               0xFF3B241E,
                                                             ),
-                                                            width: 2.2,
+                                                            width: 2.4,
                                                           )
                                                         : null),
                                             ),
+                                            foregroundDecoration: isHintT
+                                                ? BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: hintTargetColor,
+                                                      width: 2.8,
+                                                    ),
+                                                  )
+                                                : null,
                                             child: hasPet
                                                 ? Padding(
                                                     padding:
@@ -606,47 +646,11 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
                           ),
                         ),
                       ),
-                      if (_hintMsg != null) ...<Widget>[
+                      if (_activeHint != null) ...<Widget>[
                         const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFFBF0),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: (_hintIsPlace
-                                      ? const Color(0xFF1B8A4E)
-                                      : const Color(0xFFC62828))
-                                  .withValues(alpha: 0.45),
-                            ),
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Icon(
-                                Icons.lightbulb_rounded,
-                                size: 18,
-                                color: _hintIsPlace
-                                    ? const Color(0xFF1B8A4E)
-                                    : const Color(0xFFC62828),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _hintMsg!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => setState(_clearHint),
-                                icon: const Icon(Icons.close_rounded, size: 18),
-                              ),
-                            ],
-                          ),
+                        HintCard(
+                          hint: _activeHint!,
+                          onClose: () => setState(_clearHint),
                         ),
                       ],
                       const SizedBox(height: 10),

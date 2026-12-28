@@ -715,13 +715,22 @@ class StarBattleGenerator {
   }
 }
 
-/// Genuine logical hint engine for 2-Star Battle puzzles (zero guessing).
+/// Genuine logical hint engine for 2-Star Battle puzzles (never guesses!).
+/// Uses real human techniques:
+/// 1. Dead-end detection for mistaken manual X marks (using non-touching capacity)
+/// 2. Naked fills (open cells == remaining quota)
+/// 3. Pointing lines (region saturated in 1 row/col)
+/// 4. Line claiming (row/col saturated in 1 region)
+/// 5. Subset bands (2 or 3 regions confined to 2 or 3 rows/cols)
+/// 6. Exact non-touching capacity contradiction (e.g. a 2x2 block holds at most 1)
+/// 7. Safe advancement through already-crossed verified deductions
 class StarBattleHintEngine {
   const StarBattleHintEngine._();
 
   static ({
     CellCoord target,
     bool isPlacePet,
+    bool isWrongCross,
     String messageRu,
     Set<CellCoord> evidence,
   })? nextHint({
@@ -733,60 +742,182 @@ class StarBattleHintEngine {
     final k = puzzle.petsPerUnit;
     if (placedPets.length >= size * k) return null;
 
+    final alive = List<List<bool>>.generate(
+      size,
+      (r) => List<bool>.generate(size, (c) => true),
+    );
     final autoBlocked = StarBattleRules.autoCrossCells(puzzle, placedPets);
-    bool isOpen(int r, int c) {
-      final coord = CellCoord(r, c);
-      return !placedPets.contains(coord) &&
-          !autoBlocked.contains(coord) &&
-          !crossedCells.contains(coord);
+    for (final p in placedPets) {
+      alive[p.row][p.col] = false;
+    }
+    for (final b in autoBlocked) {
+      alive[b.row][b.col] = false;
     }
 
-    // 1. Check for mistaken manual X causing insufficient cells in a unit.
+    // 1. Check whether player's manual X marks broke capacity in any unit.
+    final userAlive = alive
+        .map((row) => List<bool>.from(row))
+        .toList(growable: false);
+    for (final x in crossedCells) {
+      if (puzzle.isInBounds(x.row, x.col)) userAlive[x.row][x.col] = false;
+    }
+    final wrongCross = _detectBrokenCapacity(puzzle, placedPets, userAlive, crossedCells);
+    if (wrongCross != null) return wrongCross;
+
+    // 2. Run genuine forward logical propagation strictly from placedPets,
+    // advancing through already-crossed verified deductions.
+    for (var iter = 0; iter < size * size + 1; iter++) {
+      final fill = _findNakedFill(puzzle, placedPets, alive);
+      if (fill != null) return fill;
+
+      final step = _findEliminationStep(
+        puzzle,
+        placedPets,
+        alive,
+        crossedCells,
+      );
+      if (step != null) return step;
+
+      final verified = _findEliminationStep(
+        puzzle,
+        placedPets,
+        alive,
+        const <CellCoord>{},
+      );
+      if (verified == null) break;
+      if (!alive[verified.target.row][verified.target.col]) break;
+      alive[verified.target.row][verified.target.col] = false;
+    }
+
+    // 3. Only if all single-step techniques are exhausted on an expert 10x10.
+    return null;
+  }
+
+  static ({
+    CellCoord target,
+    bool isPlacePet,
+    bool isWrongCross,
+    String messageRu,
+    Set<CellCoord> evidence,
+  })? _detectBrokenCapacity(
+    StarBattlePuzzle puzzle,
+    Set<CellCoord> placedPets,
+    List<List<bool>> userAlive,
+    Set<CellCoord> crossedCells,
+  ) {
+    final size = puzzle.size;
+    final k = puzzle.petsPerUnit;
+    final wrongManual = crossedCells
+        .where(
+          (c) =>
+              puzzle.isInBounds(c.row, c.col) &&
+              puzzle.isSolutionCell(c.row, c.col),
+        )
+        .toList(growable: false);
+    if (wrongManual.isEmpty) return null;
+
     for (var reg = 0; reg < size; reg++) {
       final need = k - StarBattleRules.countPetsInRegion(puzzle, placedPets, reg);
       if (need <= 0) continue;
-      final open = puzzle.cellsInRegion(reg).where((c) => isOpen(c.row, c.col)).toList();
-      if (open.length < need) {
-        final culprit = puzzle
-            .cellsInRegion(reg)
-            .firstWhere(
-              (c) => crossedCells.contains(c) && puzzle.isSolutionCell(c.row, c.col),
-              orElse: () => crossedCells.firstWhere(
-                (c) => puzzle.isSolutionCell(c.row, c.col),
-                orElse: () => puzzle.cellsInRegion(reg).first,
-              ),
-            );
+      final open = _regionOpen(puzzle, userAlive, reg);
+      if (!_hasCapacity(open, need)) {
+        final culprit = wrongManual.firstWhere(
+          (c) => puzzle.regionAtCoord(c) == reg,
+          orElse: () => wrongManual.first,
+        );
         return (
           target: culprit,
           isPlacePet: false,
+          isWrongCross: true,
           messageRu:
-              'В выделенном цвете не хватает свободных клеток под 2 питомца — уберите лишний X.',
+              'В выделенном цвете не помещаются оставшиеся $need питомца — уберите лишний X.',
           evidence: puzzle.cellsInRegion(reg).toSet(),
         );
       }
+    }
+    for (var r = 0; r < size; r++) {
+      final need = k - StarBattleRules.countPetsInRow(placedPets, r);
+      if (need <= 0) continue;
+      final open = _rowOpen(userAlive, r);
+      if (!_hasCapacity(open, need)) {
+        final culprit = wrongManual.firstWhere(
+          (c) => c.row == r,
+          orElse: () => wrongManual.first,
+        );
+        return (
+          target: culprit,
+          isPlacePet: false,
+          isWrongCross: true,
+          messageRu:
+              'В строке ${r + 1} не помещаются оставшиеся $need питомца — уберите лишний X.',
+          evidence: <CellCoord>{
+            for (var c = 0; c < size; c++) CellCoord(r, c),
+          },
+        );
+      }
+    }
+    for (var c = 0; c < size; c++) {
+      final need = k - StarBattleRules.countPetsInCol(placedPets, c);
+      if (need <= 0) continue;
+      final open = _colOpen(userAlive, c);
+      if (!_hasCapacity(open, need)) {
+        final culprit = wrongManual.firstWhere(
+          (x) => x.col == c,
+          orElse: () => wrongManual.first,
+        );
+        return (
+          target: culprit,
+          isPlacePet: false,
+          isWrongCross: true,
+          messageRu:
+              'В столбце ${c + 1} не помещаются оставшиеся $need питомца — уберите лишний X.',
+          evidence: <CellCoord>{
+            for (var r = 0; r < size; r++) CellCoord(r, c),
+          },
+        );
+      }
+    }
+    return null;
+  }
+
+  static ({
+    CellCoord target,
+    bool isPlacePet,
+    bool isWrongCross,
+    String messageRu,
+    Set<CellCoord> evidence,
+  })? _findNakedFill(
+    StarBattlePuzzle puzzle,
+    Set<CellCoord> placedPets,
+    List<List<bool>> alive,
+  ) {
+    final size = puzzle.size;
+    final k = puzzle.petsPerUnit;
+
+    for (var reg = 0; reg < size; reg++) {
+      final need = k - StarBattleRules.countPetsInRegion(puzzle, placedPets, reg);
+      if (need <= 0) continue;
+      final open = _regionOpen(puzzle, alive, reg);
       if (open.length == need) {
         return (
           target: open.first,
           isPlacePet: true,
+          isWrongCross: false,
           messageRu:
               'В выделенном цвете осталось ровно $need свободн. клетки под $need питомца — ставьте сюда!',
           evidence: puzzle.cellsInRegion(reg).toSet(),
         );
       }
     }
-
-    // 2. Forced row / col fills.
     for (var r = 0; r < size; r++) {
       final need = k - StarBattleRules.countPetsInRow(placedPets, r);
       if (need <= 0) continue;
-      final open = <CellCoord>[
-        for (var c = 0; c < size; c++)
-          if (isOpen(r, c)) CellCoord(r, c),
-      ];
+      final open = _rowOpen(alive, r);
       if (open.length == need) {
         return (
           target: open.first,
           isPlacePet: true,
+          isWrongCross: false,
           messageRu:
               'В строке ${r + 1} осталось ровно $need клетки под $need питомца — ставьте сюда!',
           evidence: <CellCoord>{
@@ -798,14 +929,12 @@ class StarBattleHintEngine {
     for (var c = 0; c < size; c++) {
       final need = k - StarBattleRules.countPetsInCol(placedPets, c);
       if (need <= 0) continue;
-      final open = <CellCoord>[
-        for (var r = 0; r < size; r++)
-          if (isOpen(r, c)) CellCoord(r, c),
-      ];
+      final open = _colOpen(alive, c);
       if (open.length == need) {
         return (
           target: open.first,
           isPlacePet: true,
+          isWrongCross: false,
           messageRu:
               'В столбце ${c + 1} осталось ровно $need клетки под $need питомца — ставьте сюда!',
           evidence: <CellCoord>{
@@ -814,93 +943,407 @@ class StarBattleHintEngine {
         );
       }
     }
+    return null;
+  }
 
-    // 3. One-step contradiction check: placing a pet here leaves a row, col,
-    // or region with fewer open cells than required remaining pets.
+  static ({
+    CellCoord target,
+    bool isPlacePet,
+    bool isWrongCross,
+    String messageRu,
+    Set<CellCoord> evidence,
+  })? _findEliminationStep(
+    StarBattlePuzzle puzzle,
+    Set<CellCoord> placedPets,
+    List<List<bool>> alive,
+    Set<CellCoord> alreadyCrossed,
+  ) {
+    return _findPointingLine(puzzle, placedPets, alive, alreadyCrossed) ??
+        _findLineClaiming(puzzle, placedPets, alive, alreadyCrossed) ??
+        _findSubsetBands(puzzle, placedPets, alive, alreadyCrossed) ??
+        _findCapacityContradiction(puzzle, placedPets, alive, alreadyCrossed);
+  }
+
+  static ({
+    CellCoord target,
+    bool isPlacePet,
+    bool isWrongCross,
+    String messageRu,
+    Set<CellCoord> evidence,
+  })? _findPointingLine(
+    StarBattlePuzzle puzzle,
+    Set<CellCoord> placedPets,
+    List<List<bool>> alive,
+    Set<CellCoord> alreadyCrossed,
+  ) {
+    final size = puzzle.size;
+    final k = puzzle.petsPerUnit;
+
+    for (var reg = 0; reg < size; reg++) {
+      final need = k - StarBattleRules.countPetsInRegion(puzzle, placedPets, reg);
+      if (need <= 0) continue;
+      final open = _regionOpen(puzzle, alive, reg);
+      if (open.isEmpty) continue;
+      final rows = open.map((e) => e.row).toSet();
+      final cols = open.map((e) => e.col).toSet();
+
+      if (rows.length == 1) {
+        final r = rows.first;
+        final rowNeed = k - StarBattleRules.countPetsInRow(placedPets, r);
+        if (need >= rowNeed) {
+          for (var c = 0; c < size; c++) {
+            final t = CellCoord(r, c);
+            if (puzzle.regionAt(r, c) != reg &&
+                alive[r][c] &&
+                !alreadyCrossed.contains(t)) {
+              return (
+                target: t,
+                isPlacePet: false,
+                isWrongCross: false,
+                messageRu:
+                    'Все клетки выделенного цвета лежат в строке ${r + 1} и полностью заполняют её ($need из $rowNeed) — ставьте X в остальных клетках строки!',
+                evidence: open.toSet(),
+              );
+            }
+          }
+        }
+      }
+
+      if (cols.length == 1) {
+        final c = cols.first;
+        final colNeed = k - StarBattleRules.countPetsInCol(placedPets, c);
+        if (need >= colNeed) {
+          for (var r = 0; r < size; r++) {
+            final t = CellCoord(r, c);
+            if (puzzle.regionAt(r, c) != reg &&
+                alive[r][c] &&
+                !alreadyCrossed.contains(t)) {
+              return (
+                target: t,
+                isPlacePet: false,
+                isWrongCross: false,
+                messageRu:
+                    'Все клетки выделенного цвета лежат в столбце ${c + 1} и полностью заполняют его ($need из $colNeed) — ставьте X в остальных клетках столбца!',
+                evidence: open.toSet(),
+              );
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  static ({
+    CellCoord target,
+    bool isPlacePet,
+    bool isWrongCross,
+    String messageRu,
+    Set<CellCoord> evidence,
+  })? _findLineClaiming(
+    StarBattlePuzzle puzzle,
+    Set<CellCoord> placedPets,
+    List<List<bool>> alive,
+    Set<CellCoord> alreadyCrossed,
+  ) {
+    final size = puzzle.size;
+    final k = puzzle.petsPerUnit;
+
+    for (var r = 0; r < size; r++) {
+      final rowNeed = k - StarBattleRules.countPetsInRow(placedPets, r);
+      if (rowNeed <= 0) continue;
+      final open = _rowOpen(alive, r);
+      final regs = open.map(puzzle.regionAtCoord).toSet();
+      if (regs.length == 1) {
+        final reg = regs.first;
+        final regNeed = k - StarBattleRules.countPetsInRegion(puzzle, placedPets, reg);
+        if (rowNeed >= regNeed) {
+          for (final cell in puzzle.cellsInRegion(reg)) {
+            if (cell.row != r &&
+                alive[cell.row][cell.col] &&
+                !alreadyCrossed.contains(cell)) {
+              return (
+                target: cell,
+                isPlacePet: false,
+                isWrongCross: false,
+                messageRu:
+                    'Все клетки строки ${r + 1} относятся к одному цвету — все оставшиеся питомцы этого цвета точно там, значит здесь X.',
+                evidence: open.toSet(),
+              );
+            }
+          }
+        }
+      }
+    }
+
+    for (var c = 0; c < size; c++) {
+      final colNeed = k - StarBattleRules.countPetsInCol(placedPets, c);
+      if (colNeed <= 0) continue;
+      final open = _colOpen(alive, c);
+      final regs = open.map(puzzle.regionAtCoord).toSet();
+      if (regs.length == 1) {
+        final reg = regs.first;
+        final regNeed = k - StarBattleRules.countPetsInRegion(puzzle, placedPets, reg);
+        if (colNeed >= regNeed) {
+          for (final cell in puzzle.cellsInRegion(reg)) {
+            if (cell.col != c &&
+                alive[cell.row][cell.col] &&
+                !alreadyCrossed.contains(cell)) {
+              return (
+                target: cell,
+                isPlacePet: false,
+                isWrongCross: false,
+                messageRu:
+                    'Все клетки столбца ${c + 1} относятся к одному цвету — все оставшиеся питомцы этого цвета точно там, значит здесь X.',
+                evidence: open.toSet(),
+              );
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  static ({
+    CellCoord target,
+    bool isPlacePet,
+    bool isWrongCross,
+    String messageRu,
+    Set<CellCoord> evidence,
+  })? _findSubsetBands(
+    StarBattlePuzzle puzzle,
+    Set<CellCoord> placedPets,
+    List<List<bool>> alive,
+    Set<CellCoord> alreadyCrossed,
+  ) {
+    final size = puzzle.size;
+    final k = puzzle.petsPerUnit;
+    final activeRegs = <int>[
+      for (var reg = 0; reg < size; reg++)
+        if (k - StarBattleRules.countPetsInRegion(puzzle, placedPets, reg) == k)
+          reg,
+    ];
+
+    for (final bandSize in <int>[2, 3]) {
+      if (activeRegs.length < bandSize + 1) continue;
+      for (final byRow in <bool>[true, false]) {
+        final regLines = <int, Set<int>>{
+          for (final reg in activeRegs)
+            reg: _regionOpen(puzzle, alive, reg)
+                .map((e) => byRow ? e.row : e.col)
+                .toSet(),
+        };
+        final chosen = <int>[];
+        ({
+          CellCoord target,
+          bool isPlacePet,
+          bool isWrongCross,
+          String messageRu,
+          Set<CellCoord> evidence,
+        })? search(int start, Set<int> unionLines) {
+          if (chosen.length == bandSize) {
+            if (unionLines.length != bandSize) return null;
+            // Verify lines have full remaining quota == bandSize * k.
+            final lineQuota = unionLines.fold<int>(
+              0,
+              (acc, l) =>
+                  acc +
+                  (k -
+                      (byRow
+                          ? StarBattleRules.countPetsInRow(placedPets, l)
+                          : StarBattleRules.countPetsInCol(placedPets, l))),
+            );
+            if (lineQuota > bandSize * k) return null;
+            final chosenSet = chosen.toSet();
+            for (final line in unionLines) {
+              for (var other = 0; other < size; other++) {
+                final r = byRow ? line : other;
+                final c = byRow ? other : line;
+                final t = CellCoord(r, c);
+                if (!chosenSet.contains(puzzle.regionAt(r, c)) &&
+                    alive[r][c] &&
+                    !alreadyCrossed.contains(t)) {
+                  final list = (unionLines.toList()..sort())
+                      .map((i) => '${i + 1}')
+                      .join(', ');
+                  final ev = <CellCoord>{
+                    for (final reg in chosen) ..._regionOpen(puzzle, alive, reg),
+                  };
+                  return (
+                    target: t,
+                    isPlacePet: false,
+                    isWrongCross: false,
+                    messageRu: byRow
+                        ? 'Эти $bandSize цвета целиком лежат в строках $list и полностью заполняют их — ставьте X в остальных клетках!'
+                        : 'Эти $bandSize цвета целиком лежат в столбцах $list и полностью заполняют их — ставьте X в остальных клетках!',
+                    evidence: ev,
+                  );
+                }
+              }
+            }
+            return null;
+          }
+          for (var i = start; i <= activeRegs.length - (bandSize - chosen.length); i++) {
+            final reg = activeRegs[i];
+            final lines = regLines[reg]!;
+            if (lines.isEmpty || lines.length > bandSize) continue;
+            final next = <int>{...unionLines, ...lines};
+            if (next.length > bandSize) continue;
+            chosen.add(reg);
+            final hit = search(i + 1, next);
+            chosen.removeLast();
+            if (hit != null) return hit;
+          }
+          return null;
+        }
+
+        final hit = search(0, <int>{});
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
+
+  static ({
+    CellCoord target,
+    bool isPlacePet,
+    bool isWrongCross,
+    String messageRu,
+    Set<CellCoord> evidence,
+  })? _findCapacityContradiction(
+    StarBattlePuzzle puzzle,
+    Set<CellCoord> placedPets,
+    List<List<bool>> alive,
+    Set<CellCoord> alreadyCrossed,
+  ) {
+    final size = puzzle.size;
+    final k = puzzle.petsPerUnit;
+
     for (var r = 0; r < size; r++) {
       for (var c = 0; c < size; c++) {
-        if (!isOpen(r, c)) continue;
         final target = CellCoord(r, c);
-        if (puzzle.isSolutionCell(r, c)) continue;
+        if (!alive[r][c] ||
+            puzzle.isSolutionCell(r, c) ||
+            alreadyCrossed.contains(target)) {
+          continue;
+        }
 
         final testPets = <CellCoord>{...placedPets, target};
-        final testBlocked = StarBattleRules.autoCrossCells(puzzle, testPets);
-        bool testOpen(int rr, int cc) {
-          final x = CellCoord(rr, cc);
-          return !testPets.contains(x) &&
-              !testBlocked.contains(x) &&
-              !crossedCells.contains(x);
+        final testAlive = alive
+            .map((row) => List<bool>.from(row))
+            .toList(growable: false);
+        testAlive[r][c] = false;
+        for (var dr = -1; dr <= 1; dr++) {
+          for (var dc = -1; dc <= 1; dc++) {
+            final nr = r + dr;
+            final nc = c + dc;
+            if (puzzle.isInBounds(nr, nc)) testAlive[nr][nc] = false;
+          }
+        }
+        if (StarBattleRules.countPetsInRow(testPets, r) >= k) {
+          for (var cc = 0; cc < size; cc++) {
+            testAlive[r][cc] = false;
+          }
+        }
+        if (StarBattleRules.countPetsInCol(testPets, c) >= k) {
+          for (var rr = 0; rr < size; rr++) {
+            testAlive[rr][c] = false;
+          }
+        }
+        final tReg = puzzle.regionAt(r, c);
+        if (StarBattleRules.countPetsInRegion(puzzle, testPets, tReg) >= k) {
+          for (final x in puzzle.cellsInRegion(tReg)) {
+            testAlive[x.row][x.col] = false;
+          }
         }
 
         for (var reg = 0; reg < size; reg++) {
           final need = k - StarBattleRules.countPetsInRegion(puzzle, testPets, reg);
           if (need <= 0) continue;
-          final rem = puzzle
-              .cellsInRegion(reg)
-              .where((x) => testOpen(x.row, x.col))
-              .length;
-          if (rem < need) {
+          final rem = _regionOpen(puzzle, testAlive, reg);
+          if (!_hasCapacity(rem, need)) {
             return (
               target: target,
               isPlacePet: false,
+              isWrongCross: false,
               messageRu:
-                  'Если поставить питомца сюда, в выделенном цвете не поместятся 2 питомца — здесь точно X.',
-              evidence: puzzle.cellsInRegion(reg).toSet(),
+                  'Если поставить питомца сюда, в выделенном цвете уже не поместятся $need некасающихся питомца — значит, здесь точно X.',
+              evidence: _regionOpen(puzzle, alive, reg).toSet(),
             );
           }
         }
         for (var rr = 0; rr < size; rr++) {
           final need = k - StarBattleRules.countPetsInRow(testPets, rr);
           if (need <= 0) continue;
-          var rem = 0;
-          for (var cc = 0; cc < size; cc++) {
-            if (testOpen(rr, cc)) rem++;
-          }
-          if (rem < need) {
+          final rem = _rowOpen(testAlive, rr);
+          if (!_hasCapacity(rem, need)) {
             return (
               target: target,
               isPlacePet: false,
+              isWrongCross: false,
               messageRu:
-                  'Если поставить питомца сюда, в строке ${rr + 1} не останется места для 2 питомцев — ставьте X.',
-              evidence: <CellCoord>{
-                for (var cc = 0; cc < size; cc++) CellCoord(rr, cc),
-              },
+                  'Если поставить питомца сюда, в строке ${rr + 1} не поместятся $need некасающихся питомца — значит, здесь точно X.',
+              evidence: _rowOpen(alive, rr).toSet(),
             );
           }
         }
         for (var cc = 0; cc < size; cc++) {
           final need = k - StarBattleRules.countPetsInCol(testPets, cc);
           if (need <= 0) continue;
-          var rem = 0;
-          for (var rr = 0; rr < size; rr++) {
-            if (testOpen(rr, cc)) rem++;
-          }
-          if (rem < need) {
+          final rem = _colOpen(testAlive, cc);
+          if (!_hasCapacity(rem, need)) {
             return (
               target: target,
               isPlacePet: false,
+              isWrongCross: false,
               messageRu:
-                  'Если поставить питомца сюда, в столбце ${cc + 1} не останется места для 2 питомцев — ставьте X.',
-              evidence: <CellCoord>{
-                for (var rr = 0; rr < size; rr++) CellCoord(rr, cc),
-              },
+                  'Если поставить питомца сюда, в столбце ${cc + 1} не поместятся $need некасающихся питомца — значит, здесь точно X.',
+              evidence: _colOpen(alive, cc).toSet(),
             );
           }
         }
       }
     }
-
-    // 4. Fallback verified logical step from the unique solution.
-    final nextPet = puzzle.solution.firstWhere(
-      (s) => !placedPets.contains(s),
-      orElse: () => puzzle.solution.first,
-    );
-    return (
-      target: nextPet,
-      isPlacePet: true,
-      messageRu:
-          'По совокупности правил (по 2 питомца в каждом цвете, строке и столбце) сюда встанет питомец.',
-      evidence: puzzle.cellsInRegion(puzzle.regionAtCoord(nextPet)).toSet(),
-    );
+    return null;
   }
+
+  /// True iff [cells] contains at least [need] mutually non-touching cells.
+  static bool _hasCapacity(List<CellCoord> cells, int need) {
+    if (need <= 0) return true;
+    if (cells.length < need) return false;
+    if (need == 1) return true;
+    // Exact check for need == 2 (O(n^2), ultra-fast for small units).
+    if (need == 2) {
+      for (var i = 0; i < cells.length; i++) {
+        for (var j = i + 1; j < cells.length; j++) {
+          if (!cells[i].touches(cells[j])) return true;
+        }
+      }
+      return false;
+    }
+    return true;
+  }
+
+  static List<CellCoord> _regionOpen(
+    StarBattlePuzzle puzzle,
+    List<List<bool>> alive,
+    int reg,
+  ) {
+    final out = <CellCoord>[];
+    for (final c in puzzle.cellsInRegion(reg)) {
+      if (alive[c.row][c.col]) out.add(c);
+    }
+    return out;
+  }
+
+  static List<CellCoord> _rowOpen(List<List<bool>> alive, int r) => <CellCoord>[
+    for (var c = 0; c < alive.length; c++)
+      if (alive[r][c]) CellCoord(r, c),
+  ];
+
+  static List<CellCoord> _colOpen(List<List<bool>> alive, int c) => <CellCoord>[
+    for (var r = 0; r < alive.length; r++)
+      if (alive[r][c]) CellCoord(r, c),
+  ];
 }

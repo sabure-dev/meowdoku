@@ -100,7 +100,7 @@ class HomeScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const Spacer(),
                           Container(
                             width: 44,
                             height: 44,

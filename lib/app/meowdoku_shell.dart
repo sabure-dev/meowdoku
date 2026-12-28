@@ -35,14 +35,12 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     with WidgetsBindingObserver {
   final AppSettingsController _settings = AppSettingsController();
   final FeedbackService _feedback = FeedbackService();
-  final PuzzleGenerator _generator = PuzzleGenerator();
   final Random _random = Random();
 
   List<Puzzle> _levels = const <Puzzle>[];
   MultiplayerRepository _mpRepo = LocalDemoMultiplayerRepository();
   bool _loading = true;
   bool _directLaunchActive = false;
-  int _randomCounter = 1;
 
   @override
   void initState() {
@@ -113,17 +111,6 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     return idx >= 0 ? idx : 0;
   }
 
-  Puzzle _generateRandomPuzzle() {
-    final sizes = <int>[6, 7, 8, 9];
-    final size = sizes[_random.nextInt(sizes.length)];
-    return _generator.generate(
-      id: _randomCounter++,
-      size: size,
-      allowSingleCell: false,
-      requireLogical: true,
-    );
-  }
-
   void _openLevel(BuildContext navContext, int index) {
     final clamped = index.clamp(0, _levels.length - 1);
     _settings.setLastLevelId(_levels[clamped].id);
@@ -160,18 +147,18 @@ class _MeowdokuShellState extends State<MeowdokuShell>
   }
 
   void _openRandom(BuildContext navContext) {
-    final first = _generateRandomPuzzle();
-    Navigator.of(navContext).push(
-      MaterialPageRoute<void>(
-        builder: (_) => GameScreen(
-          initialPuzzle: first,
-          isRandomMode: true,
-          onGenerateNextRandom: _generateRandomPuzzle,
-          settings: _settings,
-          feedback: _feedback,
-        ),
-      ),
-    );
+    if (_levels.isEmpty) return;
+    // Pick a real uncompleted level from the 1,000-level campaign catalog
+    // (or any level if all 1,000 are done) so its real #ID is displayed and
+    // beating it counts directly toward campaign progress!
+    final uncompletedIndices = <int>[
+      for (var i = 0; i < _levels.length; i++)
+        if (!_settings.isLevelCompleted(_levels[i].id)) i,
+    ];
+    final pickedIndex = uncompletedIndices.isNotEmpty
+        ? uncompletedIndices[_random.nextInt(uncompletedIndices.length)]
+        : _random.nextInt(_levels.length);
+    _openLevel(navContext, pickedIndex);
   }
 
   void _openDaily(BuildContext navContext) {
