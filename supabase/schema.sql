@@ -1,5 +1,5 @@
 -- Meowdoku Supabase Schema (Friends, Co-op/Versus Rooms, Leaderboard)
--- Run in Supabase SQL Editor. Enable Anonymous Sign-ins in Authentication -> Providers.
+-- Enable Anonymous Sign-ins in Authentication -> Providers.
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
@@ -13,6 +13,8 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+create index if not exists idx_profiles_score on public.profiles (total_score desc);
+
 create table if not exists public.friendships (
   user_id uuid not null references public.profiles (id) on delete cascade,
   friend_id uuid not null references public.profiles (id) on delete cascade,
@@ -20,6 +22,8 @@ create table if not exists public.friendships (
   primary key (user_id, friend_id),
   check (user_id <> friend_id)
 );
+
+create index if not exists idx_friendships_friend on public.friendships (friend_id);
 
 create table if not exists public.rooms (
   code text primary key,
@@ -30,6 +34,9 @@ create table if not exists public.rooms (
   winner_id uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_rooms_host on public.rooms (host_id);
+create index if not exists idx_rooms_winner on public.rooms (winner_id);
 
 create table if not exists public.room_players (
   room_code text not null references public.rooms (code) on delete cascade,
@@ -45,42 +52,107 @@ create table if not exists public.room_players (
   primary key (room_code, user_id)
 );
 
+create index if not exists idx_room_players_user on public.room_players (user_id);
+
+-- Explicit Data API grants
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert on public.friendships to authenticated;
+grant select, insert, update on public.rooms to authenticated;
+grant select, insert, update on public.room_players to authenticated;
+
 -- Enable Row Level Security
 alter table public.profiles enable row level security;
 alter table public.friendships enable row level security;
 alter table public.rooms enable row level security;
 alter table public.room_players enable row level security;
 
--- Profiles: anyone signed in can view leaderboard/lookup by friend code; edit own
+-- Profiles policies
+drop policy if exists "profiles_select_all" on public.profiles;
 create policy "profiles_select_all" on public.profiles
   for select to authenticated using (true);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
-  for insert to authenticated with check (auth.uid() = id);
+  for insert to authenticated
+  with check ((select auth.uid()) = id);
+
+drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
-  for update to authenticated using (auth.uid() = id);
+  for update to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
--- Friendships: view own, insert own symmetric links
+-- Friendships policies
+drop policy if exists "friendships_select_own" on public.friendships;
 create policy "friendships_select_own" on public.friendships
-  for select to authenticated using (auth.uid() = user_id or auth.uid() = friend_id);
-create policy "friendships_insert_own" on public.friendships
-  for insert to authenticated with check (auth.uid() = user_id);
+  for select to authenticated
+  using ((select auth.uid()) = user_id or (select auth.uid()) = friend_id);
 
--- Rooms: authenticated players can read, create, and update rooms they joined
+drop policy if exists "friendships_insert_own" on public.friendships;
+create policy "friendships_insert_own" on public.friendships
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+-- Rooms policies (only host or participants may update room status/winner)
+drop policy if exists "rooms_select_all" on public.rooms;
 create policy "rooms_select_all" on public.rooms
   for select to authenticated using (true);
-create policy "rooms_insert_host" on public.rooms
-  for insert to authenticated with check (auth.uid() = host_id);
-create policy "rooms_update_all" on public.rooms
-  for update to authenticated using (true);
 
--- Room players: view room participants, upsert own progress
+drop policy if exists "rooms_insert_host" on public.rooms;
+create policy "rooms_insert_host" on public.rooms
+  for insert to authenticated
+  with check ((select auth.uid()) = host_id);
+
+drop policy if exists "rooms_update_all" on public.rooms;
+drop policy if exists "rooms_update_participants" on public.rooms;
+create policy "rooms_update_participants" on public.rooms
+  for update to authenticated
+  using (
+    (select auth.uid()) = host_id
+    or exists (
+      select 1 from public.room_players rp
+      where rp.room_code = rooms.code
+        and rp.user_id = (select auth.uid())
+    )
+  )
+  with check (
+    (select auth.uid()) = host_id
+    or exists (
+      select 1 from public.room_players rp
+      where rp.room_code = rooms.code
+        and rp.user_id = (select auth.uid())
+    )
+  );
+
+-- Room players policies
+drop policy if exists "room_players_select_all" on public.room_players;
 create policy "room_players_select_all" on public.room_players
   for select to authenticated using (true);
-create policy "room_players_insert_own" on public.room_players
-  for insert to authenticated with check (auth.uid() = user_id);
-create policy "room_players_update_own" on public.room_players
-  for update to authenticated using (auth.uid() = user_id);
 
--- Enable Realtime replication
-alter publication supabase_realtime add table public.rooms;
-alter publication supabase_realtime add table public.room_players;
+drop policy if exists "room_players_insert_own" on public.room_players;
+create policy "room_players_insert_own" on public.room_players
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "room_players_update_own" on public.room_players;
+create policy "room_players_update_own" on public.room_players
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+-- Enable Realtime replication safely (idempotent)
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'rooms'
+  ) then
+    alter publication supabase_realtime add table public.rooms;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'room_players'
+  ) then
+    alter publication supabase_realtime add table public.room_players;
+  end if;
+end $$;

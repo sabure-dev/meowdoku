@@ -17,3 +17,4 @@
 
 ## Заметки из ревью
 - **M6 (2026-12-28)**: `flutter analyze` (0 замечаний), `flutter test` (39/39), `flutter build web` зелёные.
+- **Supabase Live (2026-12-28)**: создан проект `meowdoku` (`csankeglfgcgqpinhaas`, `eu-north-1`), применена усиленная схема `supabase/schema.sql` (RLS с `(select auth.uid())`, `USING`+`WITH CHECK`, explicit `GRANT`, индексы, Realtime), security advisor — **0 замечаний**. Web-сборка пересобрана с живым URL и publishable key. Осталось включить Anonymous Sign-Ins в панели Supabase.
