@@ -31,7 +31,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Meowdoku'), findsOneWidget);
     expect(find.text('Играть'), findsOneWidget);

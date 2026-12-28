@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
-import '../../core/pets/pet_media_widgets.dart';
+import '../../core/pets/animated_pet_head.dart';
 import '../pets/pet_collection_sheet.dart';
 import '../profile/avatar_frame.dart';
 import '../profile/profile_sheet.dart';
@@ -125,7 +125,11 @@ class HomeScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(32),
                                 boxShadow: AppTheme.softShadow,
                               ),
-                              child: PetHeadWidget(skin: skin, size: 96),
+                              child: AnimatedPetHead(
+                                skin: skin,
+                                size: 96,
+                                seed: 1,
+                              ),
                             ),
                             Positioned(
                               right: -4,

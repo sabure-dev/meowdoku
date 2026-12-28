@@ -1,36 +1,71 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Ears outer (dark charcoal) -->
-  <path d="M16 42 L18 14 C18.5 10 23 9 26 12 L42 26 Z" fill="#2E2A32" stroke="#2E2A32" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M84 42 L82 14 C81.5 10 77 9 74 12 L58 26 Z" fill="#2E2A32" stroke="#2E2A32" stroke-width="4" stroke-linejoin="round"/>
-  <!-- Inner ears (soft pink) -->
-  <path d="M23 35 L24 19 L36 29 Z" fill="#F29CB0"/>
-  <path d="M77 35 L76 19 L64 29 Z" fill="#F29CB0"/>
-  <!-- Face base (cream white) -->
-  <path d="M14 55 C14 33 29 22 50 22 C71 22 86 33 86 55 C86 75 72 86 50 86 C28 86 14 75 14 55 Z" fill="#FFFDFB"/>
-  <!-- Tuxedo dark fur cap & cheeks -->
-  <path d="M14 55 C14 33 29 22 50 22 C71 22 86 33 86 55 C86 59 85.4 62.5 84.3 65.5 C79 62 72 58 68 53 C64 46 58 34 50 28 C42 34 36 46 32 53 C28 58 21 62 15.7 65.5 C14.6 62.5 14 59 14 55 Z" fill="#322D37"/>
-  <!-- White blaze on forehead -->
-  <path d="M50 27 L41 55 C41 62 59 62 59 55 Z" fill="#FFFDFB"/>
-  <!-- Big glossy eyes -->
-  <circle cx="35" cy="52" r="9.5" fill="#FFFDFB"/>
-  <circle cx="65" cy="52" r="9.5" fill="#FFFDFB"/>
-  <circle cx="36" cy="52.5" r="5.6" fill="#231E26"/>
-  <circle cx="64" cy="52.5" r="5.6" fill="#231E26"/>
-  <circle cx="38" cy="50" r="2.2" fill="#FFFFFF"/>
-  <circle cx="66" cy="50" r="2.2" fill="#FFFFFF"/>
-  <circle cx="34.2" cy="55" r="1.1" fill="#FFFFFF"/>
-  <circle cx="62.2" cy="55" r="1.1" fill="#FFFFFF"/>
-  <!-- Rosy cheeks -->
-  <ellipse cx="26" cy="66" rx="5.5" ry="3.2" fill="#F6B2C1" opacity="0.75"/>
-  <ellipse cx="74" cy="66" rx="5.5" ry="3.2" fill="#F6B2C1" opacity="0.75"/>
-  <!-- Tiny nose -->
-  <path d="M46 61.5 Q50 59.5 54 61.5 Q50 67.5 46 61.5 Z" fill="#E9869A"/>
-  <!-- Cute mouth -->
-  <path d="M50 66 Q46 72 41.5 69.5" fill="none" stroke="#5A4541" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M50 66 Q54 72 58.5 69.5" fill="none" stroke="#5A4541" stroke-width="2.6" stroke-linecap="round"/>
-  <!-- Whiskers -->
-  <path d="M21 63 L9 61 M21 68 L9 70" stroke="#7A625C" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
-  <path d="M79 63 L91 61 M79 68 L91 70" stroke="#7A625C" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
-  <!-- Chin shadow -->
-  <path d="M36 81 Q50 85 64 81" fill="none" stroke="#E8DDD6" stroke-width="2.2" stroke-linecap="round"/>
+  <defs>
+    <radialGradient id="furDark" cx="50%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#4A4252"/>
+      <stop offset="100%" stop-color="#27222D"/>
+    </radialGradient>
+    <radialGradient id="furCream" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F6ECE5"/>
+    </radialGradient>
+    <linearGradient id="earPink" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFBACB"/>
+      <stop offset="100%" stop-color="#F28FA8"/>
+    </linearGradient>
+    <radialGradient id="cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF9FB5" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#FF9FB5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Soft rounded ears -->
+  <path d="M15 47 C12 31 15 16 20 13 C25 10 35 19 42 29 Z" fill="url(#furDark)" stroke="#231E28" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M85 47 C88 31 85 16 80 13 C75 10 65 19 58 29 Z" fill="url(#furDark)" stroke="#231E28" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Fluffy inner ears -->
+  <path d="M21 40 C19 29 21 20 24 19 C27 18 33 24 37 31 Z" fill="url(#earPink)"/>
+  <path d="M79 40 C81 29 79 20 76 19 C73 18 67 24 63 31 Z" fill="url(#earPink)"/>
+  <!-- Tiny ear fluff tufts -->
+  <path d="M22 36 Q26 32 29 36" fill="none" stroke="#FFF4F0" stroke-width="2" stroke-linecap="round"/>
+  <path d="M78 36 Q74 32 71 36" fill="none" stroke="#FFF4F0" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Chubby round head with soft cheek tufts -->
+  <path d="M12 58 C12 34 28 22 50 22 C72 22 88 34 88 58 C88 61 91 63 87 67 C85 78 71 89 50 89 C29 89 15 78 13 67 C9 63 12 61 12 58 Z" fill="url(#furCream)" stroke="#D9CBC1" stroke-width="2"/>
+
+  <!-- Velvet tuxedo cap & soft side patches -->
+  <path d="M12.5 58 C12.5 34 28 22 50 22 C72 22 87.5 34 87.5 58 C87.5 62 85.5 66 83 68 C78 63 72 58 68 51 C63 42 57 34 50 31 C43 34 37 42 32 51 C28 58 22 63 17 68 C14.5 66 12.5 62 12.5 58 Z" fill="url(#furDark)"/>
+  <!-- Forehead soft shine -->
+  <path d="M35 28 Q50 23 65 28" fill="none" stroke="#756A80" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Cute white blaze up the middle -->
+  <path d="M50 29 C46 39 40 49 38 59 C40 66 60 66 62 59 C60 49 54 39 50 29 Z" fill="#FFFFFF"/>
+
+  <!-- Giant kawaii sparkling eyes -->
+  <circle cx="33.5" cy="54" r="10.2" fill="#FFFFFF"/>
+  <circle cx="66.5" cy="54" r="10.2" fill="#FFFFFF"/>
+  <circle cx="34.5" cy="54.8" r="6.8" fill="#231D29"/>
+  <circle cx="65.5" cy="54.8" r="6.8" fill="#231D29"/>
+  <!-- Deep eye warmth -->
+  <circle cx="34.5" cy="57.2" r="4.2" fill="#493954" opacity="0.7"/>
+  <circle cx="65.5" cy="57.2" r="4.2" fill="#493954" opacity="0.7"/>
+  <!-- Dual starlight sparkles -->
+  <circle cx="37.2" cy="51.4" r="2.7" fill="#FFFFFF"/>
+  <circle cx="68.2" cy="51.4" r="2.7" fill="#FFFFFF"/>
+  <circle cx="32.2" cy="57.8" r="1.4" fill="#FFFFFF"/>
+  <circle cx="63.2" cy="57.8" r="1.4" fill="#FFFFFF"/>
+
+  <!-- Rosy blush cheeks -->
+  <ellipse cx="23.5" cy="68" rx="8.5" ry="5.5" fill="url(#cheek)"/>
+  <ellipse cx="76.5" cy="68" rx="8.5" ry="5.5" fill="url(#cheek)"/>
+  <circle cx="21" cy="66.8" r="1.1" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="79" cy="66.8" r="1.1" fill="#FFFFFF" opacity="0.6"/>
+
+  <!-- Little heart nose -->
+  <path d="M46 63.5 C46 61.5 50 61.5 50 63.5 C50 61.5 54 61.5 54 63.5 C54 66 50 68.5 50 68.5 C50 68.5 46 66 46 63.5 Z" fill="#F2859F"/>
+  <!-- Sweet tiny 'w' mouth -->
+  <path d="M50 68.5 Q46.2 74.8 41.2 71.4" fill="none" stroke="#5A4240" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M50 68.5 Q53.8 74.8 58.8 71.4" fill="none" stroke="#5A4240" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- Soft curved whiskers -->
+  <path d="M18 65 Q11 63 6 64 M18 70 Q11 71 6 73" stroke="#856C66" stroke-width="1.9" stroke-linecap="round" opacity="0.55"/>
+  <path d="M82 65 Q89 63 94 64 M82 70 Q89 71 94 73" stroke="#856C66" stroke-width="1.9" stroke-linecap="round" opacity="0.55"/>
 </svg>

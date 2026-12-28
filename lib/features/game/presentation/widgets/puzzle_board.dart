@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/app_color_theme.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../core/pets/pet_media_widgets.dart';
+import '../../../../core/pets/animated_pet_head.dart';
 import '../../../../core/pets/pet_skin.dart';
 import '../../domain/domain.dart';
 import 'cell_burst_painter.dart';
@@ -402,7 +402,10 @@ class _BoardTile extends StatelessWidget {
               curve: Curves.elasticOut,
               builder: (context, s, child) =>
                   Transform.scale(scale: s, child: child),
-              child: PetHeadWidget(skin: skin),
+              child: AnimatedPetHead(
+                skin: skin,
+                seed: coord.row * 13 + coord.col * 7,
+              ),
             ),
           ),
           if (burstId > 0)

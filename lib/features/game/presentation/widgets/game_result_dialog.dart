@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/pets/animated_pet_head.dart';
 import '../../../../core/pets/pet_media_widgets.dart';
 import '../../../../core/pets/pet_skin.dart';
 
@@ -33,7 +34,12 @@ class VictoryDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            PetHeadWidget(skin: skin, size: 72),
+            AnimatedPetHead(
+              skin: skin,
+              size: 76,
+              seed: 2,
+              enablePoke: true,
+            ),
             const SizedBox(height: 12),
             Text(
               'Уровень $level пройден!',

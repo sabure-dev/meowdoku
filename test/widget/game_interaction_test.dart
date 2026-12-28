@@ -55,7 +55,7 @@ void main() {
     await tester.tapAt(centerOf(0, 1));
     await tester.pump(const Duration(milliseconds: 80));
     await tester.tapAt(centerOf(0, 1));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byKey(const ValueKey<String>('pet')), findsOneWidget);
     // Score counter increased from 0.
