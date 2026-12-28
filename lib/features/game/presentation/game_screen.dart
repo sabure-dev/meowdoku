@@ -1,19 +1,21 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_theme.dart';
 import '../../../core/pets/pet_skin.dart';
 import '../../levels/level_repository.dart';
 import '../domain/domain.dart';
+import '../state/game_controller.dart';
+import 'widgets/game_result_dialog.dart';
 import 'widgets/game_top_bar.dart';
+import 'widgets/game_toolbar.dart';
 import 'widgets/lives_pill.dart';
 import 'widgets/puzzle_board.dart';
 import 'widgets/rules_banner.dart';
 
-/// Main game screen rendering the cozy Meowdoku board layout.
-///
-/// In M2 this screen showcases the visual design with a live level preview
-/// switcher (5x5..9x9); full tap/double-tap/swipe gameplay lands in M3.
+/// Main interactive game screen for Meowdoku.
 class GameScreen extends StatefulWidget {
   const GameScreen({
     super.key,
@@ -33,8 +35,11 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   List<Puzzle> _levels = const <Puzzle>[];
   int _index = 0;
-  bool _showSampleMark = true;
+  GameController? _controller;
+  GameStatus _lastStatus = GameStatus.playing;
+  Timer? _errorClearTimer;
   bool _loading = true;
+  bool _dialogOpen = false;
   String? _error;
 
   @override
@@ -42,21 +47,36 @@ class _GameScreenState extends State<GameScreen> {
     super.initState();
     if (widget.initialPuzzle != null) {
       _levels = <Puzzle>[widget.initialPuzzle!];
+      _attachController(widget.initialPuzzle!);
       _loading = false;
     } else {
       _loadLevels();
     }
   }
 
+  @override
+  void dispose() {
+    _errorClearTimer?.cancel();
+    _controller?.removeListener(_onControllerChanged);
+    _controller?.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadLevels() async {
     try {
       final loaded = await widget.repository.loadCampaign();
       if (!mounted) return;
-      // Default to level 41 (first 9x9) so M2 preview mirrors the reference.
-      final defaultIndex = loaded.indexWhere((p) => p.size == 9);
+      if (loaded.isEmpty) {
+        setState(() {
+          _error = 'Нет доступных уровней';
+          _loading = false;
+        });
+        return;
+      }
       setState(() {
         _levels = loaded;
-        _index = defaultIndex >= 0 ? defaultIndex : 0;
+        _index = 0;
+        _attachController(loaded.first);
         _loading = false;
       });
     } catch (e) {
@@ -68,22 +88,97 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  void _stepLevel(int delta) {
-    if (_levels.isEmpty) return;
-    setState(() {
-      _index = (_index + delta + _levels.length) % _levels.length;
-    });
+  void _attachController(Puzzle puzzle) {
+    _controller?.removeListener(_onControllerChanged);
+    _controller?.dispose();
+    final ctrl = GameController(puzzle: puzzle);
+    ctrl.addListener(_onControllerChanged);
+    _controller = ctrl;
+    _lastStatus = ctrl.status;
   }
 
-  void _jumpToSize(int size) {
-    final target = _levels.indexWhere((p) => p.size == size);
-    if (target >= 0) {
-      setState(() => _index = target);
+  void _onControllerChanged() {
+    final ctrl = _controller;
+    if (ctrl == null) return;
+
+    if (ctrl.errorCell != null) {
+      HapticFeedback.heavyImpact();
+      _errorClearTimer?.cancel();
+      _errorClearTimer = Timer(const Duration(milliseconds: 650), () {
+        if (mounted) _controller?.clearErrorHighlight();
+      });
     }
+
+    if (ctrl.status != _lastStatus && !_dialogOpen) {
+      _lastStatus = ctrl.status;
+      if (ctrl.status == GameStatus.won) {
+        HapticFeedback.mediumImpact();
+        _showVictoryDialog(ctrl);
+      } else if (ctrl.status == GameStatus.lost) {
+        HapticFeedback.heavyImpact();
+        _showDefeatDialog(ctrl);
+      }
+    } else {
+      _lastStatus = ctrl.status;
+    }
+
+    if (mounted) setState(() {});
+  }
+
+  void _stepLevel(int delta) {
+    final ctrl = _controller;
+    if (_levels.isEmpty || ctrl == null) return;
+    _index = (_index + delta + _levels.length) % _levels.length;
+    ctrl.loadPuzzle(_levels[_index], resetScore: false);
+    _lastStatus = ctrl.status;
+  }
+
+  Future<void> _showVictoryDialog(GameController ctrl) async {
+    _dialogOpen = true;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => VictoryDialog(
+        level: ctrl.puzzle.id,
+        score: ctrl.score,
+        mistakes: ctrl.mistakes,
+        skin: widget.skin,
+        onNextLevel: () {
+          Navigator.of(dialogContext).pop();
+          _stepLevel(1);
+        },
+        onReplay: () {
+          Navigator.of(dialogContext).pop();
+          ctrl.restart();
+        },
+      ),
+    );
+    _dialogOpen = false;
+  }
+
+  Future<void> _showDefeatDialog(GameController ctrl) async {
+    _dialogOpen = true;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => DefeatDialog(
+        skin: widget.skin,
+        onContinue: () {
+          Navigator.of(dialogContext).pop();
+          ctrl.continueWithRefilledLives();
+        },
+        onRestart: () {
+          Navigator.of(dialogContext).pop();
+          ctrl.restart();
+        },
+      ),
+    );
+    _dialogOpen = false;
   }
 
   @override
   Widget build(BuildContext context) {
+    final ctrl = _controller;
     if (_loading) {
       return const Scaffold(
         body: Center(
@@ -91,7 +186,7 @@ class _GameScreenState extends State<GameScreen> {
         ),
       );
     }
-    if (_error != null || _levels.isEmpty) {
+    if (_error != null || ctrl == null) {
       return Scaffold(
         body: Center(
           child: Padding(
@@ -105,167 +200,80 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
-    final puzzle = _levels[_index];
-    final previewPets = _showSampleMark
-        ? <CellCoord>{puzzle.solutionCoords.first}
-        : <CellCoord>{};
-    final previewCrosses = _showSampleMark
-        ? PuzzleRules.autoCrossCells(puzzle, puzzle.solutionCoords.first)
-        : <CellCoord>{};
-
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      GameTopBar(
-                        level: puzzle.id,
-                        score: 575,
-                        onBack: () => _stepLevel(-1),
-                        onSettings: () {
-                          setState(() => _showSampleMark = !_showSampleMark);
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      LivesPill(lives: 3, skin: widget.skin),
-                      const SizedBox(height: 12),
-                      RulesBanner(skin: widget.skin),
-                      const SizedBox(height: 20),
-                      PuzzleBoard(
-                        puzzle: puzzle,
-                        pets: previewPets,
-                        crosses: previewCrosses,
-                        skin: widget.skin,
-                      ),
-                      const SizedBox(height: 20),
-                      _PreviewToolbar(
-                        currentSize: puzzle.size,
-                        showSample: _showSampleMark,
-                        onPrev: () => _stepLevel(-1),
-                        onNext: () => _stepLevel(1),
-                        onJump5: () => _jumpToSize(5),
-                        onJump9: () => _jumpToSize(9),
-                        onToggleSample: () {
-                          setState(() => _showSampleMark = !_showSampleMark);
-                        },
-                      ),
-                    ],
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  GameTopBar(
+                    level: ctrl.puzzle.id,
+                    score: ctrl.score,
+                    onBack: _levels.length > 1 ? () => _stepLevel(-1) : null,
+                    onSettings: _levels.length > 1 ? () => _stepLevel(1) : null,
                   ),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Temporary M2 preview controls to inspect 5x5 / 9x9 layout quickly.
-/// Replaced with real Undo / Clear / Hint controls in M3.
-class _PreviewToolbar extends StatelessWidget {
-  const _PreviewToolbar({
-    required this.currentSize,
-    required this.showSample,
-    required this.onPrev,
-    required this.onNext,
-    required this.onJump5,
-    required this.onJump9,
-    required this.onToggleSample,
-  });
-
-  final int currentSize;
-  final bool showSample;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-  final VoidCallback onJump5;
-  final VoidCallback onJump9;
-  final VoidCallback onToggleSample;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppTheme.subtleShadow,
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
-        children: <Widget>[
-          IconButton(
-            onPressed: onPrev,
-            tooltip: 'Предыдущий уровень',
-            icon: const Icon(Icons.chevron_left_rounded),
-            color: AppColors.iconPrimary,
-            visualDensity: VisualDensity.compact,
-          ),
-          _ChipButton(
-            label: '5×5',
-            selected: currentSize == 5,
-            onTap: onJump5,
-          ),
-          _ChipButton(
-            label: '9×9',
-            selected: currentSize == 9,
-            onTap: onJump9,
-          ),
-          _ChipButton(
-            label: showSample ? 'Пример: вкл' : 'Пример: выкл',
-            selected: showSample,
-            onTap: onToggleSample,
-          ),
-          IconButton(
-            onPressed: onNext,
-            tooltip: 'Следующий уровень',
-            icon: const Icon(Icons.chevron_right_rounded),
-            color: AppColors.iconPrimary,
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChipButton extends StatelessWidget {
-  const _ChipButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? const Color(0xFFEADCD2) : AppColors.surfaceSoft,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+                  const SizedBox(height: 14),
+                  LivesPill(
+                    lives: ctrl.softMode ? ctrl.maxLives : ctrl.lives,
+                    maxLives: ctrl.maxLives,
+                    skin: widget.skin,
+                  ),
+                  const SizedBox(height: 12),
+                  RulesBanner(skin: widget.skin),
+                  const SizedBox(height: 18),
+                  PuzzleBoard(
+                    puzzle: ctrl.puzzle,
+                    pets: ctrl.pets,
+                    crosses: ctrl.crosses,
+                    skin: widget.skin,
+                    errorCell: ctrl.errorCell,
+                    errorPulseId: ctrl.errorPulseId,
+                    conflictCells: ctrl.conflictCells,
+                    onSingleTap: ctrl.toggleCross,
+                    onDoubleTap: (coord, {required revertLastCrossToggle}) {
+                      HapticFeedback.lightImpact();
+                      ctrl.togglePet(
+                        coord,
+                        revertLastCrossToggle: revertLastCrossToggle,
+                      );
+                    },
+                    onSwipeStart: ctrl.beginSwipe,
+                    onSwipeUpdate: ctrl.updateSwipe,
+                    onSwipeEnd: ctrl.endSwipe,
+                  ),
+                  const SizedBox(height: 16),
+                  GameToolbar(
+                    canUndo: ctrl.canUndo,
+                    canRedo: ctrl.canRedo,
+                    autoCrossEnabled: ctrl.autoCrossEnabled,
+                    softMode: ctrl.softMode,
+                    onUndo: ctrl.undo,
+                    onRedo: ctrl.redo,
+                    onClearCrosses: ctrl.clearManualCrosses,
+                    onRestart: ctrl.restart,
+                    onToggleAutoCross: () {
+                      ctrl.setAutoCrossEnabled(!ctrl.autoCrossEnabled);
+                    },
+                    onToggleSoftMode: () {
+                      ctrl.setSoftMode(!ctrl.softMode);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

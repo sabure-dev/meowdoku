@@ -1,0 +1,389 @@
+import 'package:flutter/foundation.dart';
+
+import '../domain/domain.dart';
+import 'cell_state.dart';
+
+/// Current lifecycle status of a single puzzle session.
+enum GameStatus { playing, won, lost }
+
+class _BoardSnapshot {
+  _BoardSnapshot({
+    required List<List<CellState>> grid,
+    required this.score,
+    required this.streak,
+  }) : grid = grid
+            .map((row) => List<CellState>.from(row, growable: false))
+            .toList(growable: false);
+
+  final List<List<CellState>> grid;
+  final int score;
+  final int streak;
+}
+
+/// Manages active game board state, gestures, auto-X, undo/redo, lives, score.
+class GameController extends ChangeNotifier {
+  GameController({
+    required Puzzle puzzle,
+    int initialScore = 0,
+    this._autoCrossEnabled = true,
+    this._softMode = false,
+    this.maxLives = 3,
+  }) : _puzzle = puzzle,
+       _score = initialScore,
+       _lives = maxLives,
+       _grid = _emptyGrid(puzzle.size);
+
+  final int maxLives;
+
+  Puzzle _puzzle;
+  List<List<CellState>> _grid;
+  bool _autoCrossEnabled;
+  bool _softMode;
+  int _lives;
+  int _score;
+  int _mistakes = 0;
+  int _streak = 0;
+  GameStatus _status = GameStatus.playing;
+  CellCoord? _errorCell;
+  int _errorPulseId = 0;
+  Set<CellCoord> _conflictCells = const <CellCoord>{};
+
+  final List<_BoardSnapshot> _undoStack = <_BoardSnapshot>[];
+  final List<_BoardSnapshot> _redoStack = <_BoardSnapshot>[];
+
+  // Active swipe gesture state.
+  bool _swipeActive = false;
+  bool _swipePaintCross = true;
+  bool _swipeChanged = false;
+  _BoardSnapshot? _swipeStartSnapshot;
+
+  Puzzle get puzzle => _puzzle;
+  bool get autoCrossEnabled => _autoCrossEnabled;
+  bool get softMode => _softMode;
+  int get lives => _lives;
+  int get score => _score;
+  int get mistakes => _mistakes;
+  int get streak => _streak;
+  GameStatus get status => _status;
+  CellCoord? get errorCell => _errorCell;
+  int get errorPulseId => _errorPulseId;
+  Set<CellCoord> get conflictCells => _conflictCells;
+  bool get canUndo => _undoStack.isNotEmpty;
+  bool get canRedo => _redoStack.isNotEmpty;
+
+  CellState cellAt(int row, int col) => _grid[row][col];
+
+  Set<CellCoord> get pets {
+    final result = <CellCoord>{};
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].hasPet) result.add(CellCoord(r, c));
+      }
+    }
+    return result;
+  }
+
+  Set<CellCoord> get crosses {
+    final result = <CellCoord>{};
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].showsCross) result.add(CellCoord(r, c));
+      }
+    }
+    return result;
+  }
+
+  Set<int> get completedRegions {
+    final result = <int>{};
+    for (final pet in pets) {
+      result.add(_puzzle.regionAtCoord(pet));
+    }
+    return result;
+  }
+
+  static List<List<CellState>> _emptyGrid(int size) {
+    return List<List<CellState>>.generate(
+      size,
+      (_) => List<CellState>.filled(size, const CellState()),
+    );
+  }
+
+  _BoardSnapshot _takeSnapshot() {
+    return _BoardSnapshot(grid: _grid, score: _score, streak: _streak);
+  }
+
+  void _pushUndo(_BoardSnapshot snapshot) {
+    _undoStack.add(snapshot);
+    _redoStack.clear();
+  }
+
+  /// Loads a new [puzzle], optionally preserving accumulated [score].
+  void loadPuzzle(Puzzle next, {bool resetScore = false}) {
+    _puzzle = next;
+    _grid = _emptyGrid(next.size);
+    _lives = maxLives;
+    if (resetScore) _score = 0;
+    _mistakes = 0;
+    _streak = 0;
+    _status = GameStatus.playing;
+    _errorCell = null;
+    _conflictCells = const <CellCoord>{};
+    _undoStack.clear();
+    _redoStack.clear();
+    _resetSwipeState();
+    notifyListeners();
+  }
+
+  /// Restarts the current puzzle with full lives.
+  void restart() {
+    loadPuzzle(_puzzle, resetScore: false);
+  }
+
+  /// Refills lives so player can keep going after losing all fish.
+  void continueWithRefilledLives() {
+    if (_status != GameStatus.lost) return;
+    _lives = maxLives;
+    _status = GameStatus.playing;
+    _errorCell = null;
+    notifyListeners();
+  }
+
+  /// Single tap handler: toggles a manual X on empty/manual-crossed cells.
+  /// Returns true when the cell state actually changed.
+  bool toggleCross(CellCoord coord) {
+    if (_status != GameStatus.playing) return false;
+    if (!_puzzle.isInBounds(coord.row, coord.col)) return false;
+    final cell = _grid[coord.row][coord.col];
+    if (cell.hasPet) return false;
+    if (cell.hasAutoCross && !cell.manualCross) return false;
+
+    _pushUndo(_takeSnapshot());
+    _grid[coord.row][coord.col] = cell.copyWith(
+      manualCross: !cell.manualCross,
+    );
+    _errorCell = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Double tap handler: places or removes a pet on [coord].
+  ///
+  /// When [revertLastCrossToggle] is true, collapses the preceding single-tap
+  /// X toggle on the same cell so double-tap feels snappy without leaving a
+  /// stray manual X underneath the pet.
+  void togglePet(CellCoord coord, {bool revertLastCrossToggle = false}) {
+    if (_status != GameStatus.playing) return;
+    if (!_puzzle.isInBounds(coord.row, coord.col)) return;
+
+    // Undo the immediate first tap's manual X flip if requested.
+    if (revertLastCrossToggle && _undoStack.isNotEmpty) {
+      final prev = _undoStack.removeLast();
+      _grid = prev.grid
+          .map((row) => List<CellState>.from(row, growable: false))
+          .toList(growable: false);
+      _score = prev.score;
+      _streak = prev.streak;
+    }
+
+    final cell = _grid[coord.row][coord.col];
+    if (cell.hasPet) {
+      _pushUndo(_takeSnapshot());
+      _grid[coord.row][coord.col] = cell.copyWith(hasPet: false);
+      if (_autoCrossEnabled) _applyAutoCrossDelta(coord, -1);
+      _errorCell = null;
+      _recomputeConflicts();
+      notifyListeners();
+      return;
+    }
+
+    // Strict mode: verify against unique solution immediately.
+    if (!_softMode && !_puzzle.isSolutionCell(coord.row, coord.col)) {
+      _mistakes++;
+      _streak = 0;
+      _lives = (_lives - 1).clamp(0, maxLives);
+      _errorCell = coord;
+      _errorPulseId++;
+      if (_lives == 0) _status = GameStatus.lost;
+      notifyListeners();
+      return;
+    }
+
+    _pushUndo(_takeSnapshot());
+    _grid[coord.row][coord.col] = cell.copyWith(hasPet: true);
+    if (_autoCrossEnabled) _applyAutoCrossDelta(coord, 1);
+    _errorCell = null;
+
+    if (!_softMode) {
+      _streak++;
+      _score += 10 + (_puzzle.size - 5).clamp(0, 5) * 2 + (_streak - 1) * 2;
+    }
+
+    _recomputeConflicts();
+    _checkWin();
+    notifyListeners();
+  }
+
+  /// Starts a swipe gesture to paint or erase manual X marks.
+  void beginSwipe(CellCoord start) {
+    if (_status != GameStatus.playing) return;
+    if (!_puzzle.isInBounds(start.row, start.col)) return;
+    final cell = _grid[start.row][start.col];
+    if (cell.hasPet) return;
+    if (cell.hasAutoCross && !cell.manualCross) return;
+
+    _swipeActive = true;
+    _swipePaintCross = !cell.manualCross;
+    _swipeChanged = false;
+    _swipeStartSnapshot = _takeSnapshot();
+    _applySwipeCell(start);
+  }
+
+  /// Continues an active swipe gesture over [coord].
+  void updateSwipe(CellCoord coord) {
+    if (!_swipeActive || _status != GameStatus.playing) return;
+    if (!_puzzle.isInBounds(coord.row, coord.col)) return;
+    _applySwipeCell(coord);
+  }
+
+  /// Ends the active swipe gesture, committing one Undo entry if changed.
+  void endSwipe() {
+    if (!_swipeActive) return;
+    if (_swipeChanged && _swipeStartSnapshot != null) {
+      _pushUndo(_swipeStartSnapshot!);
+    }
+    _resetSwipeState();
+    notifyListeners();
+  }
+
+  void _applySwipeCell(CellCoord coord) {
+    final cell = _grid[coord.row][coord.col];
+    if (cell.hasPet) return;
+    if (_swipePaintCross && cell.hasAutoCross && !cell.manualCross) return;
+    if (cell.manualCross == _swipePaintCross) return;
+
+    _grid[coord.row][coord.col] = cell.copyWith(manualCross: _swipePaintCross);
+    _swipeChanged = true;
+    _errorCell = null;
+    notifyListeners();
+  }
+
+  void _resetSwipeState() {
+    _swipeActive = false;
+    _swipeChanged = false;
+    _swipeStartSnapshot = null;
+  }
+
+  /// Clears all manual X marks while preserving placed pets and auto-X.
+  void clearManualCrosses() {
+    if (_status != GameStatus.playing) return;
+    var any = false;
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].manualCross) {
+          any = true;
+          break;
+        }
+      }
+      if (any) break;
+    }
+    if (!any) return;
+
+    _pushUndo(_takeSnapshot());
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].manualCross) {
+          _grid[r][c] = _grid[r][c].copyWith(manualCross: false);
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  void undo() {
+    if (_undoStack.isEmpty || _status != GameStatus.playing) return;
+    _redoStack.add(_takeSnapshot());
+    final prev = _undoStack.removeLast();
+    _grid = prev.grid;
+    _score = prev.score;
+    _streak = prev.streak;
+    _errorCell = null;
+    _recomputeConflicts();
+    notifyListeners();
+  }
+
+  void redo() {
+    if (_redoStack.isEmpty || _status != GameStatus.playing) return;
+    _undoStack.add(_takeSnapshot());
+    final next = _redoStack.removeLast();
+    _grid = next.grid;
+    _score = next.score;
+    _streak = next.streak;
+    _errorCell = null;
+    _recomputeConflicts();
+    _checkWin();
+    notifyListeners();
+  }
+
+  void setAutoCrossEnabled(bool enabled) {
+    if (_autoCrossEnabled == enabled) return;
+    _autoCrossEnabled = enabled;
+    _rebuildAutoCrosses();
+    notifyListeners();
+  }
+
+  void setSoftMode(bool enabled) {
+    if (_softMode == enabled) return;
+    _softMode = enabled;
+    _errorCell = null;
+    _recomputeConflicts();
+    notifyListeners();
+  }
+
+  void clearErrorHighlight() {
+    if (_errorCell == null) return;
+    _errorCell = null;
+    notifyListeners();
+  }
+
+  void _applyAutoCrossDelta(CellCoord pet, int delta) {
+    final targets = PuzzleRules.autoCrossCells(_puzzle, pet);
+    for (final t in targets) {
+      final cell = _grid[t.row][t.col];
+      final nextCount = (cell.autoCrossCount + delta).clamp(0, 99);
+      _grid[t.row][t.col] = cell.copyWith(autoCrossCount: nextCount);
+    }
+  }
+
+  void _rebuildAutoCrosses() {
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        _grid[r][c] = _grid[r][c].copyWith(autoCrossCount: 0);
+      }
+    }
+    if (!_autoCrossEnabled) return;
+    for (final pet in pets) {
+      _applyAutoCrossDelta(pet, 1);
+    }
+  }
+
+  void _recomputeConflicts() {
+    if (!_softMode) {
+      _conflictCells = const <CellCoord>{};
+      return;
+    }
+    final conflicts = PuzzleRules.findConflicts(_puzzle, pets);
+    final cells = <CellCoord>{};
+    for (final c in conflicts) {
+      cells.add(c.first);
+      cells.add(c.second);
+    }
+    _conflictCells = cells;
+  }
+
+  void _checkWin() {
+    if (!PuzzleRules.isSolved(_puzzle, pets)) return;
+    _status = GameStatus.won;
+    final cleanBonus = _mistakes == 0 ? 50 + _puzzle.size * 5 : 20;
+    _score += cleanBonus;
+  }
+}
