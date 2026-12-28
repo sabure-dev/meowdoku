@@ -225,10 +225,15 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
   @override
   Future<MultiplayerRoom> advanceCampaignRoom({
     required String roomCode,
+    required int expectedCurrentLevelId,
     required int nextLevelId,
     required Puzzle nextPuzzle,
   }) async {
     final current = _rooms[roomCode]!;
+    // Atomic guard: ignore duplicate advance if already moved past expected level.
+    if (current.campaignLevelId != expectedCurrentLevelId) {
+      return current;
+    }
     _botTimers.remove(roomCode)?.cancel();
     final updated = MultiplayerRoom(
       code: current.code,

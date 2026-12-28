@@ -53,11 +53,23 @@ void main() {
 
     final nextRoom = await repo.advanceCampaignRoom(
       roomCode: room.code,
+      expectedCurrentLevelId: 1,
       nextLevelId: 2,
       nextPuzzle: p2,
     );
     expect(nextRoom.campaignLevelId, 2);
     expect(nextRoom.status, RoomStatus.playing);
+
+    // Duplicate click from the second friend with stale expectedCurrentLevelId=1
+    // must NOT jump to level 3 — both friends stay on level 2!
+    final p3 = PuzzleGenerator().generate(id: 3, size: 5);
+    final duplicate = await repo.advanceCampaignRoom(
+      roomCode: room.code,
+      expectedCurrentLevelId: 1,
+      nextLevelId: 3,
+      nextPuzzle: p3,
+    );
+    expect(duplicate.campaignLevelId, 2);
 
     await repo.disposeRoom(room.code);
   });

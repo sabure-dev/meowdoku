@@ -276,9 +276,12 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
   @override
   Future<MultiplayerRoom> advanceCampaignRoom({
     required String roomCode,
+    required int expectedCurrentLevelId,
     required int nextLevelId,
     required Puzzle nextPuzzle,
   }) async {
+    // Atomic guard: only advance if the room is still on expectedCurrentLevelId.
+    // Prevents two friends clicking "Next" together from skipping a level (+2).
     await _client
         .from('rooms')
         .update(<String, Object?>{
@@ -287,7 +290,8 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
           'status': RoomStatus.playing.name,
           'winner_id': null,
         })
-        .eq('code', roomCode);
+        .eq('code', roomCode)
+        .eq('campaign_level_id', expectedCurrentLevelId);
 
     final uid = currentUserId;
     if (uid != null) {

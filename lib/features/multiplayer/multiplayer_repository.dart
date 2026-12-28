@@ -49,6 +49,7 @@ abstract class MultiplayerRepository {
 
   Future<MultiplayerRoom> advanceCampaignRoom({
     required String roomCode,
+    required int expectedCurrentLevelId,
     required int nextLevelId,
     required Puzzle nextPuzzle,
   });

@@ -45,6 +45,8 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   final Stopwatch _stopwatch = Stopwatch()..start();
 
   bool _resultShown = false;
+  bool _creditedThisLevel = false;
+  BuildContext? _openDialogContext;
   String? _coopToast;
   bool _applyingRemote = false;
 
@@ -69,6 +71,9 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
         return;
       }
       if (updated.status == RoomStatus.finished && !_resultShown) {
+        if (_room.mode == RoomMode.coop) {
+          _ensureWinCredited();
+        }
         _showFinishDialog();
       }
     });
@@ -114,11 +119,26 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
         _controller.toggleCross(coord);
     }
     _applyingRemote = false;
+
+    // If the teammate placed the final pet, ensure WE also get level credit!
+    if (_controller.status == GameStatus.won && !_resultShown) {
+      _stopwatch.stop();
+      _ensureWinCredited();
+      _showFinishDialog();
+    }
     if (mounted) setState(() {});
   }
 
   void _syncToNewPuzzle(Puzzle puzzle) {
+    // Close any open victory dialog if a teammate already advanced the room.
+    final dialogCtx = _openDialogContext;
+    if (dialogCtx != null && dialogCtx.mounted) {
+      Navigator.of(dialogCtx).pop();
+      _openDialogContext = null;
+    }
+
     _resultShown = false;
+    _creditedThisLevel = false;
     _coopToast = null;
     _stopwatch
       ..reset()
@@ -126,23 +146,38 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     _applyingRemote = true;
     _controller.loadPuzzle(puzzle, resetScore: false);
     _applyingRemote = false;
+
+    // Reset our own room_players progress cleanly (RLS-safe).
+    widget.repository.updateMyProgress(
+      roomCode: _room.code,
+      foundCount: 0,
+      mistakes: 0,
+      finished: false,
+    );
     if (mounted) setState(() {});
   }
 
-  Puzzle? _nextCampaignPuzzle() {
-    final curId = _room.campaignLevelId;
-    if (curId == null || widget.campaignLevels.isEmpty) return null;
-    final idx = widget.campaignLevels.indexWhere((p) => p.id == curId);
+  Puzzle? _nextCampaignPuzzleFor(int? currentLevelId) {
+    if (currentLevelId == null || widget.campaignLevels.isEmpty) return null;
+    final idx = widget.campaignLevels.indexWhere(
+      (p) => p.id == currentLevelId,
+    );
     if (idx < 0 || idx + 1 >= widget.campaignLevels.length) return null;
     return widget.campaignLevels[idx + 1];
   }
 
-  Future<void> _goToNextCampaignLevel(BuildContext dialogContext) async {
-    final nextPuzzle = _nextCampaignPuzzle();
-    if (nextPuzzle == null) return;
-    Navigator.of(dialogContext).pop();
+  Future<void> _goToNextCampaignLevel(
+    BuildContext dialogContext, {
+    required int expectedCurrentLevelId,
+    required Puzzle nextPuzzle,
+  }) async {
+    if (dialogContext.mounted) {
+      Navigator.of(dialogContext).pop();
+      _openDialogContext = null;
+    }
     final updated = await widget.repository.advanceCampaignRoom(
       roomCode: _room.code,
+      expectedCurrentLevelId: expectedCurrentLevelId,
       nextLevelId: nextPuzzle.id,
       nextPuzzle: nextPuzzle,
     );
@@ -170,17 +205,19 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
       );
       if (finished && !_resultShown) {
         _stopwatch.stop();
-        _recordWinAndSync();
+        _ensureWinCredited();
         _showFinishDialog();
       }
     }
     if (mounted) setState(() {});
   }
 
-  Future<void> _recordWinAndSync() async {
+  Future<void> _ensureWinCredited() async {
+    if (_creditedThisLevel) return;
+    _creditedThisLevel = true;
     await widget.settings.recordMultiplayerCompleted(
       campaignLevelId: _room.campaignLevelId,
-      earnedScore: _controller.score,
+      earnedScore: _controller.score > 0 ? _controller.score : 50,
     );
     await widget.repository.syncProfile(
       nickname: widget.settings.profileName,
@@ -200,48 +237,67 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   }
 
   Future<void> _showFinishDialog() async {
+    if (_resultShown) return;
     _resultShown = true;
+
     final meId = widget.repository.currentUserId;
     final won = _room.mode == RoomMode.coop || _room.winnerId == meId;
-    final nextPuzzle = _nextCampaignPuzzle();
+    // Capture current level ID snapshot at dialog open time to prevent +1+1 jumps.
+    final capturedLevelId = _room.campaignLevelId;
+    final nextPuzzle = _nextCampaignPuzzleFor(capturedLevelId);
+
+    if (_room.mode == RoomMode.coop) {
+      _ensureWinCredited();
+    }
 
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: widget.settings.activeTheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text(
-          _room.mode == RoomMode.coop
-              ? 'Командная победа!'
-              : (won ? 'Вы победили в гонке!' : 'Гонка завершена'),
-          style: const TextStyle(fontWeight: FontWeight.w800),
-          textAlign: TextAlign.center,
-        ),
-        content: Text(
-          'Время: ${_formatElapsed(_stopwatch.elapsedMilliseconds)}  •  Ошибок: ${_controller.mistakes}',
-          textAlign: TextAlign.center,
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).pop();
-            },
-            child: const Text('В меню онлайн'),
+      builder: (dialogContext) {
+        _openDialogContext = dialogContext;
+        return AlertDialog(
+          backgroundColor: widget.settings.activeTheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
           ),
-          if (nextPuzzle != null)
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: widget.settings.activeTheme.accent,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => _goToNextCampaignLevel(dialogContext),
-              child: Text('Уровень ${nextPuzzle.id}'),
+          title: Text(
+            _room.mode == RoomMode.coop
+                ? 'Командная победа!'
+                : (won ? 'Вы победили в гонке!' : 'Гонка завершена'),
+            style: const TextStyle(fontWeight: FontWeight.w800),
+            textAlign: TextAlign.center,
+          ),
+          content: Text(
+            'Время: ${_formatElapsed(_stopwatch.elapsedMilliseconds)}  •  Ошибок: ${_controller.mistakes}',
+            textAlign: TextAlign.center,
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                _openDialogContext = null;
+                Navigator.of(dialogContext).pop();
+                Navigator.of(context).pop();
+              },
+              child: const Text('В меню онлайн'),
             ),
-        ],
-      ),
+            if (nextPuzzle != null && capturedLevelId != null)
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: widget.settings.activeTheme.accent,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => _goToNextCampaignLevel(
+                  dialogContext,
+                  expectedCurrentLevelId: capturedLevelId,
+                  nextPuzzle: nextPuzzle,
+                ),
+                child: Text('Уровень ${nextPuzzle.id}'),
+              ),
+          ],
+        );
+      },
     );
+    _openDialogContext = null;
   }
 
   @override
@@ -249,6 +305,8 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     final theme = widget.settings.activeTheme;
     final skin = widget.settings.activeSkin;
     final elapsedText = _formatElapsed(_stopwatch.elapsedMilliseconds);
+    final isCoop = _room.mode == RoomMode.coop;
+    final hint = isCoop ? _controller.activeHint : null;
 
     return Scaffold(
       body: Stack(
@@ -385,9 +443,13 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         boardEpoch: _controller.boardEpoch,
                         errorCell: _controller.errorCell,
                         errorPulseId: _controller.errorPulseId,
+                        hintTarget: hint?.target,
+                        hintKind: hint?.kind,
+                        hintHighlightCells:
+                            hint?.highlightCells ?? const <CellCoord>{},
                         onSingleTap: (coord) {
                           final changed = _controller.toggleCross(coord);
-                          if (changed && _room.mode == RoomMode.coop) {
+                          if (changed && isCoop) {
                             widget.repository.sendCoopMove(
                               _room.code,
                               CoopMoveEvent(
@@ -411,7 +473,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                                 coord,
                                 revertLastCrossToggle: revertLastCrossToggle,
                               );
-                              if (_room.mode == RoomMode.coop) {
+                              if (isCoop) {
                                 final hasNow = _controller
                                     .cellAt(coord.row, coord.col)
                                     .hasPet;
@@ -436,6 +498,66 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         onSwipeUpdate: _controller.updateSwipe,
                         onSwipeEnd: _controller.endSwipe,
                       ),
+                      if (isCoop) ...<Widget>[
+                        if (hint != null) ...<Widget>[
+                          const SizedBox(height: 12),
+                          _CoopHintCard(
+                            hint: hint,
+                            onClose: _controller.clearHint,
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: AppTheme.subtleShadow,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: TextButton.icon(
+                                  onPressed: _controller.canUndo
+                                      ? _controller.undo
+                                      : null,
+                                  icon: const Icon(Icons.undo_rounded, size: 19),
+                                  label: const Text('Отмена'),
+                                ),
+                              ),
+                              Expanded(
+                                child: TextButton.icon(
+                                  onPressed: _controller.canRedo
+                                      ? _controller.redo
+                                      : null,
+                                  icon: const Icon(Icons.redo_rounded, size: 19),
+                                  label: const Text('Повтор'),
+                                ),
+                              ),
+                              Expanded(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFFDE9537),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                  onPressed: _controller.requestHint,
+                                  icon: const Icon(
+                                    Icons.lightbulb_outline_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Подсказка'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -443,6 +565,64 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
             ),
           ),
           if (_controller.status == GameStatus.won) const ConfettiOverlay(),
+        ],
+      ),
+    );
+  }
+}
+
+class _CoopHintCard extends StatelessWidget {
+  const _CoopHintCard({
+    required this.hint,
+    required this.onClose,
+  });
+
+  final HintSuggestion hint;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPlace = hint.kind == HintKind.placePet;
+    final isWrongCross = hint.kind == HintKind.wrongCross;
+    final targetColor = isPlace
+        ? const Color(0xFF1B8A4E)
+        : (isWrongCross ? const Color(0xFFD97706) : const Color(0xFFC62828));
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBF0),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: targetColor.withValues(alpha: 0.45)),
+        boxShadow: AppTheme.subtleShadow,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            isWrongCross
+                ? Icons.warning_amber_rounded
+                : Icons.lightbulb_rounded,
+            color: targetColor,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              hint.messageRu,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+                height: 1.25,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded, size: 18),
+            color: AppColors.textSecondary,
+            visualDensity: VisualDensity.compact,
+          ),
         ],
       ),
     );
