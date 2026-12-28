@@ -182,7 +182,7 @@ class FeedbackService {
 
   void tapCross() {
     ensureMusicPlaying();
-    _playSfx('sfx_tap.wav', gain: 0.72);
+    _playSfx('sfx_tap.wav', gain: 0.26);
     _vibrate(durationMs: 14);
   }
 
