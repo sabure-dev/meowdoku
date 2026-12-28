@@ -37,6 +37,116 @@ class _RoamingPet {
   String? bubble;
 }
 
+class _PetBodyPainter extends CustomPainter {
+  _PetBodyPainter({
+    required this.furColor,
+    required this.sleeping,
+    required this.walkPhase,
+  });
+
+  final Color furColor;
+  final bool sleeping;
+  final double walkPhase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    // Soft floor contact shadow!
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, size.height - 4),
+        width: sleeping ? 50 : 40,
+        height: 11,
+      ),
+      Paint()..color = Colors.black.withValues(alpha: 0.16),
+    );
+
+    if (sleeping) {
+      // Curled-up cozy sleeping loaf body.
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx, size.height - 14), width: 46, height: 22),
+        Paint()..color = furColor,
+      );
+      // Tucked tail.
+      canvas.drawArc(
+        Rect.fromCenter(center: Offset(cx + 12, size.height - 14), width: 22, height: 14),
+        -0.3,
+        2.2,
+        false,
+        Paint()
+          ..color = Color.lerp(furColor, Colors.brown, 0.25)!
+          ..strokeWidth = 5.5
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke,
+      );
+      return;
+    }
+
+    // Gentle swaying tail behind body.
+    final tailSway = sin(walkPhase * 2 * pi) * 7;
+    final tail = Path()
+      ..moveTo(cx + 12, size.height - 14)
+      ..quadraticBezierTo(
+        cx + 26 + tailSway,
+        size.height - 26,
+        cx + 20 + tailSway * 1.2,
+        size.height - 34,
+      );
+    canvas.drawPath(
+      tail,
+      Paint()
+        ..color = Color.lerp(furColor, Colors.brown, 0.2)!
+        ..strokeWidth = 6.2
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+
+    // Chubby rounded sitting/walking torso.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, size.height - 17),
+        width: 34,
+        height: 26,
+      ),
+      Paint()..color = furColor,
+    );
+    // Soft cream belly patch.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, size.height - 16),
+        width: 18,
+        height: 15,
+      ),
+      Paint()..color = Colors.white.withValues(alpha: 0.45),
+    );
+    // Tiny cute animated paws!
+    final step = sin(walkPhase * 2 * pi) * 2.5;
+    final pawPaint = Paint()..color = Colors.white.withValues(alpha: 0.85);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx - 8, size.height - 6 + step),
+        width: 10,
+        height: 7,
+      ),
+      pawPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx + 8, size.height - 6 - step),
+        width: 10,
+        height: 7,
+      ),
+      pawPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PetBodyPainter old) =>
+      old.sleeping != sleeping ||
+      old.walkPhase != walkPhase ||
+      old.furColor != furColor;
+}
+
 class _LaserOverlayPainter extends CustomPainter {
   _LaserOverlayPainter({required this.dot, required this.trail});
 
@@ -89,10 +199,12 @@ class CatHouseScreen extends StatefulWidget {
     super.key,
     required this.settings,
     this.feedback,
+    this.embedded = false,
   });
 
   final AppSettingsController settings;
   final FeedbackService? feedback;
+  final bool embedded;
 
   @override
   State<CatHouseScreen> createState() => _CatHouseScreenState();
@@ -383,23 +495,26 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                           padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
                           child: Row(
                             children: <Widget>[
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.surface,
-                                  shape: BoxShape.circle,
-                                  boxShadow: AppTheme.softShadow,
-                                ),
-                                child: IconButton(
-                                  onPressed: () => Navigator.of(context).pop(),
-                                  icon: const Icon(
-                                    Icons.arrow_back_rounded,
-                                    color: AppColors.iconPrimary,
+                              if (!widget.embedded) ...<Widget>[
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.surface,
+                                    shape: BoxShape.circle,
+                                    boxShadow: AppTheme.softShadow,
+                                  ),
+                                  child: IconButton(
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: AppColors.iconPrimary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
+                                const SizedBox(width: 10),
+                              ],
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -558,31 +673,97 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               ),
                                             ),
                                           ),
-                                        // Roaming pets — Stack keeps feet anchored so
-                                        // bubbles NEVER push the pet downward!
+                                        // Roaming pets with full bodies, paws,
+                                        // swaying tails, floor shadows & bubbles
+                                        // anchored cleanly in a Stack!
                                         for (final p in _pets)
                                           Positioned(
-                                            left: p.x * w - 32,
-                                            top: p.y * h - 32 - p.hop * 42,
+                                            left: p.x * w - 34,
+                                            top: p.y * h - 46 - p.hop * 42,
                                             child: GestureDetector(
                                               onTap: _laserMode
                                                   ? null
                                                   : () => _petOne(p),
                                               child: SizedBox(
-                                                width: 64,
-                                                height: 64,
+                                                width: 68,
+                                                height: 76,
                                                 child: Stack(
                                                   clipBehavior: Clip.none,
-                                                  alignment: Alignment.center,
+                                                  alignment: Alignment.topCenter,
                                                   children: <Widget>[
-                                                    AnimatedPetHead(
-                                                      skin: p.skin,
-                                                      size: 64,
-                                                      seed: p.seed,
+                                                    Positioned(
+                                                      bottom: 0,
+                                                      child: AnimatedBuilder(
+                                                        animation: _ambient,
+                                                        builder: (_, _) =>
+                                                            CustomPaint(
+                                                              size: const Size(
+                                                                64,
+                                                                40,
+                                                              ),
+                                                              painter: _PetBodyPainter(
+                                                                furColor: switch (p
+                                                                    .skin
+                                                                    .id) {
+                                                                  'ginger_cat' =>
+                                                                    const Color(
+                                                                      0xFFF2A44D,
+                                                                    ),
+                                                                  'corgi' =>
+                                                                    const Color(
+                                                                      0xFFE4A25E,
+                                                                    ),
+                                                                  'bunny' =>
+                                                                    const Color(
+                                                                      0xFFF4EDE6,
+                                                                    ),
+                                                                  'capybara' =>
+                                                                    const Color(
+                                                                      0xFFB57C4C,
+                                                                    ),
+                                                                  'fox' =>
+                                                                    const Color(
+                                                                      0xFFEA7C38,
+                                                                    ),
+                                                                  'panda' =>
+                                                                    const Color(
+                                                                      0xFF3E3642,
+                                                                    ),
+                                                                  'owl' =>
+                                                                    const Color(
+                                                                      0xFF9E775E,
+                                                                    ),
+                                                                  _ =>
+                                                                    const Color(
+                                                                      0xFF47404E,
+                                                                    ),
+                                                                },
+                                                                sleeping:
+                                                                    p.sleeping,
+                                                                walkPhase:
+                                                                    _ambient
+                                                                        .value +
+                                                                    p.seed *
+                                                                        0.17,
+                                                              ),
+                                                            ),
+                                                      ),
+                                                    ),
+                                                    Positioned(
+                                                      top: p.sleeping ? 12 : 2,
+                                                      child: SizedBox(
+                                                        width: 56,
+                                                        height: 56,
+                                                        child: AnimatedPetHead(
+                                                          skin: p.skin,
+                                                          size: 56,
+                                                          seed: p.seed,
+                                                        ),
+                                                      ),
                                                     ),
                                                     if (p.bubble != null)
                                                       Positioned(
-                                                        top: -20,
+                                                        top: -18,
                                                         child: Container(
                                                           padding:
                                                               const EdgeInsets.symmetric(

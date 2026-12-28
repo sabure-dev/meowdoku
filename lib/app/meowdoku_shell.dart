@@ -41,6 +41,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
   MultiplayerRepository _mpRepo = LocalDemoMultiplayerRepository();
   bool _loading = true;
   bool _directLaunchActive = false;
+  int _tabIndex = 0; // 0 = Игра, 1 = Кото-дом, 2 = Онлайн
 
   @override
   void initState() {
@@ -175,30 +176,6 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     );
   }
 
-  void _openOnline(BuildContext navContext) {
-    Navigator.of(navContext).push(
-      MaterialPageRoute<void>(
-        builder: (_) => MultiplayerHubScreen(
-          repository: _mpRepo,
-          settings: _settings,
-          campaignLevels: _levels,
-          feedback: _feedback,
-        ),
-      ),
-    );
-  }
-
-  void _openCatHouse(BuildContext navContext) {
-    Navigator.of(navContext).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CatHouseScreen(
-          settings: _settings,
-          feedback: _feedback,
-        ),
-      ),
-    );
-  }
-
   void _openStarBattle(BuildContext navContext) {
     Navigator.of(navContext).push(
       MaterialPageRoute<void>(
@@ -241,16 +218,90 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                       setState(() => _directLaunchActive = false),
                 );
               }
-              return HomeScreen(
-                settings: _settings,
-                totalLevels: _levels.length,
-                onContinue: () => _openContinue(navContext),
-                onOpenLevels: () => _openLevels(navContext),
-                onPlayRandom: () => _openRandom(navContext),
-                onOpenDaily: () => _openDaily(navContext),
-                onOpenOnline: () => _openOnline(navContext),
-                onOpenCatHouse: () => _openCatHouse(navContext),
-                onOpenStarBattle: () => _openStarBattle(navContext),
+              final tabBody = switch (_tabIndex) {
+                1 => CatHouseScreen(
+                  settings: _settings,
+                  feedback: _feedback,
+                  embedded: true,
+                ),
+                2 => MultiplayerHubScreen(
+                  repository: _mpRepo,
+                  settings: _settings,
+                  campaignLevels: _levels,
+                  feedback: _feedback,
+                ),
+                _ => HomeScreen(
+                  settings: _settings,
+                  totalLevels: _levels.length,
+                  onContinue: () => _openContinue(navContext),
+                  onOpenLevels: () => _openLevels(navContext),
+                  onPlayRandom: () => _openRandom(navContext),
+                  onOpenDaily: () => _openDaily(navContext),
+                  onOpenStarBattle: () => _openStarBattle(navContext),
+                ),
+              };
+              return Scaffold(
+                body: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_tabIndex),
+                    child: tabBody,
+                  ),
+                ),
+                bottomNavigationBar: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: theme.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: AppTheme.softShadow,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: NavigationBar(
+                        height: 62,
+                        backgroundColor: theme.surface,
+                        indicatorColor: theme.accent.withValues(alpha: 0.16),
+                        selectedIndex: _tabIndex,
+                        onDestinationSelected: (i) {
+                          _feedback.tapCross();
+                          setState(() => _tabIndex = i);
+                        },
+                        destinations: <NavigationDestination>[
+                          NavigationDestination(
+                            icon: const Icon(Icons.extension_outlined),
+                            selectedIcon: Icon(
+                              Icons.extension_rounded,
+                              color: theme.accent,
+                            ),
+                            label: 'Игра',
+                          ),
+                          NavigationDestination(
+                            icon: Badge(
+                              isLabelVisible: _settings.canClaimDailyRoomGift,
+                              smallSize: 8,
+                              backgroundColor: const Color(0xFFFF5A5F),
+                              child: const Icon(Icons.cottage_outlined),
+                            ),
+                            selectedIcon: Icon(
+                              Icons.cottage_rounded,
+                              color: theme.accent,
+                            ),
+                            label: 'Кото-дом',
+                          ),
+                          NavigationDestination(
+                            icon: const Icon(Icons.public_outlined),
+                            selectedIcon: Icon(
+                              Icons.public_rounded,
+                              color: theme.accent,
+                            ),
+                            label: 'Онлайн',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               );
             },
           ),

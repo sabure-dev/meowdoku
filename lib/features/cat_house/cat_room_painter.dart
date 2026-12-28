@@ -38,6 +38,8 @@ class CatRoomPainter extends CustomPainter {
 
     _paintWallsAndFloor(canvas, w, h, floorY);
     _paintWindow(canvas, w, h, floorY);
+    _paintCurtainsAndLamp(canvas, w, h, floorY);
+    _paintWallPortrait(canvas, w, h, floorY);
     _paintWallDecor(canvas, w, h, floorY);
     _paintRug(canvas, w, h, floorY);
     _paintToy(canvas, w, h, floorY);
@@ -278,6 +280,141 @@ class CatRoomPainter extends CustomPainter {
             ? const Color(0xFF6B5A6B)
             : const Color(0xFFEAD7C3),
     );
+  }
+
+  void _paintCurtainsAndLamp(Canvas canvas, double w, double h, double floorY) {
+    final winW = min(w * 0.44, 178.0);
+    final winH = floorY * 0.56;
+    final winCenter = Offset(w * 0.5, floorY * 0.36);
+    final topY = winCenter.dy - winH / 2 - 10;
+    final botY = winCenter.dy + winH / 2 + 18;
+    final leftX = winCenter.dx - winW / 2 - 14;
+    final rightX = winCenter.dx + winW / 2 + 14;
+
+    // Curtain rod with cute brass finials.
+    canvas.drawLine(
+      Offset(leftX - 10, topY),
+      Offset(rightX + 10, topY),
+      Paint()
+        ..color = _isDarkWindow
+            ? const Color(0xFF8C7966)
+            : const Color(0xFFB58A63)
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(
+      Offset(leftX - 12, topY),
+      4.5,
+      Paint()..color = const Color(0xFFE0B46C),
+    );
+    canvas.drawCircle(
+      Offset(rightX + 12, topY),
+      4.5,
+      Paint()..color = const Color(0xFFE0B46C),
+    );
+
+    final curtainColor = _isDarkWindow
+        ? const Color(0xFF7B678A)
+        : (windowId == 'win_sunset'
+              ? const Color(0xFFF3B49E)
+              : const Color(0xFFF8E5D8));
+    final foldColor = _isDarkWindow
+        ? const Color(0xFF635270)
+        : const Color(0xFFE5CCBC);
+
+    // Left draped curtain.
+    final leftPath = Path()
+      ..moveTo(leftX - 6, topY + 2)
+      ..lineTo(leftX + 20, topY + 2)
+      ..quadraticBezierTo(leftX + 6, (topY + botY) * 0.5, leftX + 14, botY)
+      ..lineTo(leftX - 12, botY)
+      ..close();
+    canvas.drawPath(leftPath, Paint()..color = curtainColor);
+    canvas.drawLine(
+      Offset(leftX + 4, topY + 4),
+      Offset(leftX - 2, botY - 2),
+      Paint()
+        ..color = foldColor
+        ..strokeWidth = 2.5,
+    );
+
+    // Right draped curtain.
+    final rightPath = Path()
+      ..moveTo(rightX + 6, topY + 2)
+      ..lineTo(rightX - 20, topY + 2)
+      ..quadraticBezierTo(rightX - 6, (topY + botY) * 0.5, rightX - 14, botY)
+      ..lineTo(rightX + 12, botY)
+      ..close();
+    canvas.drawPath(rightPath, Paint()..color = curtainColor);
+    canvas.drawLine(
+      Offset(rightX - 4, topY + 4),
+      Offset(rightX + 2, botY - 2),
+      Paint()
+        ..color = foldColor
+        ..strokeWidth = 2.5,
+    );
+
+    // Cozy warm pendant ceiling lamp on top-right.
+    final lx = w * 0.80;
+    final lampSwing = sin(t * 2 * pi) * 3;
+    canvas.drawLine(
+      Offset(lx, 0),
+      Offset(lx + lampSwing, 38),
+      Paint()
+        ..color = const Color(0xFF6B574C)
+        ..strokeWidth = 2,
+    );
+    final shade = Path()
+      ..moveTo(lx + lampSwing - 18, 56)
+      ..lineTo(lx + lampSwing - 7, 36)
+      ..lineTo(lx + lampSwing + 7, 36)
+      ..lineTo(lx + lampSwing + 18, 56)
+      ..close();
+    canvas.drawPath(
+      shade,
+      Paint()
+        ..color = nightLampOn
+            ? const Color(0xFFFFD87A)
+            : const Color(0xFFE0D1C5),
+    );
+    if (nightLampOn) {
+      canvas.drawCircle(
+        Offset(lx + lampSwing, 58),
+        22,
+        Paint()
+          ..shader = RadialGradient(
+            colors: <Color>[
+              const Color(0xFFFFE694).withValues(alpha: 0.45),
+              const Color(0xFFFFE694).withValues(alpha: 0.0),
+            ],
+          ).createShader(
+            Rect.fromCircle(center: Offset(lx + lampSwing, 58), radius: 22),
+          ),
+      );
+    }
+  }
+
+  void _paintWallPortrait(Canvas canvas, double w, double h, double floorY) {
+    final rect = Rect.fromCenter(
+      center: Offset(w * 0.84, floorY * 0.45),
+      width: 36,
+      height: 42,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.inflate(3), const Radius.circular(6)),
+      Paint()..color = const Color(0xFFC2976E),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+      Paint()..color = const Color(0xFFFFF8F0),
+    );
+    // Tiny cute paw print inside the frame!
+    final p = Paint()..color = const Color(0xFFEAA0B5);
+    canvas.drawCircle(rect.center.translate(0, 4), 5.5, p);
+    canvas.drawCircle(rect.center.translate(-6, -4), 2.5, p);
+    canvas.drawCircle(rect.center.translate(-1.5, -7), 2.5, p);
+    canvas.drawCircle(rect.center.translate(3, -6.5), 2.5, p);
+    canvas.drawCircle(rect.center.translate(6.5, -3), 2.5, p);
   }
 
   void _drawCloud(Canvas canvas, Offset center, double scale) {

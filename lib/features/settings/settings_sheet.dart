@@ -343,7 +343,7 @@ class SettingsSheet extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
-                    'Meowdoku v0.8.5 • Что нового',
+                    'Meowdoku v1.0.0 • Что нового',
                     style: TextStyle(fontSize: 12),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
