@@ -2,20 +2,20 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Lightweight live accents painted on top of the hand-painted watercolor room
-/// and furniture PNGs — ZERO primitive fallback furniture, suns, or stick rain!
+/// Lightweight live accents painted behind the furniture PNGs and cats —
+/// rugs, ceiling fairy lights, fireplace glow, rolling yarn ball & wind-up mouse.
 class RoomAmbientOverlayPainter extends CustomPainter {
   const RoomAmbientOverlayPainter({
     required this.t,
     required this.rugId,
-    required this.plantId,
+    required this.activePlants,
     required this.activeToys,
     required this.yarnOffsetX,
   });
 
   final double t;
   final String rugId;
-  final String plantId;
+  final Set<String> activePlants;
   final Set<String> activeToys;
   final double yarnOffsetX;
 
@@ -153,7 +153,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     double floorY,
   ) {
     // Cozy fairy lights tucked neatly along the very top ceiling curve (never crosses curtain rod!).
-    if (plantId == 'plant_lights') {
+    if (activePlants.contains('plant_lights')) {
       final y0 = imgRect.top + imgRect.height * 0.014;
       final yMid = imgRect.top + imgRect.height * 0.036;
       final path = Path()
@@ -185,17 +185,20 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       }
     }
 
-    // Subtle warm fireplace glow on the floor around `furn_fireplace.png`.
-    if (plantId == 'plant_fireplace') {
-      final center = _pt(imgRect, 0.50, 0.59);
+    // Subtle warm fireplace glow on the floor directly beneath `furn_fireplace.png`.
+    if (activePlants.contains('plant_fireplace')) {
+      final center = _pt(imgRect, 0.59, 0.695);
       final flicker = 0.88 + 0.12 * sin(t * 2 * pi * 5);
-      canvas.drawCircle(
-        center,
-        imgRect.width * 0.18 * flicker,
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: center.translate(0, imgRect.height * 0.025),
+          width: imgRect.width * 0.34 * flicker,
+          height: imgRect.height * 0.11 * flicker,
+        ),
         Paint()
           ..shader = RadialGradient(
             colors: <Color>[
-              const Color(0xFFFFA854).withValues(alpha: 0.24),
+              const Color(0xFFFFA854).withValues(alpha: 0.26),
               const Color(0xFFFFA854).withValues(alpha: 0.0),
             ],
           ).createShader(
@@ -206,57 +209,6 @@ class RoomAmbientOverlayPainter extends CustomPainter {
           ),
       );
     }
-
-    // Small potted cactus & windowsill vase remain cute lightweight accents.
-    if (plantId == 'plant_cactus') {
-      final base = _pt(imgRect, 0.50, 0.635);
-      canvas.drawOval(
-        Rect.fromCenter(center: base.translate(0, 2), width: 32, height: 8),
-        Paint()..color = _ink.withValues(alpha: 0.16),
-      );
-      final pot = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: base.translate(0, -13), width: 28, height: 24),
-        const Radius.circular(6),
-      );
-      canvas.drawRRect(pot, Paint()..color = const Color(0xFFD6896A));
-      canvas.drawRRect(pot, _strokeInk());
-      final body = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: base.translate(0, -37), width: 16, height: 28),
-        const Radius.circular(8),
-      );
-      canvas.drawRRect(body, Paint()..color = const Color(0xFF7CB277));
-      canvas.drawRRect(body, _strokeInk());
-      canvas.drawCircle(
-        base.translate(0, -52),
-        4.6,
-        Paint()..color = const Color(0xFFF4A9BE),
-      );
-    } else if (plantId == 'plant_arch') {
-      final sill = _pt(imgRect, 0.516, 0.398);
-      final vase = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: sill.translate(0, -10), width: 20, height: 19),
-        const Radius.circular(7),
-      );
-      canvas.drawRRect(vase, Paint()..color = const Color(0xFFF2D4CA));
-      canvas.drawRRect(vase, _strokeInk(1.2));
-      for (final dx in <double>[-6, 0, 6]) {
-        canvas.drawLine(
-          sill.translate(dx * 0.3, -19),
-          sill.translate(dx, -31),
-          Paint()
-            ..color = const Color(0xFF6A9F6C)
-            ..strokeWidth = 1.6,
-        );
-        canvas.drawCircle(
-          sill.translate(dx, -33),
-          4.2,
-          Paint()
-            ..color = dx == 0
-                ? const Color(0xFFFFD87A)
-                : const Color(0xFFF4A9BE),
-        );
-      }
-    }
   }
 
   void _paintMovingToys(
@@ -265,35 +217,6 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     double w,
     double floorY,
   ) {
-    if (activeToys.contains('toy_butterfly')) {
-      final bx = w * (0.50 + sin(t * 2 * pi) * 0.28);
-      final by = floorY - 34 + sin(t * 2 * pi * 2) * 22;
-      final flap = 0.55 + 0.45 * sin(t * 2 * pi * 9).abs();
-      canvas.save();
-      canvas.translate(bx, by);
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(-6 * flap, -3),
-          width: 12 * flap,
-          height: 9,
-        ),
-        Paint()..color = const Color(0xFFB5A4EB).withValues(alpha: 0.92),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(6 * flap, -3),
-          width: 12 * flap,
-          height: 9,
-        ),
-        Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.92),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset.zero, width: 3.2, height: 9.5),
-        Paint()..color = _ink,
-      );
-      canvas.restore();
-    }
-
     if (activeToys.contains('toy_mouse')) {
       final mx =
           imgRect.left + imgRect.width * (0.50 + sin(t * 2 * pi) * 0.24);
@@ -334,8 +257,8 @@ class RoomAmbientOverlayPainter extends CustomPainter {
 
     if (activeToys.contains('toy_yarn')) {
       final yCenter = Offset(
-        (w * 0.22 + yarnOffsetX).clamp(28.0, w - 28.0),
-        imgRect.top + imgRect.height * 0.73,
+        (w * 0.26 + yarnOffsetX).clamp(28.0, w - 28.0),
+        imgRect.top + imgRect.height * 0.805,
       );
       canvas.drawOval(
         Rect.fromCenter(center: yCenter.translate(0, 13), width: 28, height: 9),
@@ -370,7 +293,65 @@ class RoomAmbientOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant RoomAmbientOverlayPainter old) =>
       old.t != t ||
       old.rugId != rugId ||
-      old.plantId != plantId ||
+      old.activePlants != activePlants ||
       old.activeToys != activeToys ||
       old.yarnOffsetX != yarnOffsetX;
+}
+
+/// Foreground flying accents rendered ABOVE furniture PNGs and cats so they
+/// never get occluded behind the aquarium, fireplace, or beds.
+class RoomForegroundOverlayPainter extends CustomPainter {
+  const RoomForegroundOverlayPainter({
+    required this.t,
+    required this.activeToys,
+  });
+
+  final double t;
+  final Set<String> activeToys;
+
+  static const Color _ink = Color(0xFF5A4035);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!activeToys.contains('toy_butterfly')) return;
+    final imgRect = RoomAmbientOverlayPainter.coverRect(size);
+    final bx = size.width * (0.50 + sin(t * 2 * pi) * 0.30);
+    final by = imgRect.top +
+        imgRect.height * 0.50 +
+        sin(t * 2 * pi * 2) * (imgRect.height * 0.045);
+    final flap = 0.50 + 0.50 * sin(t * 2 * pi * 9).abs();
+
+    canvas.save();
+    canvas.translate(bx, by);
+    // Tiny soft flutter shadow dot beneath the wings.
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, 12), width: 10, height: 3),
+      Paint()..color = _ink.withValues(alpha: 0.12),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(-6.5 * flap, -3),
+        width: 13 * flap,
+        height: 9.5,
+      ),
+      Paint()..color = const Color(0xFFB5A4EB).withValues(alpha: 0.94),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(6.5 * flap, -3),
+        width: 13 * flap,
+        height: 9.5,
+      ),
+      Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.94),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 3.2, height: 10),
+      Paint()..color = _ink,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant RoomForegroundOverlayPainter old) =>
+      old.t != t || old.activeToys != activeToys;
 }

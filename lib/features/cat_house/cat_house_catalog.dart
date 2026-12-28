@@ -258,8 +258,8 @@ class CatHouseCatalog {
     RoomItem(
       id: 'plant_arch',
       slot: RoomSlot.plant,
-      name: 'Цветочная полка',
-      subtitle: 'С книжками и плющом',
+      name: 'Цветы на окне',
+      subtitle: 'Акварельный ящичек с цветами',
       price: 100,
       swatch: Color(0xFFEAA0B5),
     ),

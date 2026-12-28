@@ -142,9 +142,14 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                     itemBuilder: (context, i) {
                       final item = items[i];
                       final owned = widget.settings.ownsRoomItem(item.id);
+                      final isMultiSlot = item.slot == RoomSlot.toy ||
+                          (item.slot == RoomSlot.plant &&
+                              item.id != 'plant_none');
                       final equipped = item.slot == RoomSlot.toy
                           ? widget.settings.isToyEquipped(item.id)
-                          : item.id == equippedId;
+                          : (item.slot == RoomSlot.plant
+                                ? widget.settings.isPlantEquipped(item.id)
+                                : item.id == equippedId);
                       final canAfford = widget.settings.paws >= item.price;
 
                       return Container(
@@ -218,7 +223,7 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                                 ),
                                 minimumSize: Size.zero,
                               ),
-                              onPressed: (equipped && item.slot != RoomSlot.toy)
+                              onPressed: (equipped && !isMultiSlot)
                                   ? null
                                   : () async {
                                       final ok = await widget.settings
@@ -242,9 +247,7 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                                     },
                               child: Text(
                                 equipped
-                                    ? (item.slot == RoomSlot.toy
-                                          ? 'Убрать ✓'
-                                          : 'Стоит ✓')
+                                    ? (isMultiSlot ? 'Убрать ✓' : 'Стоит ✓')
                                     : (owned
                                           ? 'Поставить'
                                           : '🐾 ${item.price}'),

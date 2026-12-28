@@ -113,6 +113,7 @@ class _RoamingPet {
   double targetX;
   double targetY;
   final int seed;
+  bool wantsSleep = false;
   bool sleeping = false;
   bool facingRight = true;
   bool isMoving = false;
@@ -288,6 +289,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/furn_pillow.png',
       'assets/icons/furn_royal.png',
       'assets/icons/furn_monstera.png',
+      'assets/icons/furn_cactus.png',
+      'assets/icons/furn_flowerbox.png',
     ]) {
       precacheImage(AssetImage(bg), context);
     }
@@ -340,8 +343,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     if (_yarnVx.abs() > 0.25) {
       _yarnOffsetX += _yarnVx;
       _yarnVx *= 0.93;
-      final minOff = -(0.22 * _roomWidth - 34);
-      final maxOff = 0.78 * _roomWidth - 34;
+      final minOff = -(0.26 * _roomWidth - 34);
+      final maxOff = 0.74 * _roomWidth - 34;
       if (_yarnOffsetX < minOff) {
         _yarnOffsetX = minOff;
         _yarnVx = -_yarnVx * 0.65;
@@ -367,9 +370,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
         // Stride speed scales gently with actual movement speed!
         p.walkPhase += (chasingLaser ? 0.28 : 0.14) + dist * 0.12;
         dirty = true;
-      } else if (p.isMoving) {
-        p.isMoving = false;
-        dirty = true;
+      } else {
+        if (p.isMoving) {
+          p.isMoving = false;
+          dirty = true;
+        }
+        if (p.wantsSleep && !p.sleeping) {
+          p.sleeping = true;
+          p.bubble = 'Zzz';
+          dirty = true;
+        }
       }
       if (p.hop > 0 || p.hopVel > 0) {
         p.hop += p.hopVel;
@@ -395,22 +405,27 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     if (!mounted || _pets.isEmpty) return;
     final p = _pets[_rng.nextInt(_pets.length)];
     final roll = _rng.nextDouble();
+    final hasTower = widget.settings.isToyEquipped('toy_tower');
     setState(() {
       if (roll < 0.25) {
-        p.sleeping = true;
-        p.targetX = 0.76 + (_rng.nextDouble() - 0.5) * 0.06;
-        p.targetY = 0.67;
-        p.bubble = 'Zzz';
+        // Trot to the cozy bed FIRST; only curl up to sleep upon arrival!
+        p.wantsSleep = true;
+        p.sleeping = false;
+        p.targetX = 0.80 + (_rng.nextDouble() - 0.5) * 0.08;
+        p.targetY = 0.725;
+        p.bubble = '🥱';
       } else if (roll < 0.45 &&
           widget.settings.isToyEquipped('toy_aquarium')) {
+        p.wantsSleep = false;
         p.sleeping = false;
-        p.targetX = 0.20 + (_rng.nextDouble() - 0.5) * 0.06;
-        p.targetY = 0.67;
+        p.targetX = (hasTower ? 0.33 : 0.16) + (_rng.nextDouble() - 0.5) * 0.06;
+        p.targetY = 0.735;
         p.bubble = '🐟';
       } else {
+        p.wantsSleep = false;
         p.sleeping = false;
-        p.targetX = 0.16 + _rng.nextDouble() * 0.68;
-        p.targetY = 0.69 + _rng.nextDouble() * 0.14;
+        p.targetX = 0.18 + _rng.nextDouble() * 0.62;
+        p.targetY = 0.73 + _rng.nextDouble() * 0.13;
         p.bubble = null;
       }
     });
@@ -420,6 +435,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     final quote = _purrQuotes[_rng.nextInt(_purrQuotes.length)];
     setState(() {
       _sleepMode = false;
+      p.wantsSleep = false;
       p.sleeping = false;
       p.hopVel = 0.19; // springs cleanly UP from floor anchor!
       p.hearts++;
@@ -450,16 +466,34 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       _callMarker = null;
       if (_sleepMode) {
         _nightLampOn = true;
-        _statusToast = 'Тихий час… Котики уснули калачиком 🌙';
+        _statusToast = 'Тихий час… Котики идут спать 🌙';
+        const napSpots = <Offset>[
+          Offset(0.81, 0.73), // right by the cozy bed
+          Offset(0.64, 0.77), // warm rug near fireplace
+          Offset(0.45, 0.80), // center of soft rug
+          Offset(0.28, 0.78), // left side of rug
+        ];
         for (var i = 0; i < _pets.length; i++) {
-          _pets[i].sleeping = true;
-          _pets[i].targetX = 0.24 + i * 0.17;
-          _pets[i].targetY = 0.72 + (i.isEven ? 0.0 : 0.07);
-          _pets[i].bubble = 'Zzz';
+          final spot = napSpots[i % napSpots.length];
+          final p = _pets[i];
+          p.wantsSleep = true;
+          // If already right next to spot, curl up immediately; else walk first!
+          final dx = spot.dx - p.x;
+          final dy = spot.dy - p.y;
+          if (sqrt(dx * dx + dy * dy) <= 0.015) {
+            p.sleeping = true;
+            p.bubble = 'Zzz';
+          } else {
+            p.sleeping = false;
+            p.bubble = '🥱';
+          }
+          p.targetX = spot.dx;
+          p.targetY = spot.dy;
         }
       } else {
         _statusToast = 'Доброе утро! Пора играть!';
         for (final p in _pets) {
+          p.wantsSleep = false;
           p.sleeping = false;
           p.hopVel = 0.16;
           p.bubble = 'Мяу!';
@@ -481,9 +515,10 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       _callMarker = null;
       _statusToast = 'Ням-ням! Все питомцы сытые (+10% настроение)';
       for (var i = 0; i < _pets.length; i++) {
+        _pets[i].wantsSleep = false;
         _pets[i].sleeping = false;
-        _pets[i].targetX = 0.30 + (i % 2) * 0.12;
-        _pets[i].targetY = 0.72 + (i ~/ 2) * 0.07;
+        _pets[i].targetX = 0.26 + (i % 2) * 0.11;
+        _pets[i].targetY = 0.75 + (i ~/ 2) * 0.06;
         _pets[i].hopVel = 0.17;
         _pets[i].bubble = i.isEven ? '♥' : 'Ням!';
       }
@@ -499,6 +534,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       if (_laserTrail.length > 10) _laserTrail.removeAt(0);
       for (var i = 0; i < _pets.length; i++) {
         final p = _pets[i];
+        p.wantsSleep = false;
         p.sleeping = false;
         // Slight offset per pet so they playfully crowd around the dot.
         p.targetX = (nx + (i - 1.5) * 0.045).clamp(0.10, 0.90);
@@ -523,8 +559,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
         Size(_roomWidth, _roomHeight),
       );
       final yarnCenter = Offset(
-        (_roomWidth * 0.22 + _yarnOffsetX).clamp(28.0, _roomWidth - 28.0),
-        imgRect.top + imgRect.height * 0.73,
+        (_roomWidth * 0.26 + _yarnOffsetX).clamp(28.0, _roomWidth - 28.0),
+        imgRect.top + imgRect.height * 0.805,
       );
       if ((local - yarnCenter).distance <= 48) {
         widget.feedback?.uiPop();
@@ -535,13 +571,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
           _yarnVx = kick;
           if (_pets.isNotEmpty) {
             final chaser = _pets.first;
+            chaser.wantsSleep = false;
             chaser.sleeping = false;
             chaser.hopVel = 0.15;
             chaser.bubble = '✨';
             final predictedX =
-                (_roomWidth * 0.22 + _yarnOffsetX + kick * 8) / _roomWidth;
+                (_roomWidth * 0.26 + _yarnOffsetX + kick * 8) / _roomWidth;
             chaser.targetX = predictedX.clamp(0.14, 0.86);
-            chaser.targetY = 0.75;
+            chaser.targetY = 0.805;
           }
           _statusToast = 'Клубочек покатился!';
         });
@@ -567,6 +604,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
         final callers = sorted.take(2).toList();
         for (var i = 0; i < callers.length; i++) {
           final p = callers[i];
+          p.wantsSleep = false;
           p.sleeping = false;
           p.targetX = (nx + (i == 0 ? -0.05 : 0.05)).clamp(0.14, 0.86);
           p.targetY = (ny + (i == 0 ? 0.0 : 0.03)).clamp(0.67, 0.86);
@@ -713,8 +751,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       .equippedItemFor(RoomSlot.bed);
                                   final activeToys =
                                       widget.settings.equippedToys;
-                                  final plantId = widget.settings
-                                      .equippedItemFor(RoomSlot.plant);
+                                  final activePlants =
+                                      widget.settings.equippedPlants;
                                   final bowlId = widget.settings
                                       .equippedItemFor(RoomSlot.bowl);
                                   final showNightRoom =
@@ -775,7 +813,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             ),
                                           ),
                                         ),
-                                        // 2. Live rugs, fairy lights, fireplace glow, butterfly, mouse & yarn!
+                                        // 2. Live rugs, fairy lights, fireplace glow, mouse & yarn!
                                         AnimatedBuilder(
                                           animation: _ambient,
                                           builder: (_, _) => CustomPaint(
@@ -783,139 +821,120 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             painter: RoomAmbientOverlayPainter(
                                               t: _ambient.value,
                                               rugId: rugId,
-                                              plantId: plantId,
+                                              activePlants: activePlants,
                                               activeToys: activeToys,
                                               yarnOffsetX: _yarnOffsetX,
                                             ),
                                           ),
                                         ),
-                                        // 3. Hand-drawn watercolor furniture PNGs (zero primitive shapes!)
+                                        // 3. Hand-drawn watercolor decor & furniture PNGs (bottom-anchored with soft shadows!)
+                                        if (activePlants.contains('plant_arch'))
+                                          _groundedFurniture(
+                                            imgRect: imgRect,
+                                            asset: 'assets/icons/furn_flowerbox.png',
+                                            leftN: 0.376,
+                                            bottomN: 0.420,
+                                            widthN: 0.285,
+                                            aspect: 360 / 230,
+                                            shadow: false,
+                                          ),
                                         if (activeToys.contains('toy_tower'))
-                                          Positioned(
-                                            left: imgRect.left +
-                                                imgRect.width * 0.015,
-                                            top: imgRect.top +
-                                                imgRect.height * 0.39,
-                                            width: imgRect.width * 0.25,
-                                            child: IgnorePointer(
-                                              child: Image.asset(
-                                                'assets/icons/furn_tower.png',
-                                                fit: BoxFit.contain,
-                                                gaplessPlayback: true,
-                                              ),
-                                            ),
+                                          _groundedFurniture(
+                                            imgRect: imgRect,
+                                            asset: 'assets/icons/furn_tower.png',
+                                            leftN: 0.012,
+                                            bottomN: 0.718,
+                                            widthN: 0.215,
+                                            aspect: 232 / 360,
                                           ),
                                         if (activeToys.contains('toy_aquarium'))
-                                          Positioned(
-                                            left: imgRect.left +
-                                                imgRect.width *
-                                                    (activeToys.contains(
-                                                          'toy_tower',
-                                                        )
-                                                        ? 0.25
-                                                        : 0.03),
-                                            top: imgRect.top +
-                                                imgRect.height * 0.48,
-                                            width: imgRect.width * 0.21,
-                                            child: IgnorePointer(
-                                              child: Image.asset(
-                                                'assets/icons/furn_aquarium.png',
-                                                fit: BoxFit.contain,
-                                                gaplessPlayback: true,
-                                              ),
-                                            ),
+                                          _groundedFurniture(
+                                            imgRect: imgRect,
+                                            asset: 'assets/icons/furn_aquarium.png',
+                                            leftN: activeToys.contains('toy_tower')
+                                                ? 0.232
+                                                : 0.055,
+                                            bottomN: 0.706,
+                                            widthN: 0.198,
+                                            aspect: 309 / 360,
                                           ),
-                                        if (plantId == 'plant_fireplace')
-                                          Positioned(
-                                            left: imgRect.left +
-                                                imgRect.width * 0.39,
-                                            top: imgRect.top +
-                                                imgRect.height * 0.44,
-                                            width: imgRect.width * 0.23,
-                                            child: IgnorePointer(
-                                              child: Image.asset(
-                                                'assets/icons/furn_fireplace.png',
-                                                fit: BoxFit.contain,
-                                                gaplessPlayback: true,
-                                              ),
-                                            ),
-                                          )
-                                        else if (plantId == 'plant_monstera')
-                                          Positioned(
-                                            left: imgRect.left +
-                                                imgRect.width * 0.41,
-                                            top: imgRect.top +
-                                                imgRect.height * 0.47,
-                                            width: imgRect.width * 0.20,
-                                            child: IgnorePointer(
-                                              child: Image.asset(
-                                                'assets/icons/furn_monstera.png',
-                                                fit: BoxFit.contain,
-                                                gaplessPlayback: true,
-                                              ),
-                                            ),
+                                        if (activePlants.contains('plant_fireplace'))
+                                          _groundedFurniture(
+                                            imgRect: imgRect,
+                                            asset: 'assets/icons/furn_fireplace.png',
+                                            leftN: 0.505,
+                                            bottomN: 0.706,
+                                            widthN: 0.205,
+                                            aspect: 290 / 360,
                                           ),
-                                        Positioned(
-                                          left: imgRect.left +
-                                              imgRect.width *
-                                                  (bedId == 'bed_tent'
-                                                      ? 0.69
-                                                      : 0.70),
-                                          top: imgRect.top +
-                                              imgRect.height *
-                                                  (bedId == 'bed_tent'
-                                                      ? 0.44
-                                                      : 0.56),
-                                          width: imgRect.width *
-                                              (bedId == 'bed_tent'
-                                                  ? 0.29
-                                                  : 0.26),
-                                          child: IgnorePointer(
-                                            child: Image.asset(
-                                              switch (bedId) {
-                                                'bed_tent' =>
-                                                  'assets/icons/furn_tent.png',
-                                                'bed_basket' =>
-                                                  'assets/icons/furn_basket.png',
-                                                'bed_pillow' =>
-                                                  'assets/icons/furn_pillow.png',
-                                                'bed_royal' =>
-                                                  'assets/icons/furn_royal.png',
-                                                _ =>
-                                                  'assets/icons/furn_box.png',
-                                              },
-                                              fit: BoxFit.contain,
-                                              gaplessPlayback: true,
-                                            ),
+                                        if (activePlants.contains('plant_cactus'))
+                                          _groundedFurniture(
+                                            imgRect: imgRect,
+                                            asset: 'assets/icons/furn_cactus.png',
+                                            leftN: 0.432,
+                                            bottomN: 0.716,
+                                            widthN: 0.072,
+                                            aspect: 171 / 280,
                                           ),
+                                        _groundedFurniture(
+                                          imgRect: imgRect,
+                                          asset: switch (bedId) {
+                                            'bed_tent' =>
+                                              'assets/icons/furn_tent.png',
+                                            'bed_basket' =>
+                                              'assets/icons/furn_basket.png',
+                                            'bed_pillow' =>
+                                              'assets/icons/furn_pillow.png',
+                                            'bed_royal' =>
+                                              'assets/icons/furn_royal.png',
+                                            _ => 'assets/icons/furn_box.png',
+                                          },
+                                          leftN: bedId == 'bed_tent'
+                                              ? 0.720
+                                              : 0.722,
+                                          bottomN: bedId == 'bed_tent'
+                                              ? 0.742
+                                              : 0.736,
+                                          widthN: bedId == 'bed_tent'
+                                              ? 0.260
+                                              : 0.258,
+                                          aspect: switch (bedId) {
+                                            'bed_tent' => 322 / 360,
+                                            'bed_basket' => 360 / 236,
+                                            'bed_pillow' => 360 / 235,
+                                            'bed_royal' => 360 / 237,
+                                            _ => 360 / 268,
+                                          },
                                         ),
-                                        Positioned(
-                                          left: imgRect.left +
-                                              imgRect.width * 0.145,
-                                          top: imgRect.top +
-                                              imgRect.height *
-                                                  (bowlId == 'bowl_fountain'
-                                                      ? 0.605
-                                                      : 0.635),
-                                          width: imgRect.width *
-                                              (bowlId == 'bowl_basic'
-                                                  ? 0.22
-                                                  : 0.16),
-                                          child: IgnorePointer(
-                                            child: Image.asset(
-                                              switch (bowlId) {
-                                                'bowl_fountain' =>
-                                                  'assets/icons/furn_fountain.png',
-                                                'bowl_sakura' =>
-                                                  'assets/icons/furn_sakura_bowl.png',
-                                                _ =>
-                                                  'assets/icons/furn_bowls.png',
-                                              },
-                                              fit: BoxFit.contain,
-                                              gaplessPlayback: true,
-                                            ),
-                                          ),
+                                        _groundedFurniture(
+                                          imgRect: imgRect,
+                                          asset: switch (bowlId) {
+                                            'bowl_fountain' =>
+                                              'assets/icons/furn_fountain.png',
+                                            'bowl_sakura' =>
+                                              'assets/icons/furn_sakura_bowl.png',
+                                            _ => 'assets/icons/furn_bowls.png',
+                                          },
+                                          leftN: 0.028,
+                                          bottomN: 0.785,
+                                          widthN: bowlId == 'bowl_basic'
+                                              ? 0.200
+                                              : 0.145,
+                                          aspect: switch (bowlId) {
+                                            'bowl_fountain' => 341 / 285,
+                                            'bowl_sakura' => 317 / 215,
+                                            _ => 360 / 150,
+                                          },
                                         ),
+                                        if (activePlants.contains('plant_monstera'))
+                                          _groundedFurniture(
+                                            imgRect: imgRect,
+                                            asset: 'assets/icons/furn_monstera.png',
+                                            leftN: 0.822,
+                                            bottomN: 0.905,
+                                            widthN: 0.165,
+                                            aspect: 324 / 360,
+                                          ),
                                         if (_callMarker != null)
                                           Positioned(
                                             left: _callMarker!.dx - 16,
@@ -996,6 +1015,21 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         for (final p in List<_RoamingPet>.of(_pets)
                                           ..sort((a, b) => a.y.compareTo(b.y)))
                                           _buildRoomPet(p, w, h),
+                                        // Foreground butterfly flies ABOVE furniture & cats!
+                                        if (activeToys.contains('toy_butterfly'))
+                                          IgnorePointer(
+                                            child: AnimatedBuilder(
+                                              animation: _ambient,
+                                              builder: (_, _) => CustomPaint(
+                                                size: Size(w, h),
+                                                painter:
+                                                    RoomForegroundOverlayPainter(
+                                                  t: _ambient.value,
+                                                  activeToys: activeToys,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
                                         // Glowing laser dot overlay on top!
                                         if (_laserMode)
                                           IgnorePointer(
@@ -1154,6 +1188,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       setState(() {
                                         _showConfetti = true;
                                         for (final p in _pets) {
+                                          p.wantsSleep = false;
                                           p.sleeping = false;
                                           p.hopVel = 0.19;
                                           p.bubble = '♥';
@@ -1199,6 +1234,55 @@ class _CatHouseScreenState extends State<CatHouseScreen>
           ),
         );
       },
+    );
+  }
+
+  /// Positions a watercolor furniture PNG by its **bottom floor edge**
+  /// with a soft warm cocoa contact shadow so nothing ever looks floating.
+  Widget _groundedFurniture({
+    required Rect imgRect,
+    required String asset,
+    required double leftN,
+    required double bottomN,
+    required double widthN,
+    required double aspect,
+    bool shadow = true,
+  }) {
+    final fw = imgRect.width * widthN;
+    final fh = fw / aspect;
+    final left = imgRect.left + imgRect.width * leftN;
+    final top = imgRect.top + imgRect.height * bottomN - fh;
+    return Positioned(
+      left: left,
+      top: top,
+      width: fw,
+      height: fh,
+      child: IgnorePointer(
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: <Widget>[
+            if (shadow)
+              Positioned(
+                bottom: -3,
+                child: CustomPaint(
+                  size: Size(fw * 0.90, max(8.0, fw * 0.14)),
+                  painter: const _FloorShadowPainter(
+                    widthFactor: 0.96,
+                    opacity: 0.22,
+                  ),
+                ),
+              ),
+            Image.asset(
+              asset,
+              width: fw,
+              height: fh,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+            ),
+          ],
+        ),
+      ),
     );
   }
 

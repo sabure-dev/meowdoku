@@ -197,6 +197,28 @@ class AppSettingsController extends ChangeNotifier {
 
   bool isToyEquipped(String toyId) => equippedToys.contains(toyId);
 
+  /// Returns ALL currently placed cozy/plant decor items (multi-equip supported
+  /// for [RoomSlot.plant] so fairy lights, fireplace, plants, etc. combine!).
+  Set<String> get equippedPlants {
+    final raw = _equippedRoomItems['plants'];
+    if (raw != null) {
+      if (raw.isEmpty) return const <String>{};
+      return raw
+          .split(',')
+          .where((s) => s.isNotEmpty && s != 'plant_none')
+          .toSet();
+    }
+    final legacy = _equippedRoomItems[RoomSlot.plant.name];
+    if (legacy != null && legacy.isNotEmpty && legacy != 'plant_none') {
+      return <String>{legacy};
+    }
+    return const <String>{};
+  }
+
+  bool isPlantEquipped(String plantId) => plantId == 'plant_none'
+      ? equippedPlants.isEmpty
+      : equippedPlants.contains(plantId);
+
   bool ownsRoomItem(String id) => _ownedRoomItems.contains(id);
   Map<int, int> get bestTimeSecondsBySize =>
       Map<int, int>.unmodifiable(_bestTimeSecondsBySize);
@@ -579,6 +601,21 @@ class AppSettingsController extends ChangeNotifier {
       _equippedRoomItems['toys'] = toys.join(',');
       if (toys.isNotEmpty) {
         _equippedRoomItems[RoomSlot.toy.name] = toys.first;
+      }
+    } else if (item.slot == RoomSlot.plant) {
+      if (item.id == 'plant_none') {
+        _equippedRoomItems['plants'] = '';
+        _equippedRoomItems[RoomSlot.plant.name] = 'plant_none';
+      } else {
+        final plants = Set<String>.from(equippedPlants);
+        if (justBought) {
+          plants.add(item.id);
+        } else if (!plants.remove(item.id)) {
+          plants.add(item.id);
+        }
+        _equippedRoomItems['plants'] = plants.join(',');
+        _equippedRoomItems[RoomSlot.plant.name] =
+            plants.isNotEmpty ? plants.first : 'plant_none';
       }
     } else {
       _equippedRoomItems[item.slot.name] = item.id;
