@@ -29,6 +29,7 @@ class PuzzleBoard extends StatefulWidget {
     this.hintTarget,
     this.hintKind,
     this.hintHighlightCells = const <CellCoord>{},
+    this.pingCell,
     this.onSingleTap,
     this.onDoubleTap,
     this.onSwipeStart,
@@ -50,6 +51,7 @@ class PuzzleBoard extends StatefulWidget {
   final CellCoord? hintTarget;
   final HintKind? hintKind;
   final Set<CellCoord> hintHighlightCells;
+  final CellCoord? pingCell;
   final bool Function(CellCoord coord)? onSingleTap;
   final void Function(CellCoord coord, {required bool revertLastCrossToggle})?
   onDoubleTap;
@@ -324,6 +326,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       isHintTarget: widget.hintTarget == coord,
       hintKind: widget.hintKind,
       isHintArea: widget.hintHighlightCells.contains(coord),
+      isPinged: widget.pingCell == coord,
       dimForHint:
           (widget.hintTarget != null || widget.hintHighlightCells.isNotEmpty) &&
           widget.hintTarget != coord &&
@@ -356,6 +359,7 @@ class _BoardTile extends StatelessWidget {
     required this.isHintTarget,
     required this.hintKind,
     required this.isHintArea,
+    this.isPinged = false,
     required this.dimForHint,
     required this.skin,
   });
@@ -375,6 +379,7 @@ class _BoardTile extends StatelessWidget {
   final bool isHintTarget;
   final HintKind? hintKind;
   final bool isHintArea;
+  final bool isPinged;
   final bool dimForHint;
   final PetSkin skin;
 
@@ -519,7 +524,16 @@ class _BoardTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(radius),
                   border: Border.all(color: targetColor, width: 3.0),
                 )
-              : null,
+              : (isPinged
+                    ? BoxDecoration(
+                        borderRadius: BorderRadius.circular(radius),
+                        border: Border.all(
+                          color: const Color(0xFFFFB703),
+                          width: 4.0,
+                        ),
+                        color: const Color(0xFFFFB703).withValues(alpha: 0.22),
+                      )
+                    : null),
           child: content,
         ),
       ),

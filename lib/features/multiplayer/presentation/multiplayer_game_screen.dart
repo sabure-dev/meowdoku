@@ -52,10 +52,13 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   StreamSubscription<CoopMoveEvent>? _moveSub;
   Timer? _clockTimer;
   Timer? _errorClearTimer;
+  Timer? _pingClearTimer;
   final Stopwatch _stopwatch = Stopwatch()..start();
 
   bool _resultShown = false;
   bool _creditedThisLevel = false;
+  bool _pingMode = false;
+  CellCoord? _pingCell;
   BuildContext? _openDialogContext;
   String? _coopToast;
   bool _applyingRemote = false;
@@ -106,6 +109,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     widget.settings.removeListener(_onSettingsChanged);
     _clockTimer?.cancel();
     _errorClearTimer?.cancel();
+    _pingClearTimer?.cancel();
     _roomSub?.cancel();
     _moveSub?.cancel();
     _controller.removeListener(_onBoardChanged);
@@ -118,6 +122,51 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     _controller.setAutoCrossEnabled(widget.settings.autoCrossEnabled);
     _controller.setSoftMode(widget.settings.softMode);
     if (mounted) setState(() {});
+  }
+
+  void _showPing(CellCoord coord, String label) {
+    _pingClearTimer?.cancel();
+    setState(() {
+      _pingCell = coord;
+      _coopToast = label;
+    });
+    _pingClearTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _pingCell = null);
+    });
+  }
+
+  void _sendPing(CellCoord coord) {
+    if (_room.mode != RoomMode.coop) return;
+    _showPing(coord, 'Вы отметили клетку (${coord.row + 1}, ${coord.col + 1})');
+    widget.feedback?.hintRequested();
+    widget.repository.sendCoopMove(
+      _room.code,
+      CoopMoveEvent(
+        row: coord.row,
+        col: coord.col,
+        kind: CoopMoveKind.ping,
+        senderId: widget.repository.currentUserId ?? '',
+        senderName: widget.settings.profileName,
+      ),
+    );
+    setState(() => _pingMode = false);
+  }
+
+  void _sendReaction(String emoji, String label) {
+    if (_room.mode != RoomMode.coop) return;
+    setState(() => _coopToast = '$emoji ${widget.settings.profileName}: $label');
+    widget.feedback?.tapCross();
+    widget.repository.sendCoopMove(
+      _room.code,
+      CoopMoveEvent(
+        row: 0,
+        col: 0,
+        kind: CoopMoveKind.reaction,
+        message: '$emoji $label',
+        senderId: widget.repository.currentUserId ?? '',
+        senderName: widget.settings.profileName,
+      ),
+    );
   }
 
   void _broadcastCross(CellCoord coord, bool value) {
@@ -173,6 +222,23 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
           _controller.applyRemoteSession(SavedLevelSession.fromJson(raw));
           _coopToast = move.senderName;
         }
+      case CoopMoveKind.ping:
+        _applyingRemote = false;
+        widget.feedback?.hintRequested();
+        _showPing(
+          coord,
+          '👀 ${move.senderName} указывает на (${coord.row + 1}, ${coord.col + 1})',
+        );
+        return;
+      case CoopMoveKind.reaction:
+        _applyingRemote = false;
+        widget.feedback?.tapCross();
+        if (mounted) {
+          setState(
+            () => _coopToast = '${move.senderName}: ${move.message ?? '👍'}',
+          );
+        }
+        return;
     }
     _applyingRemote = false;
 
@@ -474,7 +540,12 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                             : null,
                         hintHighlightCells:
                             hint?.highlightCells ?? const <CellCoord>{},
+                        pingCell: _pingCell,
                         onSingleTap: (coord) {
+                          if (_pingMode && isCoop) {
+                            _sendPing(coord);
+                            return false;
+                          }
                           final changed = _controller.toggleCross(coord);
                           if (changed) {
                             widget.feedback?.tapCross();
@@ -599,6 +670,53 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                             }
                           },
                           onRestart: _confirmRestart,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: <Widget>[
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.my_location_rounded,
+                                size: 15,
+                                color: _pingMode
+                                    ? Colors.white
+                                    : const Color(0xFFDE9537),
+                              ),
+                              backgroundColor: _pingMode
+                                  ? const Color(0xFFDE9537)
+                                  : theme.surface,
+                              label: Text(
+                                _pingMode ? 'Тапните клетку' : 'Пинг',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _pingMode
+                                      ? Colors.white
+                                      : theme.textPrimary,
+                                ),
+                              ),
+                              onPressed: () =>
+                                  setState(() => _pingMode = !_pingMode),
+                            ),
+                            for (final r in const <(String, String)>[
+                              ('👍', 'Супер'),
+                              ('🤔', 'Думаю'),
+                              ('👀', 'Смотри'),
+                              ('🎉', 'Ура!'),
+                            ])
+                              ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: theme.surface,
+                                label: Text(
+                                  r.$1,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                                onPressed: () => _sendReaction(r.$1, r.$2),
+                              ),
+                          ],
                         ),
                       ],
                       const SizedBox(height: 8),

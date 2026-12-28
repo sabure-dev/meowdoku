@@ -174,7 +174,15 @@ class MultiplayerRoom {
 }
 
 /// Action broadcast between players in Co-op mode.
-enum CoopMoveKind { placePet, removePet, toggleCross, setCross, syncBoard }
+enum CoopMoveKind {
+  placePet,
+  removePet,
+  toggleCross,
+  setCross,
+  syncBoard,
+  ping,
+  reaction,
+}
 
 class CoopMoveEvent {
   const CoopMoveEvent({
@@ -185,6 +193,7 @@ class CoopMoveEvent {
     required this.senderName,
     this.value,
     this.boardState,
+    this.message,
   });
 
   factory CoopMoveEvent.fromMap(Map<String, Object?> map) {
@@ -204,6 +213,7 @@ class CoopMoveEvent {
       boardState: rawState is Map
           ? Map<String, Object?>.from(rawState)
           : null,
+      message: map['message'] as String?,
     );
   }
 
@@ -219,6 +229,9 @@ class CoopMoveEvent {
   /// Full board snapshot for [CoopMoveKind.syncBoard] (used by undo/redo/restart).
   final Map<String, Object?>? boardState;
 
+  /// Short emoji/text payload for [CoopMoveKind.reaction].
+  final String? message;
+
   Map<String, Object?> toMap() => <String, Object?>{
     'row': row,
     'col': col,
@@ -227,5 +240,6 @@ class CoopMoveEvent {
     'senderName': senderName,
     'value': ?value,
     'boardState': ?boardState,
+    'message': ?message,
   };
 }

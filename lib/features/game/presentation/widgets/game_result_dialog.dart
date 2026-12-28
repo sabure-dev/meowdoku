@@ -15,6 +15,7 @@ class VictoryDialog extends StatelessWidget {
     required this.skin,
     required this.onNextLevel,
     required this.onReplay,
+    this.onShare,
   });
 
   final int level;
@@ -23,6 +24,7 @@ class VictoryDialog extends StatelessWidget {
   final PetSkin skin;
   final VoidCallback onNextLevel;
   final VoidCallback onReplay;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +99,25 @@ class VictoryDialog extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            if (onShare != null) ...<Widget>[
+              const SizedBox(height: 6),
+              TextButton.icon(
+                onPressed: onShare,
+                icon: const Icon(
+                  Icons.share_rounded,
+                  size: 18,
+                  color: Color(0xFFDE9537),
+                ),
+                label: const Text(
+                  'Поделиться результатом',
+                  style: TextStyle(
+                    color: Color(0xFFDE9537),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 4),
             TextButton(
               onPressed: onReplay,
               child: const Text(

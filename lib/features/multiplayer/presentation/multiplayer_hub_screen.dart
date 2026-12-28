@@ -38,6 +38,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
 
   int _tabIndex = 0;
   bool _friendsOnlyLeaderboard = false;
+  int _leaderboardSort = 0; // 0 = score, 1 = streak, 2 = levels
   bool _loading = true;
   int _selectedSize = 6;
   late int _selectedCampaignLevelId;
@@ -707,6 +708,13 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
   }
 
   Widget _buildLeaderboardTab() {
+    final sorted = List<PlayerProfileSummary>.from(_leaderboard)
+      ..sort((a, b) => switch (_leaderboardSort) {
+        1 => b.dailyStreak.compareTo(a.dailyStreak),
+        2 => b.completedCount.compareTo(a.completedCount),
+        _ => b.totalScore.compareTo(a.totalScore),
+      });
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: <Widget>[
@@ -726,9 +734,29 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            for (final item in const <(int, String)>[
+              (0, 'Очки'),
+              (1, 'Серия 🔥'),
+              (2, 'Уровни'),
+            ]) ...<Widget>[
+              if (item.$1 > 0) const SizedBox(width: 6),
+              ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                label: Text(item.$2, style: const TextStyle(fontSize: 11.5)),
+                selected: _leaderboardSort == item.$1,
+                onSelected: (_) =>
+                    setState(() => _leaderboardSort = item.$1),
+              ),
+            ],
+          ],
+        ),
         const SizedBox(height: 12),
-        for (var i = 0; i < _leaderboard.length; i++) ...<Widget>[
-          _PlayerRow(player: _leaderboard[i], rank: i + 1),
+        for (var i = 0; i < sorted.length; i++) ...<Widget>[
+          _PlayerRow(player: sorted[i], rank: i + 1),
           const SizedBox(height: 8),
         ],
       ],

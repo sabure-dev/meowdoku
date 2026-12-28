@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_color_theme.dart';
@@ -279,6 +280,31 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
+  Future<void> _shareVictory(GameController ctrl) async {
+    final sec = _levelStopwatch.elapsed.inSeconds;
+    final mm = sec ~/ 60;
+    final ss = (sec % 60).toString().padLeft(2, '0');
+    final streak = widget.settings?.currentStreak ?? 0;
+    final title = widget.isDailyMode
+        ? 'Meowdoku — День ${AppSettingsController.dateKey(DateTime.now())} 🐾'
+        : 'Meowdoku — Уровень ${ctrl.puzzle.id} 🐾';
+    final statusLine = ctrl.mistakes == 0
+        ? '${ctrl.puzzle.size}×${ctrl.puzzle.size} • $mm:$ss • Без ошибок! ✨'
+        : '${ctrl.puzzle.size}×${ctrl.puzzle.size} • $mm:$ss • Ошибок: ${ctrl.mistakes}';
+    final gridLine = ctrl.mistakes == 0 ? '🟩🟩🟩' : '🟨🟨🟩';
+    final text = '$title\n$statusLine\n$gridLine\n'
+        'Очки: ${ctrl.score}${streak > 0 ? ' • Серия: $streak дн. 🔥' : ''}';
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Результат скопирован! Можно отправить друзьям 🐾'),
+        ),
+      );
+  }
+
   Future<void> _showVictoryDialog(GameController ctrl) async {
     _dialogOpen = true;
     await showDialog<void>(
@@ -289,6 +315,7 @@ class _GameScreenState extends State<GameScreen> {
         score: ctrl.score,
         mistakes: ctrl.mistakes,
         skin: _skin,
+        onShare: () => _shareVictory(ctrl),
         onNextLevel: () {
           Navigator.of(dialogContext).pop();
           if (widget.isDailyMode) {
