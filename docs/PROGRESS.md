@@ -19,6 +19,7 @@
 - [x] **M7** — Первая сборка Android APK для Samsung (`openjdk@17`, `android-36`, `INTERNET`, название `Meowdoku`), тег `v0.7.0-apk`.
 - [x] **M7.1** — Нативная вибрация (`VIBRATE` + `vibration` паттерны), 5 SFX и зацикленная фоновая мелодия (`assets/audio/*.wav`), `AndroidAudioFocus.none` + пауза в фоне, переключатели в настройках, пересборка APK, тег `v0.7.1-audio-haptics`.
 - [x] **M7.2** — Фикс зависания `HintEngine` (уровень 402 и похожие): пропуск уже зачёркнутых логических выводов переведён на единый полный набор правил (pointing, claiming, neighborhood, subset lines, contradiction); проверено на **1000/1000** уровнях (`stalled=0`); добавлен fallback `SnackBar` при `hint == null`; пересборка APK, тег `v0.7.2-hint-fix`.
+- [x] **M7.3** — Иконка приложения **Meowdoku** (рыжий kawaii-котик на пастельной сетке 3×3) для Android (legacy + adaptive `mipmap-anydpi-v26`), iOS, Web и macOS; мастер в `assets/branding/app_icon.png`; пересборка APK, тег `v0.7.3-app-icon`.
 
 ## Заметки из ревью
 - **M6.5 (2026-12-28)**: `flutter analyze` (0 замечаний), `flutter test` (41/41), `flutter build web` (с живым Supabase) зелёные.
