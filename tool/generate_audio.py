@@ -1,4 +1,6 @@
-"""Generates warm, cozy kalimba/music-box WAV sound effects and looping BGM.
+"""Generates warm, cozy kalimba/music-box WAV sound effects, distinct per-pet
+pentatonic combo notes (100% reliable across Android/iOS/Web without relying on
+MediaPlayer.setPlaybackRate), and looping BGM.
 
 Usage: python3 tool/generate_audio.py
 """
@@ -8,43 +10,137 @@ import struct
 import wave
 
 SAMPLE_RATE = 22050
+SFX_RATE = 16000
 OUT_DIR = "assets/audio"
 
+# Rising C-major pentatonic scale across a full octave (clearly audible climb!)
+PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]
 
-def write_wav(filename: str, samples: list[float]) -> None:
+
+def write_wav(filename: str, samples: list[float], rate: int = SAMPLE_RATE) -> None:
     path = os.path.join(OUT_DIR, filename)
     with wave.open(path, "w") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
-        wf.setframerate(SAMPLE_RATE)
+        wf.setframerate(rate)
         frames = bytearray()
         for s in samples:
             clamped = max(-1.0, min(1.0, s))
             frames.extend(struct.pack("<h", int(clamped * 32767)))
         wf.writeframes(frames)
-    kb = os.path.getsize(path) / 1024
-    print(f"  {filename}: {len(samples) / SAMPLE_RATE:.2f}s ({kb:.1f} KB)")
 
 
-def bell_tone(freq: float, dur: float, vol: float = 0.5, decay: float = 8.0) -> list[float]:
-    n = int(SAMPLE_RATE * dur)
+def bell_tone(
+    freq: float,
+    dur: float,
+    vol: float = 0.5,
+    decay: float = 8.0,
+    rate: int = SAMPLE_RATE,
+) -> list[float]:
+    n = int(rate * dur)
     out = []
     for i in range(n):
-        t = i / SAMPLE_RATE
+        t = i / rate
         attack = min(1.0, t / 0.008)
         env = attack * math.exp(-decay * t)
-        # Fundamental + gentle warm overtone
         sig = math.sin(2 * math.pi * freq * t) + 0.25 * math.sin(4 * math.pi * freq * t)
         out.append(sig * env * vol * 0.7)
     return out
 
 
-def mix_at(dst: list[float], src: list[float], start_sec: float) -> None:
-    start = int(start_sec * SAMPLE_RATE)
+def mix_at(dst: list[float], src: list[float], start_sec: float, rate: int = SAMPLE_RATE) -> None:
+    start = int(start_sec * rate)
     for i, val in enumerate(src):
         idx = start + i
         if idx < len(dst):
             dst[idx] += val
+
+
+def synth_pet_note(pet: str, base_freq: float) -> list[float]:
+    """Distinct acoustic timbre per pet at the exact pentatonic pitch."""
+    rate = SFX_RATE
+    dur = 0.28
+    n = int(rate * dur)
+    buf = [0.0] * n
+
+    for i in range(n):
+        t = i / rate
+        attack = min(1.0, t / 0.006)
+        phase = 2.0 * math.pi * t
+
+        if pet == "cat":
+            # Silky upward meow-chirp glide + bright bell overtone
+            glide = base_freq * (0.94 + 0.14 * min(1.0, t / 0.11))
+            env = attack * math.exp(-9.0 * t)
+            buf[i] = (
+                0.78 * math.sin(2 * math.pi * glide * t)
+                + 0.30 * math.sin(4 * math.pi * glide * t)
+                + 0.12 * math.sin(6 * math.pi * glide * t)
+            ) * env * 0.55
+        elif pet == "ginger_cat":
+            # Bright sparkling music-box chime (higher octave sparkle)
+            env = attack * math.exp(-8.5 * t)
+            buf[i] = (
+                0.68 * math.sin(phase * base_freq)
+                + 0.36 * math.sin(phase * base_freq * 2.0)
+                + 0.20 * math.sin(phase * base_freq * 3.0)
+            ) * env * 0.52
+        elif pet == "corgi":
+            # Warm bouncy wood-marimba / low boop-bark
+            f = base_freq * 0.68 * (1.0 - 0.14 * min(1.0, t / 0.06))
+            env = attack * math.exp(-12.5 * t)
+            buf[i] = (
+                0.85 * math.sin(2 * math.pi * f * t)
+                + 0.38 * math.sin(4 * math.pi * f * t)
+            ) * env * 0.64
+        elif pet == "bunny":
+            # Crisp, airy high double-blip pop
+            f = base_freq * 1.25
+            env = attack * math.exp(-15.0 * t)
+            sig = math.sin(phase * f) + 0.18 * math.sin(phase * f * 2.0)
+            if t > 0.065:
+                t2 = t - 0.065
+                env2 = min(1.0, t2 / 0.004) * math.exp(-16.0 * t2)
+                sig = sig * env + (math.sin(2 * math.pi * f * 1.25 * t2) * env2 * 0.85)
+                buf[i] = sig * 0.42
+            else:
+                buf[i] = sig * env * 0.48
+        elif pet == "capybara":
+            # Mellow deep kalimba/woodblock chill tone
+            f = base_freq * 0.55
+            env = attack * math.exp(-7.5 * t)
+            buf[i] = (
+                0.92 * math.sin(phase * f)
+                + 0.18 * math.sin(phase * f * 2.0)
+            ) * env * 0.62
+        elif pet == "fox":
+            # Playful quick plucked harp arpeggio
+            env = attack * math.exp(-11.0 * t)
+            buf[i] = (
+                0.70 * math.sin(phase * base_freq)
+                + 0.42 * math.sin(phase * base_freq * 2.0) * math.exp(-8.0 * t)
+                + 0.18 * math.sin(phase * base_freq * 4.0) * math.exp(-18.0 * t)
+            ) * env * 0.55
+        elif pet == "panda":
+            # Hollow cozy bamboo tube plink (odd harmonic!)
+            f = base_freq * 0.82
+            env = attack * math.exp(-10.0 * t)
+            buf[i] = (
+                0.85 * math.sin(phase * f)
+                + 0.34 * math.sin(phase * f * 3.0) * math.exp(-14.0 * t)
+            ) * env * 0.55
+        else:  # owl
+            # Soft airy flute / gentle hoot harmonic
+            f = base_freq * 0.90
+            att = min(1.0, t / 0.022)
+            vib = 1.0 + 0.012 * math.sin(2 * math.pi * 6.5 * t)
+            env = att * math.exp(-6.5 * t)
+            buf[i] = (
+                0.90 * math.sin(2 * math.pi * f * vib * t)
+                + 0.16 * math.sin(4 * math.pi * f * vib * t)
+            ) * env * 0.56
+
+    return buf
 
 
 def make_sfx_tap() -> list[float]:
@@ -53,8 +149,8 @@ def make_sfx_tap() -> list[float]:
 
 def make_sfx_pet() -> list[float]:
     buf = [0.0] * int(SAMPLE_RATE * 0.34)
-    mix_at(buf, bell_tone(523.25, 0.22, vol=0.45, decay=11.0), 0.0)   # C5
-    mix_at(buf, bell_tone(783.99, 0.26, vol=0.45, decay=9.0), 0.075)  # G5
+    mix_at(buf, bell_tone(523.25, 0.22, vol=0.45, decay=11.0), 0.0)
+    mix_at(buf, bell_tone(783.99, 0.26, vol=0.45, decay=9.0), 0.075)
     return buf
 
 
@@ -73,7 +169,7 @@ def make_sfx_hint() -> list[float]:
 
 
 def make_sfx_win() -> list[float]:
-    notes = [523.25, 659.25, 783.99, 1046.50]  # C5 E5 G5 C6
+    notes = [523.25, 659.25, 783.99, 1046.50]
     buf = [0.0] * int(SAMPLE_RATE * 0.85)
     for i, f in enumerate(notes):
         mix_at(buf, bell_tone(f, 0.48, vol=0.42, decay=6.0), i * 0.095)
@@ -81,14 +177,13 @@ def make_sfx_win() -> list[float]:
 
 
 def make_bgm_cozy() -> list[float]:
-    # Gentle 12-second looping music-box progression (C -> Am -> F -> G)
     dur = 12.0
     buf = [0.0] * int(SAMPLE_RATE * dur)
     chords = [
-        (0.0, [261.63, 329.63, 392.00, 523.25]),  # Cmaj
-        (3.0, [220.00, 261.63, 329.63, 440.00]),  # Amin
-        (6.0, [174.61, 220.00, 261.63, 349.23]),  # Fmaj
-        (9.0, [196.00, 246.94, 293.66, 392.00]),  # Gmaj
+        (0.0, [261.63, 329.63, 392.00, 523.25]),
+        (3.0, [220.00, 261.63, 329.63, 440.00]),
+        (6.0, [174.61, 220.00, 261.63, 349.23]),
+        (9.0, [196.00, 246.94, 293.66, 392.00]),
     ]
     melody = [
         (0.5, 659.25), (1.25, 783.99), (2.0, 659.25),
@@ -113,6 +208,17 @@ def main() -> None:
     write_wav("sfx_hint.wav", make_sfx_hint())
     write_wav("sfx_win.wav", make_sfx_win())
     write_wav("bgm_cozy.wav", make_bgm_cozy())
+
+    pets = ["cat", "ginger_cat", "corgi", "bunny", "capybara", "fox", "panda", "owl"]
+    for pet in pets:
+        for idx, freq in enumerate(PENTATONIC, start=1):
+            write_wav(f"sfx_pet_{pet}_{idx}.wav", synth_pet_note(pet, freq), rate=SFX_RATE)
+    total_kb = sum(
+        os.path.getsize(os.path.join(OUT_DIR, f))
+        for f in os.listdir(OUT_DIR)
+        if f.endswith(".wav")
+    ) / 1024
+    print(f"Done! Total audio size: {total_kb:.1f} KB")
 
 
 if __name__ == "__main__":

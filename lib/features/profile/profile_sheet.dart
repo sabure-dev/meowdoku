@@ -148,27 +148,35 @@ class _ProfileSheetState extends State<ProfileSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 6,
+            Row(
               children: <Widget>[
-                _StreakBadge(
-                  icon: Icons.local_fire_department_rounded,
-                  color: widget.settings.playedToday
-                      ? const Color(0xFFFF7A18)
-                      : theme.textSecondary,
-                  label: 'Серия: ${widget.settings.currentStreak} дн.',
+                Expanded(
+                  child: _StreakBadge(
+                    icon: Icons.local_fire_department_rounded,
+                    color: widget.settings.playedToday
+                        ? const Color(0xFFFF7A18)
+                        : theme.textSecondary,
+                    value: '${widget.settings.currentStreak} дн.',
+                    label: 'Серия',
+                  ),
                 ),
-                _StreakBadge(
-                  icon: Icons.emoji_events_rounded,
-                  color: const Color(0xFFDE9537),
-                  label: 'Рекорд: ${widget.settings.bestStreak} дн.',
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StreakBadge(
+                    icon: Icons.emoji_events_rounded,
+                    color: const Color(0xFFDE9537),
+                    value: '${widget.settings.bestStreak} дн.',
+                    label: 'Рекорд',
+                  ),
                 ),
-                _StreakBadge(
-                  icon: Icons.ac_unit_rounded,
-                  color: const Color(0xFF4EA6E8),
-                  label: 'Заморозки: ${widget.settings.streakFreezes}',
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StreakBadge(
+                    icon: Icons.ac_unit_rounded,
+                    color: const Color(0xFF4EA6E8),
+                    value: '${widget.settings.streakFreezes}',
+                    label: 'Заморозка',
+                  ),
                 ),
               ],
             ),
@@ -459,33 +467,56 @@ class _StreakBadge extends StatelessWidget {
   const _StreakBadge({
     required this.icon,
     required this.color,
+    required this.value,
     required this.label,
   });
 
   final IconData icon;
   final Color color;
+  final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: Row(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 1),
           Text(
             label,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: color,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: color.withValues(alpha: 0.85),
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

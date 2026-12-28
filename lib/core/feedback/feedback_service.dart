@@ -46,24 +46,15 @@ class FeedbackService {
   double sfxVolume = 0.72;
   double musicVolume = 0.24;
 
-  static const List<double> _pentatonicRates = <double>[
-    1.0,
-    1.122, // +2 semitones
-    1.260, // +4 semitones
-    1.498, // +7 semitones
-    1.682, // +9 semitones
-    2.0, // octave
-  ];
-
-  static double _petBasePitch(String skinId) => switch (skinId) {
-    'ginger_cat' => 1.04,
-    'corgi' => 0.92,
-    'bunny' => 1.1,
-    'capybara' => 0.88,
-    'fox' => 1.06,
-    'panda' => 0.95,
-    'owl' => 1.0,
-    _ => 1.0,
+  static const Set<String> _voicedPets = <String>{
+    'cat',
+    'ginger_cat',
+    'corgi',
+    'bunny',
+    'capybara',
+    'fox',
+    'panda',
+    'owl',
   };
 
   void syncSettings({
@@ -148,7 +139,6 @@ class FeedbackService {
   Future<void> _playSfx(
     String asset, {
     double gain = 1.0,
-    double playbackRate = 1.0,
   }) async {
     if (_disposed || !soundEnabled || sfxVolume <= 0.001) return;
     try {
@@ -159,7 +149,6 @@ class FeedbackService {
       }
       await player.stop();
       await player.setVolume((sfxVolume * gain).clamp(0.0, 1.0));
-      await player.setPlaybackRate(playbackRate.clamp(0.7, 2.0));
       await player.play(AssetSource('audio/$asset'));
     } catch (_) {
       // Ignore audio failures in headless/test environments.
@@ -199,9 +188,9 @@ class FeedbackService {
 
   void placePetSuccess({int streak = 1, String skinId = 'cat'}) {
     ensureMusicPlaying();
-    final idx = (streak - 1).clamp(0, _pentatonicRates.length - 1);
-    final rate = _pentatonicRates[idx] * _petBasePitch(skinId);
-    _playSfx('sfx_pet.wav', gain: 1.0, playbackRate: rate);
+    final step = ((streak - 1) % 6) + 1;
+    final pet = _voicedPets.contains(skinId) ? skinId : 'cat';
+    _playSfx('sfx_pet_${pet}_$step.wav', gain: 1.0);
     _vibrate(durationMs: 32);
   }
 
