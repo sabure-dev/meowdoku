@@ -200,17 +200,9 @@ class CatHouseCatalog {
       id: 'toy_aquarium',
       slot: RoomSlot.toy,
       name: 'Аквариум с рыбками',
-      subtitle: 'Живые рыбки и пузырьки',
+      subtitle: 'Акварельные рыбки',
       price: 110,
       swatch: Color(0xFF5DC4E8),
-    ),
-    RoomItem(
-      id: 'toy_stars',
-      slot: RoomSlot.toy,
-      name: 'Подвесные звёзды',
-      subtitle: 'Колышутся под потолком',
-      price: 95,
-      swatch: Color(0xFFF2CC5A),
     ),
     RoomItem(
       id: 'toy_butterfly',

@@ -272,10 +272,22 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     for (final bg in const <String>[
       'assets/icons/room_day.jpg',
       'assets/icons/room_night.jpg',
+      'assets/icons/room_sunset.jpg',
+      'assets/icons/room_snow.jpg',
+      'assets/icons/room_rain.jpg',
+      'assets/icons/room_sakura.jpg',
       'assets/icons/furn_basket.png',
       'assets/icons/furn_tent.png',
       'assets/icons/furn_tower.png',
       'assets/icons/furn_bowls.png',
+      'assets/icons/furn_aquarium.png',
+      'assets/icons/furn_fireplace.png',
+      'assets/icons/furn_fountain.png',
+      'assets/icons/furn_sakura_bowl.png',
+      'assets/icons/furn_box.png',
+      'assets/icons/furn_pillow.png',
+      'assets/icons/furn_royal.png',
+      'assets/icons/furn_monstera.png',
     ]) {
       precacheImage(AssetImage(bg), context);
     }
@@ -707,6 +719,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       .equippedItemFor(RoomSlot.bowl);
                                   final showNightRoom =
                                       _sleepMode || !_nightLampOn;
+                                  final dayRoomAsset = switch (windowId) {
+                                    'win_sunset' => 'assets/icons/room_sunset.jpg',
+                                    'win_snow' => 'assets/icons/room_snow.jpg',
+                                    'win_rain' => 'assets/icons/room_rain.jpg',
+                                    'win_sakura' => 'assets/icons/room_sakura.jpg',
+                                    _ => 'assets/icons/room_day.jpg',
+                                  };
+                                  final activeRoomAsset = showNightRoom
+                                      ? 'assets/icons/room_night.jpg'
+                                      : dayRoomAsset;
                                   final imgRect =
                                       RoomAmbientOverlayPainter.coverRect(
                                         Size(w, h),
@@ -737,50 +759,37 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     child: Stack(
                                       fit: StackFit.expand,
                                       children: <Widget>[
-                                        // 1. Hand-painted watercolor room (day <-> night crossfade!)
-                                        Image.asset(
-                                          'assets/icons/room_day.jpg',
-                                          fit: BoxFit.cover,
-                                          gaplessPlayback: true,
-                                        ),
-                                        AnimatedOpacity(
-                                          opacity: showNightRoom ? 1.0 : 0.0,
+                                        // 1. Hand-painted watercolor room with smooth crossfade across all seasons & night!
+                                        AnimatedSwitcher(
                                           duration: const Duration(
-                                            milliseconds: 520,
+                                            milliseconds: 480,
                                           ),
-                                          child: Image.asset(
-                                            'assets/icons/room_night.jpg',
-                                            fit: BoxFit.cover,
-                                            gaplessPlayback: true,
-                                          ),
-                                        ),
-                                        if (windowId == 'win_sunset' &&
-                                            !showNightRoom)
-                                          IgnorePointer(
-                                            child: Container(
-                                              color: const Color(0xFFFFA56A)
-                                                  .withValues(alpha: 0.16),
+                                          child: SizedBox.expand(
+                                            key: ValueKey<String>(
+                                              activeRoomAsset,
+                                            ),
+                                            child: Image.asset(
+                                              activeRoomAsset,
+                                              fit: BoxFit.cover,
+                                              gaplessPlayback: true,
                                             ),
                                           ),
-                                        // 2. Live weather, rugs, beds, bowls, plants, lights, fireplace, aquarium, butterfly, mouse & yarn!
+                                        ),
+                                        // 2. Live rugs, fairy lights, fireplace glow, butterfly, mouse & yarn!
                                         AnimatedBuilder(
                                           animation: _ambient,
                                           builder: (_, _) => CustomPaint(
                                             size: Size(w, h),
                                             painter: RoomAmbientOverlayPainter(
                                               t: _ambient.value,
-                                              windowId: windowId,
                                               rugId: rugId,
-                                              bedId: bedId,
                                               plantId: plantId,
-                                              bowlId: bowlId,
                                               activeToys: activeToys,
                                               yarnOffsetX: _yarnOffsetX,
-                                              isNight: showNightRoom,
                                             ),
                                           ),
                                         ),
-                                        // 3. Hand-drawn watercolor furniture (matching exact catalog slots!)
+                                        // 3. Hand-drawn watercolor furniture PNGs (zero primitive shapes!)
                                         if (activeToys.contains('toy_tower'))
                                           Positioned(
                                             left: imgRect.left +
@@ -796,53 +805,117 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               ),
                                             ),
                                           ),
-                                        if (bedId == 'bed_tent')
+                                        if (activeToys.contains('toy_aquarium'))
                                           Positioned(
                                             left: imgRect.left +
-                                                imgRect.width * 0.69,
+                                                imgRect.width *
+                                                    (activeToys.contains(
+                                                          'toy_tower',
+                                                        )
+                                                        ? 0.25
+                                                        : 0.03),
                                             top: imgRect.top +
-                                                imgRect.height * 0.45,
-                                            width: imgRect.width * 0.28,
+                                                imgRect.height * 0.48,
+                                            width: imgRect.width * 0.21,
                                             child: IgnorePointer(
                                               child: Image.asset(
-                                                'assets/icons/furn_tent.png',
+                                                'assets/icons/furn_aquarium.png',
+                                                fit: BoxFit.contain,
+                                                gaplessPlayback: true,
+                                              ),
+                                            ),
+                                          ),
+                                        if (plantId == 'plant_fireplace')
+                                          Positioned(
+                                            left: imgRect.left +
+                                                imgRect.width * 0.39,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.44,
+                                            width: imgRect.width * 0.23,
+                                            child: IgnorePointer(
+                                              child: Image.asset(
+                                                'assets/icons/furn_fireplace.png',
                                                 fit: BoxFit.contain,
                                                 gaplessPlayback: true,
                                               ),
                                             ),
                                           )
-                                        else if (bedId == 'bed_basket')
+                                        else if (plantId == 'plant_monstera')
                                           Positioned(
                                             left: imgRect.left +
-                                                imgRect.width * 0.70,
+                                                imgRect.width * 0.41,
                                             top: imgRect.top +
-                                                imgRect.height * 0.56,
-                                            width: imgRect.width * 0.26,
+                                                imgRect.height * 0.47,
+                                            width: imgRect.width * 0.20,
                                             child: IgnorePointer(
                                               child: Image.asset(
-                                                'assets/icons/furn_basket.png',
+                                                'assets/icons/furn_monstera.png',
                                                 fit: BoxFit.contain,
                                                 gaplessPlayback: true,
                                               ),
                                             ),
                                           ),
-                                        if (bowlId == 'bowl_basic' ||
-                                            (bowlId != 'bowl_fountain' &&
-                                                bowlId != 'bowl_sakura'))
-                                          Positioned(
-                                            left: imgRect.left +
-                                                imgRect.width * 0.145,
-                                            top: imgRect.top +
-                                                imgRect.height * 0.635,
-                                            width: imgRect.width * 0.22,
-                                            child: IgnorePointer(
-                                              child: Image.asset(
-                                                'assets/icons/furn_bowls.png',
-                                                fit: BoxFit.contain,
-                                                gaplessPlayback: true,
-                                              ),
+                                        Positioned(
+                                          left: imgRect.left +
+                                              imgRect.width *
+                                                  (bedId == 'bed_tent'
+                                                      ? 0.69
+                                                      : 0.70),
+                                          top: imgRect.top +
+                                              imgRect.height *
+                                                  (bedId == 'bed_tent'
+                                                      ? 0.44
+                                                      : 0.56),
+                                          width: imgRect.width *
+                                              (bedId == 'bed_tent'
+                                                  ? 0.29
+                                                  : 0.26),
+                                          child: IgnorePointer(
+                                            child: Image.asset(
+                                              switch (bedId) {
+                                                'bed_tent' =>
+                                                  'assets/icons/furn_tent.png',
+                                                'bed_basket' =>
+                                                  'assets/icons/furn_basket.png',
+                                                'bed_pillow' =>
+                                                  'assets/icons/furn_pillow.png',
+                                                'bed_royal' =>
+                                                  'assets/icons/furn_royal.png',
+                                                _ =>
+                                                  'assets/icons/furn_box.png',
+                                              },
+                                              fit: BoxFit.contain,
+                                              gaplessPlayback: true,
                                             ),
                                           ),
+                                        ),
+                                        Positioned(
+                                          left: imgRect.left +
+                                              imgRect.width * 0.145,
+                                          top: imgRect.top +
+                                              imgRect.height *
+                                                  (bowlId == 'bowl_fountain'
+                                                      ? 0.605
+                                                      : 0.635),
+                                          width: imgRect.width *
+                                              (bowlId == 'bowl_basic'
+                                                  ? 0.22
+                                                  : 0.16),
+                                          child: IgnorePointer(
+                                            child: Image.asset(
+                                              switch (bowlId) {
+                                                'bowl_fountain' =>
+                                                  'assets/icons/furn_fountain.png',
+                                                'bowl_sakura' =>
+                                                  'assets/icons/furn_sakura_bowl.png',
+                                                _ =>
+                                                  'assets/icons/furn_bowls.png',
+                                              },
+                                              fit: BoxFit.contain,
+                                              gaplessPlayback: true,
+                                            ),
+                                          ),
+                                        ),
                                         if (_callMarker != null)
                                           Positioned(
                                             left: _callMarker!.dx - 16,
