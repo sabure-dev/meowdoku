@@ -177,3 +177,30 @@ select cron.schedule(
   '0 * * * *',
   $$delete from public.rooms where created_at < now() - interval '24 hours'$$
 );
+
+-- Cloud progress backup (safe union/max merge across devices)
+create table if not exists public.user_progress (
+  id uuid primary key references auth.users (id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_progress enable row level security;
+revoke all on public.user_progress from anon;
+grant select, insert, update on public.user_progress to authenticated;
+
+drop policy if exists "user_progress_select_own" on public.user_progress;
+create policy "user_progress_select_own"
+  on public.user_progress for select to authenticated
+  using ((select auth.uid()) = id);
+
+drop policy if exists "user_progress_insert_own" on public.user_progress;
+create policy "user_progress_insert_own"
+  on public.user_progress for insert to authenticated
+  with check ((select auth.uid()) = id);
+
+drop policy if exists "user_progress_update_own" on public.user_progress;
+create policy "user_progress_update_own"
+  on public.user_progress for update to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);

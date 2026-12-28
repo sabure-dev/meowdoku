@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../app/theme/app_color_theme.dart';
 import '../../core/pets/pet_skin.dart';
 import '../../core/storage/app_progress_store.dart';
+import '../../core/storage/cloud_sync_service.dart';
 import '../achievements/achievements.dart';
 import '../game/state/saved_level_session.dart';
 import '../profile/avatar_frame.dart';
@@ -589,6 +590,145 @@ class AppSettingsController extends ChangeNotifier {
       for (final e in _savedSessions.entries) '${e.key}': e.value.toJson(),
     });
     return _store.saveSessionsJson(encoded);
+  }
+
+  /// Exports portable player progress for safe cross-device cloud sync.
+  Map<String, Object?> exportCloudProgress() => <String, Object?>{
+    'completedLevels': _completedLevels.toList(growable: false),
+    'bestScores': <String, int>{
+      for (final e in _bestScores.entries) '${e.key}': e.value,
+    },
+    'totalScore': _totalScore,
+    'lastLevelId': _lastLevelId,
+    'dailyStreak': _dailyStreak,
+    'bestStreak': _bestStreak,
+    'lastPlayedDate': _lastPlayedDate,
+    'lastDailyDate': _lastDailyDate,
+    'streakFreezes': _streakFreezes,
+    'flawlessWins': _flawlessWins,
+    'totalPetsPlaced': _totalPetsPlaced,
+    'bestTimes': <String, int>{
+      for (final e in _bestTimeSecondsBySize.entries) '${e.key}': e.value,
+    },
+    'hasExpert9Win': _hasExpert9Win,
+  };
+
+  static Map<String, Object?> _mergeCloudPayloads(
+    Map<String, Object?> local,
+    Map<String, Object?> remote,
+  ) {
+    final completed = <int>{
+      ...(local['completedLevels'] as List<dynamic>? ?? const <dynamic>[])
+          .whereType<int>(),
+      ...(remote['completedLevels'] as List<dynamic>? ?? const <dynamic>[])
+          .whereType<int>(),
+    };
+    final bestScores = <String, int>{};
+    for (final src in <Object?>[local['bestScores'], remote['bestScores']]) {
+      if (src is Map) {
+        for (final e in src.entries) {
+          final v = e.value;
+          if (v is int) {
+            final k = '${e.key}';
+            if ((bestScores[k] ?? 0) < v) bestScores[k] = v;
+          }
+        }
+      }
+    }
+    final bestTimes = <String, int>{};
+    for (final src in <Object?>[local['bestTimes'], remote['bestTimes']]) {
+      if (src is Map) {
+        for (final e in src.entries) {
+          final v = e.value;
+          if (v is int && v > 0) {
+            final k = '${e.key}';
+            if (bestTimes[k] == null || v < bestTimes[k]!) bestTimes[k] = v;
+          }
+        }
+      }
+    }
+    int maxInt(String key) {
+      final a = local[key] as int? ?? 0;
+      final b = remote[key] as int? ?? 0;
+      return a > b ? a : b;
+    }
+
+    String? latestDate(String key) {
+      final a = local[key] as String?;
+      final b = remote[key] as String?;
+      if (a == null) return b;
+      if (b == null) return a;
+      return a.compareTo(b) >= 0 ? a : b;
+    }
+
+    return <String, Object?>{
+      'completedLevels': completed.toList(growable: false),
+      'bestScores': bestScores,
+      'totalScore': maxInt('totalScore'),
+      'lastLevelId': maxInt('lastLevelId') == 0 ? 1 : maxInt('lastLevelId'),
+      'dailyStreak': maxInt('dailyStreak'),
+      'bestStreak': maxInt('bestStreak'),
+      'lastPlayedDate': latestDate('lastPlayedDate'),
+      'lastDailyDate': latestDate('lastDailyDate'),
+      'streakFreezes': maxInt('streakFreezes'),
+      'flawlessWins': maxInt('flawlessWins'),
+      'totalPetsPlaced': maxInt('totalPetsPlaced'),
+      'bestTimes': bestTimes,
+      'hasExpert9Win': (local['hasExpert9Win'] == true) ||
+          (remote['hasExpert9Win'] == true),
+    };
+  }
+
+  /// Syncs progress with Supabase cloud backup using safe union/max merge.
+  /// Returns true when sync succeeded.
+  Future<bool> syncWithCloud() async {
+    try {
+      final merged = await CloudSyncService.syncProgress(
+        localPayload: exportCloudProgress(),
+        merge: _mergeCloudPayloads,
+      );
+      if (merged == null) return false;
+
+      _completedLevels
+        ..clear()
+        ..addAll(
+          (merged['completedLevels'] as List<dynamic>? ?? const <dynamic>[])
+              .whereType<int>(),
+        );
+      _bestScores.clear();
+      final bs = merged['bestScores'];
+      if (bs is Map) {
+        for (final e in bs.entries) {
+          final k = int.tryParse('${e.key}');
+          final v = e.value;
+          if (k != null && v is int) _bestScores[k] = v;
+        }
+      }
+      _bestTimeSecondsBySize.clear();
+      final bt = merged['bestTimes'];
+      if (bt is Map) {
+        for (final e in bt.entries) {
+          final k = int.tryParse('${e.key}');
+          final v = e.value;
+          if (k != null && v is int) _bestTimeSecondsBySize[k] = v;
+        }
+      }
+      _totalScore = merged['totalScore'] as int? ?? _totalScore;
+      _lastLevelId = merged['lastLevelId'] as int? ?? _lastLevelId;
+      _dailyStreak = merged['dailyStreak'] as int? ?? _dailyStreak;
+      _bestStreak = merged['bestStreak'] as int? ?? _bestStreak;
+      _lastPlayedDate = merged['lastPlayedDate'] as String? ?? _lastPlayedDate;
+      _lastDailyDate = merged['lastDailyDate'] as String? ?? _lastDailyDate;
+      _streakFreezes = merged['streakFreezes'] as int? ?? _streakFreezes;
+      _flawlessWins = merged['flawlessWins'] as int? ?? _flawlessWins;
+      _totalPetsPlaced = merged['totalPetsPlaced'] as int? ?? _totalPetsPlaced;
+      _hasExpert9Win = merged['hasExpert9Win'] == true;
+      notifyListeners();
+      await _saveProgressSnapshot();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> resetProgress() async {
