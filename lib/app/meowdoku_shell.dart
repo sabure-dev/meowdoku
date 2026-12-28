@@ -7,6 +7,10 @@ import '../features/game/presentation/game_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/levels/level_repository.dart';
 import '../features/levels/levels_screen.dart';
+import '../features/multiplayer/local_demo_multiplayer_repository.dart';
+import '../features/multiplayer/multiplayer_repository.dart';
+import '../features/multiplayer/multiplayer_service.dart';
+import '../features/multiplayer/presentation/multiplayer_hub_screen.dart';
 import '../features/settings/app_settings_controller.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
@@ -30,6 +34,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
   final Random _random = Random();
 
   List<Puzzle> _levels = const <Puzzle>[];
+  MultiplayerRepository _mpRepo = LocalDemoMultiplayerRepository();
   bool _loading = true;
   bool _directLaunchActive = false;
   int _randomCounter = 1;
@@ -53,9 +58,11 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
       // Storage unavailable (e.g., restricted browser context) — use defaults.
     }
     final levels = await widget.repository.loadCampaign();
+    final mpRepo = await MultiplayerService.create();
     if (!mounted) return;
     setState(() {
       _levels = levels;
+      _mpRepo = mpRepo;
       _directLaunchActive = _settings.skipHomeToGame && levels.isNotEmpty;
       _loading = false;
     });
@@ -126,6 +133,17 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
     );
   }
 
+  void _openOnline(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MultiplayerHubScreen(
+          repository: _mpRepo,
+          settings: _settings,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -162,6 +180,7 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
                 onContinue: () => _openContinue(navContext),
                 onOpenLevels: () => _openLevels(navContext),
                 onPlayRandom: () => _openRandom(navContext),
+                onOpenOnline: () => _openOnline(navContext),
               );
             },
           ),

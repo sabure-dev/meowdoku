@@ -18,6 +18,7 @@ class HomeScreen extends StatelessWidget {
     required this.onContinue,
     required this.onOpenLevels,
     required this.onPlayRandom,
+    this.onOpenOnline,
   });
 
   final AppSettingsController settings;
@@ -25,6 +26,7 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onContinue;
   final VoidCallback onOpenLevels;
   final VoidCallback onPlayRandom;
+  final VoidCallback? onOpenOnline;
 
   @override
   Widget build(BuildContext context) {
@@ -254,6 +256,19 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (onOpenOnline != null) ...<Widget>[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: _SecondaryCardButton(
+                            icon: Icons.public_rounded,
+                            label: 'Онлайн • Друзья и Лидеры',
+                            surfaceColor: theme.surface,
+                            textColor: theme.textPrimary,
+                            onTap: onOpenOnline!,
+                          ),
+                        ),
+                      ],
                       const Spacer(flex: 2),
                     ],
                   ),
