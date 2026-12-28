@@ -9,10 +9,12 @@ class PetHeadWidget extends StatelessWidget {
     super.key,
     required this.skin,
     this.size,
+    this.useBoardHead = false,
   });
 
   final PetSkin skin;
   final double? size;
+  final bool useBoardHead;
 
   @override
   Widget build(BuildContext context) {
@@ -28,9 +30,10 @@ class PetHeadWidget extends StatelessWidget {
         ),
       );
     }
-    if (skin.headAsset.toLowerCase().endsWith('.png')) {
+    final asset = useBoardHead ? skin.effectiveBoardHeadAsset : skin.headAsset;
+    if (asset.toLowerCase().endsWith('.png')) {
       return Image.asset(
-        skin.headAsset,
+        asset,
         width: size,
         height: size,
         fit: BoxFit.contain,
@@ -38,7 +41,7 @@ class PetHeadWidget extends StatelessWidget {
       );
     }
     return SvgPicture.asset(
-      skin.headAsset,
+      asset,
       width: size,
       height: size,
     );

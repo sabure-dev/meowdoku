@@ -420,7 +420,7 @@ class _BoardTile extends StatelessWidget {
         children: <Widget>[
           Padding(
             key: const ValueKey<String>('pet'),
-            padding: EdgeInsets.all(radius * 0.35),
+            padding: EdgeInsets.all(radius * 0.16),
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0.35, end: 1.0),
               duration: const Duration(milliseconds: 280),
@@ -431,6 +431,7 @@ class _BoardTile extends StatelessWidget {
                 skin: skin,
                 seed: coord.row * 13 + coord.col * 7,
                 happyOnMount: true,
+                useBoardHead: true,
               ),
             ),
           ),

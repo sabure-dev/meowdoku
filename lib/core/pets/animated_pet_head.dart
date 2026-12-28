@@ -124,35 +124,68 @@ class _HandDrawnCatFrames {
   final Offset rightEye;
   final bool winkLeft;
 
-  static _HandDrawnCatFrames? forSkinId(String id) => switch (id) {
-    'cat' => const _HandDrawnCatFrames(
-      lidsAsset: 'assets/icons/cat_tuxedo_lids.png',
-      happyAsset: 'assets/icons/cat_tuxedo_happy.png',
-      leftEye: Offset(0.368, 0.415),
-      rightEye: Offset(0.628, 0.413),
-    ),
-    'ginger_cat' => const _HandDrawnCatFrames(
-      lidsAsset: 'assets/icons/cat_apricot_lids.png',
-      happyAsset: 'assets/icons/cat_apricot_happy.png',
-      leftEye: Offset(0.367, 0.416),
-      rightEye: Offset(0.625, 0.414),
-      winkLeft: false,
-    ),
-    'calico' => const _HandDrawnCatFrames(
-      lidsAsset: 'assets/icons/cat_calico_lids.png',
-      happyAsset: 'assets/icons/cat_calico_happy.png',
-      leftEye: Offset(0.372, 0.418),
-      rightEye: Offset(0.631, 0.416),
-    ),
-    'british' => const _HandDrawnCatFrames(
-      lidsAsset: 'assets/icons/cat_british_lids.png',
-      happyAsset: 'assets/icons/cat_british_happy.png',
-      leftEye: Offset(0.374, 0.409),
-      rightEye: Offset(0.624, 0.407),
-      winkLeft: false,
-    ),
-    _ => null,
-  };
+  static _HandDrawnCatFrames? forSkinId(String id, {bool boardHead = false}) {
+    if (boardHead) {
+      return switch (id) {
+        'cat' => const _HandDrawnCatFrames(
+          lidsAsset: 'assets/icons/cat_tuxedo_head_lids.png',
+          happyAsset: 'assets/icons/cat_tuxedo_head_happy.png',
+          leftEye: Offset(0.363, 0.539),
+          rightEye: Offset(0.633, 0.536),
+        ),
+        'ginger_cat' => const _HandDrawnCatFrames(
+          lidsAsset: 'assets/icons/cat_apricot_head_lids.png',
+          happyAsset: 'assets/icons/cat_apricot_head_happy.png',
+          leftEye: Offset(0.363, 0.542),
+          rightEye: Offset(0.634, 0.540),
+          winkLeft: false,
+        ),
+        'calico' => const _HandDrawnCatFrames(
+          lidsAsset: 'assets/icons/cat_calico_head_lids.png',
+          happyAsset: 'assets/icons/cat_calico_head_happy.png',
+          leftEye: Offset(0.361, 0.541),
+          rightEye: Offset(0.634, 0.539),
+        ),
+        'british' => const _HandDrawnCatFrames(
+          lidsAsset: 'assets/icons/cat_british_head_lids.png',
+          happyAsset: 'assets/icons/cat_british_head_happy.png',
+          leftEye: Offset(0.368, 0.532),
+          rightEye: Offset(0.630, 0.530),
+          winkLeft: false,
+        ),
+        _ => null,
+      };
+    }
+    return switch (id) {
+      'cat' => const _HandDrawnCatFrames(
+        lidsAsset: 'assets/icons/cat_tuxedo_lids.png',
+        happyAsset: 'assets/icons/cat_tuxedo_happy.png',
+        leftEye: Offset(0.368, 0.415),
+        rightEye: Offset(0.628, 0.413),
+      ),
+      'ginger_cat' => const _HandDrawnCatFrames(
+        lidsAsset: 'assets/icons/cat_apricot_lids.png',
+        happyAsset: 'assets/icons/cat_apricot_happy.png',
+        leftEye: Offset(0.367, 0.416),
+        rightEye: Offset(0.625, 0.414),
+        winkLeft: false,
+      ),
+      'calico' => const _HandDrawnCatFrames(
+        lidsAsset: 'assets/icons/cat_calico_lids.png',
+        happyAsset: 'assets/icons/cat_calico_happy.png',
+        leftEye: Offset(0.372, 0.418),
+        rightEye: Offset(0.631, 0.416),
+      ),
+      'british' => const _HandDrawnCatFrames(
+        lidsAsset: 'assets/icons/cat_british_lids.png',
+        happyAsset: 'assets/icons/cat_british_happy.png',
+        leftEye: Offset(0.374, 0.409),
+        rightEye: Offset(0.624, 0.407),
+        winkLeft: false,
+      ),
+      _ => null,
+    };
+  }
 }
 
 /// Brings any [PetSkin] to life with bottom-anchored breathing & sway (strict
@@ -169,6 +202,7 @@ class AnimatedPetHead extends StatefulWidget {
     this.enablePoke = false,
     this.ambientIdle = true,
     this.happyOnMount = false,
+    this.useBoardHead = false,
   });
 
   final PetSkin skin;
@@ -177,6 +211,7 @@ class AnimatedPetHead extends StatefulWidget {
   final bool enablePoke;
   final bool ambientIdle;
   final bool happyOnMount;
+  final bool useBoardHead;
 
   @override
   State<AnimatedPetHead> createState() => _AnimatedPetHeadState();
@@ -226,14 +261,18 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
   @override
   void didUpdateWidget(covariant AnimatedPetHead oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.skin.id != widget.skin.id) {
+    if (oldWidget.skin.id != widget.skin.id ||
+        oldWidget.useBoardHead != widget.useBoardHead) {
       _precacheOverlays();
     }
   }
 
   void _precacheOverlays() {
     if (widget.skin.hasCustomHead) return;
-    final frames = _HandDrawnCatFrames.forSkinId(widget.skin.id);
+    final frames = _HandDrawnCatFrames.forSkinId(
+      widget.skin.id,
+      boardHead: widget.useBoardHead,
+    );
     if (frames == null) return;
     precacheImage(AssetImage(frames.lidsAsset), context);
     precacheImage(AssetImage(frames.happyAsset), context);
@@ -275,7 +314,10 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
         : _PetEyeSpec.forSkinId(widget.skin.id);
     final handFrames = widget.skin.hasCustomHead
         ? null
-        : _HandDrawnCatFrames.forSkinId(widget.skin.id);
+        : _HandDrawnCatFrames.forSkinId(
+            widget.skin.id,
+            boardHead: widget.useBoardHead,
+          );
 
     Widget body = AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
@@ -560,7 +602,11 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
           ],
         );
       },
-      child: PetHeadWidget(skin: widget.skin, size: widget.size),
+      child: PetHeadWidget(
+        skin: widget.skin,
+        size: widget.size,
+        useBoardHead: widget.useBoardHead,
+      ),
     );
 
     if (widget.enablePoke) {

@@ -122,30 +122,23 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
                       GestureDetector(
                         onTap: () => PetCollectionSheet.show(context, settings),
+                        behavior: HitTestBehavior.translucent,
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: <Widget>[
-                            Container(
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: theme.surface,
-                                borderRadius: BorderRadius.circular(32),
-                                boxShadow: AppTheme.softShadow,
-                              ),
-                              child: AnimatedPetHead(
-                                skin: skin,
-                                size: 96,
-                                seed: 1,
-                              ),
+                            AnimatedPetHead(
+                              skin: skin,
+                              size: 152,
+                              seed: 1,
                             ),
                             Positioned(
-                              right: -4,
-                              bottom: -4,
+                              right: 8,
+                              bottom: 8,
                               child: Container(
-                                padding: const EdgeInsets.all(7),
+                                padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color: theme.accent,
                                   shape: BoxShape.circle,
@@ -161,7 +154,7 @@ class HomeScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 8),
                       Text(
                         'Meowdoku',
                         style: TextStyle(

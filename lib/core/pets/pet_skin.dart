@@ -68,6 +68,7 @@ class PetSkin {
     required this.emptyTitle,
     required this.refillLabel,
     required this.headAsset,
+    this.boardHeadAsset,
     required this.silhouetteAsset,
     required this.lifeActiveAsset,
     required this.lifeEmptyAsset,
@@ -84,6 +85,9 @@ class PetSkin {
   final String emptyTitle;
   final String refillLabel;
   final String headAsset;
+  /// Optional cropped head-only asset used inside puzzle board tiles while
+  /// keeping the full bust portrait in menus, tracker, and Cat House.
+  final String? boardHeadAsset;
   final String silhouetteAsset;
   final String lifeActiveAsset;
   final String lifeEmptyAsset;
@@ -95,6 +99,7 @@ class PetSkin {
 
   bool get hasCustomHead => customHeadBytes != null && customHeadBytes!.isNotEmpty;
   bool get hasCustomLife => customLifeBytes != null && customLifeBytes!.isNotEmpty;
+  String get effectiveBoardHeadAsset => boardHeadAsset ?? headAsset;
 }
 
 /// Built-in collectible pet skin catalog and factory for custom photo skins.
@@ -108,6 +113,7 @@ class PetSkins {
     emptyTitle: 'Рыбки закончились',
     refillLabel: 'Продолжить (+3 рыбки)',
     headAsset: 'assets/icons/cat_tuxedo.png',
+    boardHeadAsset: 'assets/icons/cat_tuxedo_head.png',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
     lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
@@ -123,6 +129,7 @@ class PetSkins {
     emptyTitle: 'Рыбки закончились',
     refillLabel: 'Продолжить (+3 рыбки)',
     headAsset: 'assets/icons/cat_apricot.png',
+    boardHeadAsset: 'assets/icons/cat_apricot_head.png',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
     lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
@@ -138,6 +145,7 @@ class PetSkins {
     emptyTitle: 'Рыбки закончились',
     refillLabel: 'Продолжить (+3 рыбки)',
     headAsset: 'assets/icons/cat_calico.png',
+    boardHeadAsset: 'assets/icons/cat_calico_head.png',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
     lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
@@ -153,6 +161,7 @@ class PetSkins {
     emptyTitle: 'Рыбки закончились',
     refillLabel: 'Продолжить (+3 рыбки)',
     headAsset: 'assets/icons/cat_british.png',
+    boardHeadAsset: 'assets/icons/cat_british_head.png',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
     lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
