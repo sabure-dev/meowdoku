@@ -4,13 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../core/pets/pet_skin.dart';
 import '../../levels/level_repository.dart';
+import '../../settings/app_settings_controller.dart';
+import '../../settings/settings_sheet.dart';
 import '../domain/domain.dart';
 import '../state/game_controller.dart';
 import 'widgets/game_result_dialog.dart';
-import 'widgets/game_top_bar.dart';
 import 'widgets/game_toolbar.dart';
+import 'widgets/game_top_bar.dart';
 import 'widgets/lives_pill.dart';
 import 'widgets/puzzle_board.dart';
 import 'widgets/rules_banner.dart';
@@ -20,12 +23,22 @@ class GameScreen extends StatefulWidget {
   const GameScreen({
     super.key,
     this.initialPuzzle,
+    this.levels,
+    this.initialIndex = 0,
+    this.isRandomMode = false,
+    this.onGenerateNextRandom,
     this.repository = const LevelRepository(),
+    this.settings,
     this.skin = PetSkins.cat,
   });
 
   final Puzzle? initialPuzzle;
+  final List<Puzzle>? levels;
+  final int initialIndex;
+  final bool isRandomMode;
+  final Puzzle Function()? onGenerateNextRandom;
   final LevelRepository repository;
+  final AppSettingsController? settings;
   final PetSkin skin;
 
   @override
@@ -42,10 +55,23 @@ class _GameScreenState extends State<GameScreen> {
   bool _dialogOpen = false;
   String? _error;
 
+  bool get _autoCross => widget.settings?.autoCrossEnabled ?? true;
+  bool get _softMode => widget.settings?.softMode ?? false;
+  bool get _showRules => widget.settings?.showRules ?? true;
+  bool get _haptics => widget.settings?.hapticsEnabled ?? true;
+  PetSkin get _skin => widget.settings?.activeSkin ?? widget.skin;
+
   @override
   void initState() {
     super.initState();
-    if (widget.initialPuzzle != null) {
+    widget.settings?.addListener(_onSettingsChanged);
+
+    if (widget.levels != null && widget.levels!.isNotEmpty) {
+      _levels = widget.levels!;
+      _index = widget.initialIndex.clamp(0, _levels.length - 1);
+      _attachController(_levels[_index]);
+      _loading = false;
+    } else if (widget.initialPuzzle != null) {
       _levels = <Puzzle>[widget.initialPuzzle!];
       _attachController(widget.initialPuzzle!);
       _loading = false;
@@ -56,10 +82,20 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    widget.settings?.removeListener(_onSettingsChanged);
     _errorClearTimer?.cancel();
     _controller?.removeListener(_onControllerChanged);
     _controller?.dispose();
     super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    final ctrl = _controller;
+    if (ctrl != null) {
+      ctrl.setAutoCrossEnabled(_autoCross);
+      ctrl.setSoftMode(_softMode);
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadLevels() async {
@@ -75,8 +111,8 @@ class _GameScreenState extends State<GameScreen> {
       }
       setState(() {
         _levels = loaded;
-        _index = 0;
-        _attachController(loaded.first);
+        _index = widget.initialIndex.clamp(0, loaded.length - 1);
+        _attachController(loaded[_index]);
         _loading = false;
       });
     } catch (e) {
@@ -91,7 +127,11 @@ class _GameScreenState extends State<GameScreen> {
   void _attachController(Puzzle puzzle) {
     _controller?.removeListener(_onControllerChanged);
     _controller?.dispose();
-    final ctrl = GameController(puzzle: puzzle);
+    final ctrl = GameController(
+      puzzle: puzzle,
+      autoCrossEnabled: _autoCross,
+      softMode: _softMode,
+    );
     ctrl.addListener(_onControllerChanged);
     _controller = ctrl;
     _lastStatus = ctrl.status;
@@ -102,7 +142,7 @@ class _GameScreenState extends State<GameScreen> {
     if (ctrl == null) return;
 
     if (ctrl.errorCell != null) {
-      HapticFeedback.heavyImpact();
+      if (_haptics) HapticFeedback.heavyImpact();
       _errorClearTimer?.cancel();
       _errorClearTimer = Timer(const Duration(milliseconds: 650), () {
         if (mounted) _controller?.clearErrorHighlight();
@@ -112,10 +152,11 @@ class _GameScreenState extends State<GameScreen> {
     if (ctrl.status != _lastStatus && !_dialogOpen) {
       _lastStatus = ctrl.status;
       if (ctrl.status == GameStatus.won) {
-        HapticFeedback.mediumImpact();
+        if (_haptics) HapticFeedback.mediumImpact();
+        _recordCompletion(ctrl);
         _showVictoryDialog(ctrl);
       } else if (ctrl.status == GameStatus.lost) {
-        HapticFeedback.heavyImpact();
+        if (_haptics) HapticFeedback.heavyImpact();
         _showDefeatDialog(ctrl);
       }
     } else {
@@ -125,11 +166,32 @@ class _GameScreenState extends State<GameScreen> {
     if (mounted) setState(() {});
   }
 
-  void _stepLevel(int delta) {
+  void _recordCompletion(GameController ctrl) {
+    final settings = widget.settings;
+    if (settings == null || widget.isRandomMode) return;
+    final nextIndex = (_index + 1) % _levels.length;
+    final nextId = _levels[nextIndex].id;
+    settings.recordLevelCompleted(
+      levelId: ctrl.puzzle.id,
+      levelScore: ctrl.score,
+      nextLevelId: nextId,
+    );
+  }
+
+  void _nextLevel() {
     final ctrl = _controller;
-    if (_levels.isEmpty || ctrl == null) return;
-    _index = (_index + delta + _levels.length) % _levels.length;
-    ctrl.loadPuzzle(_levels[_index], resetScore: false);
+    if (ctrl == null) return;
+    if (widget.isRandomMode && widget.onGenerateNextRandom != null) {
+      final next = widget.onGenerateNextRandom!();
+      ctrl.loadPuzzle(next, resetScore: false);
+      _lastStatus = ctrl.status;
+      return;
+    }
+    if (_levels.isEmpty) return;
+    _index = (_index + 1) % _levels.length;
+    final nextPuzzle = _levels[_index];
+    widget.settings?.setLastLevelId(nextPuzzle.id);
+    ctrl.loadPuzzle(nextPuzzle, resetScore: false);
     _lastStatus = ctrl.status;
   }
 
@@ -142,10 +204,10 @@ class _GameScreenState extends State<GameScreen> {
         level: ctrl.puzzle.id,
         score: ctrl.score,
         mistakes: ctrl.mistakes,
-        skin: widget.skin,
+        skin: _skin,
         onNextLevel: () {
           Navigator.of(dialogContext).pop();
-          _stepLevel(1);
+          _nextLevel();
         },
         onReplay: () {
           Navigator.of(dialogContext).pop();
@@ -162,7 +224,7 @@ class _GameScreenState extends State<GameScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => DefeatDialog(
-        skin: widget.skin,
+        skin: _skin,
         onContinue: () {
           Navigator.of(dialogContext).pop();
           ctrl.continueWithRefilledLives();
@@ -174,6 +236,13 @@ class _GameScreenState extends State<GameScreen> {
       ),
     );
     _dialogOpen = false;
+  }
+
+  void _openSettings() {
+    final settings = widget.settings;
+    if (settings != null) {
+      SettingsSheet.show(context, settings);
+    }
   }
 
   @override
@@ -200,6 +269,9 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
+    final hint = ctrl.activeHint;
+    final canPop = Navigator.of(context).canPop();
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -213,29 +285,34 @@ class _GameScreenState extends State<GameScreen> {
                   GameTopBar(
                     level: ctrl.puzzle.id,
                     score: ctrl.score,
-                    onBack: _levels.length > 1 ? () => _stepLevel(-1) : null,
-                    onSettings: _levels.length > 1 ? () => _stepLevel(1) : null,
+                    onBack: canPop ? () => Navigator.of(context).pop() : null,
+                    onSettings: widget.settings != null ? _openSettings : null,
                   ),
                   const SizedBox(height: 14),
                   LivesPill(
                     lives: ctrl.softMode ? ctrl.maxLives : ctrl.lives,
                     maxLives: ctrl.maxLives,
-                    skin: widget.skin,
+                    skin: _skin,
                   ),
-                  const SizedBox(height: 12),
-                  RulesBanner(skin: widget.skin),
+                  if (_showRules) ...<Widget>[
+                    const SizedBox(height: 12),
+                    RulesBanner(skin: _skin),
+                  ],
                   const SizedBox(height: 18),
                   PuzzleBoard(
                     puzzle: ctrl.puzzle,
                     pets: ctrl.pets,
                     crosses: ctrl.crosses,
-                    skin: widget.skin,
+                    skin: _skin,
                     errorCell: ctrl.errorCell,
                     errorPulseId: ctrl.errorPulseId,
                     conflictCells: ctrl.conflictCells,
+                    hintTarget: hint?.target,
+                    hintHighlightCells:
+                        hint?.highlightCells ?? const <CellCoord>{},
                     onSingleTap: ctrl.toggleCross,
                     onDoubleTap: (coord, {required revertLastCrossToggle}) {
-                      HapticFeedback.lightImpact();
+                      if (_haptics) HapticFeedback.lightImpact();
                       ctrl.togglePet(
                         coord,
                         revertLastCrossToggle: revertLastCrossToggle,
@@ -245,28 +322,30 @@ class _GameScreenState extends State<GameScreen> {
                     onSwipeUpdate: ctrl.updateSwipe,
                     onSwipeEnd: ctrl.endSwipe,
                   ),
-                  const SizedBox(height: 16),
+                  if (hint != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    _HintCard(
+                      message: hint.messageRu,
+                      onClose: ctrl.clearHint,
+                    ),
+                  ],
+                  const SizedBox(height: 14),
                   GameToolbar(
                     canUndo: ctrl.canUndo,
                     canRedo: ctrl.canRedo,
-                    autoCrossEnabled: ctrl.autoCrossEnabled,
-                    softMode: ctrl.softMode,
                     onUndo: ctrl.undo,
                     onRedo: ctrl.redo,
                     onClearCrosses: ctrl.clearManualCrosses,
+                    onHint: ctrl.requestHint,
                     onRestart: ctrl.restart,
-                    onToggleAutoCross: () {
-                      ctrl.setAutoCrossEnabled(!ctrl.autoCrossEnabled);
-                    },
-                    onToggleSoftMode: () {
-                      ctrl.setSoftMode(!ctrl.softMode);
-                    },
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X',
-                    style: TextStyle(
-                      fontSize: 11.5,
+                  Text(
+                    ctrl.softMode
+                        ? 'Мягкий режим: рыбки не тратятся  •  Тап — X  •  Двойной — питомец'
+                        : 'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X',
+                    style: const TextStyle(
+                      fontSize: 11,
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary,
                     ),
@@ -277,6 +356,55 @@ class _GameScreenState extends State<GameScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HintCard extends StatelessWidget {
+  const _HintCard({
+    required this.message,
+    required this.onClose,
+  });
+
+  final String message;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF8E1),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF3CE6B)),
+        boxShadow: AppTheme.subtleShadow,
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(
+            Icons.lightbulb_rounded,
+            color: Color(0xFFDE9537),
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded, size: 18),
+            color: AppColors.textSecondary,
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
       ),
     );
   }

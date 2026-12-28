@@ -1,4 +1,5 @@
 export 'generator.dart';
+export 'hint_engine.dart';
 export 'logical_solver.dart';
 export 'models/cell_coord.dart';
 export 'models/difficulty.dart';

@@ -22,6 +22,8 @@ class PuzzleBoard extends StatefulWidget {
     this.errorCell,
     this.errorPulseId = 0,
     this.conflictCells = const <CellCoord>{},
+    this.hintTarget,
+    this.hintHighlightCells = const <CellCoord>{},
     this.onSingleTap,
     this.onDoubleTap,
     this.onSwipeStart,
@@ -36,6 +38,8 @@ class PuzzleBoard extends StatefulWidget {
   final CellCoord? errorCell;
   final int errorPulseId;
   final Set<CellCoord> conflictCells;
+  final CellCoord? hintTarget;
+  final Set<CellCoord> hintHighlightCells;
 
   /// Returns true if the single tap actually flipped a manual X.
   final bool Function(CellCoord coord)? onSingleTap;
@@ -213,6 +217,10 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
                                       errorPulseId: widget.errorPulseId,
                                       hasConflict: widget.conflictCells
                                           .contains(CellCoord(r, c)),
+                                      isHintTarget:
+                                          widget.hintTarget == CellCoord(r, c),
+                                      isHintArea: widget.hintHighlightCells
+                                          .contains(CellCoord(r, c)),
                                       skin: widget.skin,
                                     ),
                                   ),
@@ -249,6 +257,8 @@ class _BoardTile extends StatelessWidget {
     required this.isError,
     required this.errorPulseId,
     required this.hasConflict,
+    required this.isHintTarget,
+    required this.isHintArea,
     required this.skin,
   });
 
@@ -260,21 +270,31 @@ class _BoardTile extends StatelessWidget {
   final bool isError;
   final int errorPulseId;
   final bool hasConflict;
+  final bool isHintTarget;
+  final bool isHintArea;
   final PetSkin skin;
 
   @override
   Widget build(BuildContext context) {
+    final hasBorder = isError || hasConflict || isHintTarget || isHintArea;
     final borderColor = (isError || hasConflict)
         ? AppColors.danger
-        : Colors.transparent;
+        : (isHintTarget
+              ? const Color(0xFFFFD54F)
+              : Colors.white.withValues(alpha: 0.72));
+    final borderWidth = isHintTarget ? 3.2 : (isError || hasConflict ? 2.5 : 1.6);
 
     Widget content = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
       decoration: BoxDecoration(
-        color: isError ? Color.lerp(color, AppColors.danger, 0.35) : color,
+        color: isError
+            ? Color.lerp(color, AppColors.danger, 0.35)
+            : (isHintTarget
+                  ? Color.lerp(color, Colors.white, 0.18)
+                  : color),
         borderRadius: BorderRadius.circular(radius),
-        border: (isError || hasConflict)
-            ? Border.all(color: borderColor, width: 2.5)
+        border: hasBorder
+            ? Border.all(color: borderColor, width: borderWidth)
             : null,
       ),
       child: AnimatedSwitcher(

@@ -112,17 +112,34 @@ void main() {
       expect(ctrl.canUndo, isFalse);
     });
 
-    test('soft mode detects conflicts without spending lives', () {
+    test('soft mode rejects wrong pet without spending lives', () {
       final ctrl = GameController(puzzle: puzzle, softMode: true);
 
-      ctrl.togglePet(const CellCoord(0, 0));
-      ctrl.togglePet(const CellCoord(0, 1)); // row, region, adjacent conflict
-
+      ctrl.togglePet(const CellCoord(0, 0)); // wrong cell
       expect(ctrl.lives, 3);
-      expect(ctrl.conflictCells, containsAll(<CellCoord>[
-        const CellCoord(0, 0),
-        const CellCoord(0, 1),
-      ]));
+      expect(ctrl.mistakes, 1);
+      expect(ctrl.errorCell, const CellCoord(0, 0));
+      expect(ctrl.cellAt(0, 0).hasPet, isFalse);
+      expect(ctrl.status, GameStatus.playing);
+
+      // Even after many mistakes in soft mode, player does not lose.
+      ctrl.togglePet(const CellCoord(0, 2));
+      ctrl.togglePet(const CellCoord(0, 3));
+      ctrl.togglePet(const CellCoord(1, 0));
+      expect(ctrl.lives, 3);
+      expect(ctrl.status, GameStatus.playing);
+    });
+
+    test('requestHint suggests a valid cell and clears after placement', () {
+      final ctrl = GameController(puzzle: puzzle);
+      final hint = ctrl.requestHint();
+
+      expect(hint, isNotNull);
+      expect(ctrl.activeHint, isNotNull);
+      expect(ctrl.hintsUsed, 1);
+
+      ctrl.togglePet(puzzle.solutionCoords.first);
+      expect(ctrl.activeHint, isNull);
     });
 
     test('placing full unique solution triggers win and clean bonus', () {

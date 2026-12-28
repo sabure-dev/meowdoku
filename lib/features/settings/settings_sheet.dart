@@ -1,0 +1,165 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/app_colors.dart';
+import 'app_settings_controller.dart';
+
+/// Modal bottom sheet with gameplay preferences and progress reset.
+class SettingsSheet extends StatelessWidget {
+  const SettingsSheet({
+    super.key,
+    required this.settings,
+  });
+
+  final AppSettingsController settings;
+
+  static Future<void> show(
+    BuildContext context,
+    AppSettingsController settings,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SettingsSheet(settings: settings),
+    );
+  }
+
+  Future<void> _confirmReset(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Сбросить прогресс?'),
+        content: const Text(
+          'Пройденные уровни и набранные очки будут очищены.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Сбросить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await settings.resetProgress();
+      if (context.mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.ruleCellEmpty,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Настройки',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Авто-крестики (X)',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Закрывать строку, столбец, соседей и цвет питомца',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.autoCrossEnabled,
+                  onChanged: settings.setAutoCrossEnabled,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Мягкий режим',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Ошибки подсвечиваются, но рыбки не тратятся',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.softMode,
+                  onChanged: settings.setSoftMode,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Показывать правила',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.showRules,
+                  onChanged: settings.setShowRules,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Вибрация',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  activeThumbColor: const Color(0xFFDE9537),
+                  value: settings.hapticsEnabled,
+                  onChanged: settings.setHapticsEnabled,
+                ),
+                const Divider(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: () => _confirmReset(context),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: AppColors.danger,
+                    ),
+                    label: const Text(
+                      'Сбросить прогресс',
+                      style: TextStyle(
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

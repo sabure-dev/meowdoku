@@ -46,6 +46,8 @@ class GameController extends ChangeNotifier {
   GameStatus _status = GameStatus.playing;
   CellCoord? _errorCell;
   int _errorPulseId = 0;
+  HintSuggestion? _activeHint;
+  int _hintsUsed = 0;
   Set<CellCoord> _conflictCells = const <CellCoord>{};
 
   final List<_BoardSnapshot> _undoStack = <_BoardSnapshot>[];
@@ -67,6 +69,8 @@ class GameController extends ChangeNotifier {
   GameStatus get status => _status;
   CellCoord? get errorCell => _errorCell;
   int get errorPulseId => _errorPulseId;
+  HintSuggestion? get activeHint => _activeHint;
+  int get hintsUsed => _hintsUsed;
   Set<CellCoord> get conflictCells => _conflictCells;
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
@@ -127,6 +131,8 @@ class GameController extends ChangeNotifier {
     _streak = 0;
     _status = GameStatus.playing;
     _errorCell = null;
+    _activeHint = null;
+    _hintsUsed = 0;
     _conflictCells = const <CellCoord>{};
     _undoStack.clear();
     _redoStack.clear();
@@ -196,14 +202,17 @@ class GameController extends ChangeNotifier {
       return;
     }
 
-    // Strict mode: verify against unique solution immediately.
-    if (!_softMode && !_puzzle.isSolutionCell(coord.row, coord.col)) {
+    // Always validate against the unique solution; soft mode only skips
+    // spending lives (fish) so players cannot place pets arbitrarily.
+    if (!_puzzle.isSolutionCell(coord.row, coord.col)) {
       _mistakes++;
       _streak = 0;
-      _lives = (_lives - 1).clamp(0, maxLives);
+      if (!_softMode) {
+        _lives = (_lives - 1).clamp(0, maxLives);
+      }
       _errorCell = coord;
       _errorPulseId++;
-      if (_lives == 0) _status = GameStatus.lost;
+      if (!_softMode && _lives == 0) _status = GameStatus.lost;
       notifyListeners();
       return;
     }
@@ -212,11 +221,10 @@ class GameController extends ChangeNotifier {
     _grid[coord.row][coord.col] = cell.copyWith(hasPet: true);
     if (_autoCrossEnabled) _applyAutoCrossDelta(coord, 1);
     _errorCell = null;
+    _activeHint = null;
 
-    if (!_softMode) {
-      _streak++;
-      _score += 10 + (_puzzle.size - 5).clamp(0, 5) * 2 + (_streak - 1) * 2;
-    }
+    _streak++;
+    _score += 10 + (_puzzle.size - 5).clamp(0, 5) * 2 + (_streak - 1) * 2;
 
     _recomputeConflicts();
     _checkWin();
@@ -336,6 +344,28 @@ class GameController extends ChangeNotifier {
     _softMode = enabled;
     _errorCell = null;
     _recomputeConflicts();
+    notifyListeners();
+  }
+
+  /// Requests a logical hint for the current board state.
+  HintSuggestion? requestHint() {
+    if (_status != GameStatus.playing) return null;
+    final hint = HintEngine.nextHint(
+      puzzle: _puzzle,
+      placedPets: pets,
+      crossedCells: crosses,
+    );
+    if (hint != null) {
+      _activeHint = hint;
+      _hintsUsed++;
+      notifyListeners();
+    }
+    return hint;
+  }
+
+  void clearHint() {
+    if (_activeHint == null) return;
+    _activeHint = null;
     notifyListeners();
   }
 

@@ -9,95 +9,75 @@ class GameToolbar extends StatelessWidget {
     super.key,
     required this.canUndo,
     required this.canRedo,
-    required this.autoCrossEnabled,
-    required this.softMode,
     required this.onUndo,
     required this.onRedo,
     required this.onClearCrosses,
+    required this.onHint,
     required this.onRestart,
-    required this.onToggleAutoCross,
-    required this.onToggleSoftMode,
   });
 
   final bool canUndo;
   final bool canRedo;
-  final bool autoCrossEnabled;
-  final bool softMode;
   final VoidCallback onUndo;
   final VoidCallback onRedo;
   final VoidCallback onClearCrosses;
+  final VoidCallback onHint;
   final VoidCallback onRestart;
-  final VoidCallback onToggleAutoCross;
-  final VoidCallback onToggleSoftMode;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: AppTheme.subtleShadow,
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: _ToolButton(
-                  icon: Icons.undo_rounded,
-                  label: 'Отмена',
-                  enabled: canUndo,
-                  onTap: onUndo,
-                ),
-              ),
-              Expanded(
-                child: _ToolButton(
-                  icon: Icons.redo_rounded,
-                  label: 'Повтор',
-                  enabled: canRedo,
-                  onTap: onRedo,
-                ),
-              ),
-              Expanded(
-                child: _ToolButton(
-                  icon: Icons.clear_all_rounded,
-                  label: 'Очистить X',
-                  enabled: true,
-                  onTap: onClearCrosses,
-                ),
-              ),
-              Expanded(
-                child: _ToolButton(
-                  icon: Icons.refresh_rounded,
-                  label: 'Заново',
-                  enabled: true,
-                  onTap: onRestart,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 6,
-          children: <Widget>[
-            _ModeChip(
-              label: 'Авто-X',
-              active: autoCrossEnabled,
-              onTap: onToggleAutoCross,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: AppTheme.subtleShadow,
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.undo_rounded,
+              label: 'Отмена',
+              enabled: canUndo,
+              onTap: onUndo,
             ),
-            _ModeChip(
-              label: softMode ? 'Мягкий режим: вкл' : 'Мягкий режим: выкл',
-              active: softMode,
-              onTap: onToggleSoftMode,
+          ),
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.redo_rounded,
+              label: 'Повтор',
+              enabled: canRedo,
+              onTap: onRedo,
             ),
-          ],
-        ),
-      ],
+          ),
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.clear_all_rounded,
+              label: 'Очистить',
+              enabled: true,
+              onTap: onClearCrosses,
+            ),
+          ),
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.lightbulb_outline_rounded,
+              label: 'Подсказка',
+              enabled: true,
+              accent: true,
+              onTap: onHint,
+            ),
+          ),
+          Expanded(
+            child: _ToolButton(
+              icon: Icons.refresh_rounded,
+              label: 'Заново',
+              enabled: true,
+              onTap: onRestart,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -108,18 +88,21 @@ class _ToolButton extends StatelessWidget {
     required this.label,
     required this.enabled,
     required this.onTap,
+    this.accent = false,
   });
 
   final IconData icon;
   final String label;
   final bool enabled;
+  final bool accent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled
-        ? AppColors.iconPrimary
-        : AppColors.iconPrimary.withValues(alpha: 0.35);
+    final baseColor = accent
+        ? const Color(0xFFDE9537)
+        : AppColors.iconPrimary;
+    final color = enabled ? baseColor : baseColor.withValues(alpha: 0.35);
 
     return Material(
       color: Colors.transparent,
@@ -137,62 +120,12 @@ class _ToolButton extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
                   color: color,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: active ? const Color(0xFFEAD7C9) : AppColors.surface,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: AppTheme.subtleShadow,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(
-                active ? Icons.check_circle_rounded : Icons.circle_outlined,
-                size: 14,
-                color: AppColors.iconPrimary,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
               ),
             ],
           ),
