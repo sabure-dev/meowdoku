@@ -17,21 +17,28 @@ import 'room_shop_sheet.dart';
 class _HouseCatSpriteSet {
   const _HouseCatSpriteSet({
     required this.walkA,
-    required this.walkB,
-    required this.strut,
+    this.walkB,
+    this.strut,
     required this.hop,
     required this.sit,
     required this.sleep,
   });
 
   final String walkA;
-  final String walkB;
-  final String strut;
+  final String? walkB;
+  final String? strut;
   final String hop;
   final String sit;
   final String sleep;
 
-  List<String> get allAssets => <String>[walkA, walkB, strut, hop, sit, sleep];
+  List<String> get allAssets => <String>[
+    walkA,
+    ?walkB,
+    ?strut,
+    hop,
+    sit,
+    sleep,
+  ];
 
   static const _HouseCatSpriteSet tuxedo = _HouseCatSpriteSet(
     walkA: 'assets/icons/house_tuxedo_walk_a.png',
@@ -42,8 +49,32 @@ class _HouseCatSpriteSet {
     sleep: 'assets/icons/house_tuxedo_sleep.png',
   );
 
+  static const _HouseCatSpriteSet apricot = _HouseCatSpriteSet(
+    walkA: 'assets/icons/house_apricot_walk_a.png',
+    hop: 'assets/icons/house_apricot_hop.png',
+    sit: 'assets/icons/house_apricot_sit.png',
+    sleep: 'assets/icons/house_apricot_sleep.png',
+  );
+
+  static const _HouseCatSpriteSet calico = _HouseCatSpriteSet(
+    walkA: 'assets/icons/house_calico_walk_a.png',
+    hop: 'assets/icons/house_calico_hop.png',
+    sit: 'assets/icons/house_calico_sit.png',
+    sleep: 'assets/icons/house_calico_sleep.png',
+  );
+
+  static const _HouseCatSpriteSet british = _HouseCatSpriteSet(
+    walkA: 'assets/icons/house_british_walk_a.png',
+    hop: 'assets/icons/house_british_hop.png',
+    sit: 'assets/icons/house_british_sit.png',
+    sleep: 'assets/icons/house_british_sleep.png',
+  );
+
   static _HouseCatSpriteSet? forSkinId(String id) => switch (id) {
     'cat' => tuxedo,
+    'ginger_cat' => apricot,
+    'calico' => calico,
+    'british' => british,
     _ => null,
   };
 }
@@ -916,13 +947,18 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                         (chasingLaser && p.isMoving)) {
                       asset = spriteSet.hop;
                     } else if (p.isMoving) {
-                      // Smooth 4-beat stroll: walkA -> walkB -> strut -> walkB!
-                      final beat = (p.walkPhase / 1.25).floor().abs() % 4;
-                      asset = switch (beat) {
-                        0 => spriteSet.walkA,
-                        2 => spriteSet.strut,
-                        _ => spriteSet.walkB,
-                      };
+                      if (spriteSet.walkB != null && spriteSet.strut != null) {
+                        // Smooth 4-beat stroll: walkA -> walkB -> strut -> walkB!
+                        final beat = (p.walkPhase / 1.25).floor().abs() % 4;
+                        asset = switch (beat) {
+                          0 => spriteSet.walkA,
+                          2 => spriteSet.strut!,
+                          _ => spriteSet.walkB!,
+                        };
+                      } else {
+                        // Single-stride sheet: lively bouncy walkA gait!
+                        asset = spriteSet.walkA;
+                      }
                     } else {
                       asset = spriteSet.sit;
                     }
