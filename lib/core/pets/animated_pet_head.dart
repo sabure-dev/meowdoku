@@ -108,9 +108,58 @@ class _PetEyeSpec {
   };
 }
 
-/// Brings any [PetSkin] to life with seamless breathing, tilt (strict integer
-/// harmonics — zero loop jump!), look-around gaze, winking/blinking for ALL
-/// built-in pets, and a joyful hop + floating heart when poked.
+/// Pixel-aligned hand-drawn eye overlay specs for watercolor PNG cat portraits.
+class _HandDrawnCatFrames {
+  const _HandDrawnCatFrames({
+    required this.lidsAsset,
+    required this.happyAsset,
+    required this.leftEye,
+    required this.rightEye,
+    this.winkLeft = true,
+  });
+
+  final String lidsAsset;
+  final String happyAsset;
+  final Offset leftEye;
+  final Offset rightEye;
+  final bool winkLeft;
+
+  static _HandDrawnCatFrames? forSkinId(String id) => switch (id) {
+    'cat' => const _HandDrawnCatFrames(
+      lidsAsset: 'assets/icons/cat_tuxedo_lids.png',
+      happyAsset: 'assets/icons/cat_tuxedo_happy.png',
+      leftEye: Offset(0.368, 0.415),
+      rightEye: Offset(0.628, 0.413),
+    ),
+    'ginger_cat' => const _HandDrawnCatFrames(
+      lidsAsset: 'assets/icons/cat_apricot_lids.png',
+      happyAsset: 'assets/icons/cat_apricot_happy.png',
+      leftEye: Offset(0.367, 0.416),
+      rightEye: Offset(0.625, 0.414),
+      winkLeft: false,
+    ),
+    'calico' => const _HandDrawnCatFrames(
+      lidsAsset: 'assets/icons/cat_calico_lids.png',
+      happyAsset: 'assets/icons/cat_calico_happy.png',
+      leftEye: Offset(0.372, 0.418),
+      rightEye: Offset(0.631, 0.416),
+    ),
+    'british' => const _HandDrawnCatFrames(
+      lidsAsset: 'assets/icons/cat_british_lids.png',
+      happyAsset: 'assets/icons/cat_british_happy.png',
+      leftEye: Offset(0.374, 0.409),
+      rightEye: Offset(0.624, 0.407),
+      winkLeft: false,
+    ),
+    _ => null,
+  };
+}
+
+/// Brings any [PetSkin] to life with bottom-anchored breathing & sway (strict
+/// integer harmonics — zero loop jump!), pixel-matched blinking/winking/smiling
+/// for hand-drawn PNG cats, look-around eyes for SVG pets, subtle twinkling
+/// eye catchlights, occasional ambient mood doodles (♥ / ✦ / z), and a joyful
+/// hop + blush smile burst when poked or newly placed.
 class AnimatedPetHead extends StatefulWidget {
   const AnimatedPetHead({
     super.key,
@@ -119,6 +168,7 @@ class AnimatedPetHead extends StatefulWidget {
     this.seed = 0,
     this.enablePoke = false,
     this.ambientIdle = true,
+    this.happyOnMount = false,
   });
 
   final PetSkin skin;
@@ -126,6 +176,7 @@ class AnimatedPetHead extends StatefulWidget {
   final int seed;
   final bool enablePoke;
   final bool ambientIdle;
+  final bool happyOnMount;
 
   @override
   State<AnimatedPetHead> createState() => _AnimatedPetHeadState();
@@ -147,17 +198,21 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
 
     _idleController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: 6000 + (_personality * 600)),
+      duration: Duration(milliseconds: 5600 + (_personality * 750)),
     );
     _pokeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 520),
+      duration: const Duration(milliseconds: 780),
     );
+    if (widget.happyOnMount) {
+      _pokeController.forward(from: 0);
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _precacheOverlays();
     final disable = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (widget.ambientIdle && !disable) {
       if (!_idleController.isAnimating) {
@@ -166,6 +221,22 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
     } else {
       _idleController.stop();
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedPetHead oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.skin.id != widget.skin.id) {
+      _precacheOverlays();
+    }
+  }
+
+  void _precacheOverlays() {
+    if (widget.skin.hasCustomHead) return;
+    final frames = _HandDrawnCatFrames.forSkinId(widget.skin.id);
+    if (frames == null) return;
+    precacheImage(AssetImage(frames.lidsAsset), context);
+    precacheImage(AssetImage(frames.happyAsset), context);
   }
 
   @override
@@ -187,11 +258,24 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
     return 0.5 * (1.0 + cos(x * pi));
   }
 
+  /// Flat-top smooth hold plateau for adorable resting blinks/smiles.
+  static double _smoothHold(double u, double center, double inner, double outer) {
+    var d = (u - center).abs();
+    if (d > 0.5) d = 1.0 - d;
+    if (d <= inner) return 1.0;
+    if (d >= outer) return 0.0;
+    final x = (d - inner) / (outer - inner);
+    return 0.5 * (1.0 + cos(x * pi));
+  }
+
   @override
   Widget build(BuildContext context) {
     final eyeSpec = widget.skin.hasCustomHead
         ? null
         : _PetEyeSpec.forSkinId(widget.skin.id);
+    final handFrames = widget.skin.hasCustomHead
+        ? null
+        : _HandDrawnCatFrames.forSkinId(widget.skin.id);
 
     Widget body = AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
@@ -202,51 +286,166 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
         final u = (_idleController.value + _phase / (2 * pi)) % 1.0;
         final t = u * 2 * pi;
 
-        final double breath = sin(2 * t) * 0.028;
-        final double scaleX = 1.0 - breath * 0.65;
+        // Breathing + gentle organic sway anchored at shoulders/base!
+        final double breath = sin(2 * t) * 0.042;
+        final double scaleX = 1.0 - breath * 0.68;
         final double scaleY = 1.0 + breath;
 
         double tilt = 0.0;
         double hopY = 0.0;
+        double winkAmount = 0.0;
+        double blinkAmount = 0.0;
+        double happyAmount = 0.0;
+        double ambientMood = 0.0;
+        String? ambientGlyph;
+
         if (_personality == 0) {
-          tilt = sin(t) * 0.06;
-        } else if (_personality == 1) {
-          final hopWave = max(0.0, sin(2 * t));
-          hopY = -hopWave * hopWave * 2.0;
-          tilt = sin(t) * 0.04;
-        } else {
-          tilt = sin(t) * 0.05;
+          // Dreamy: gentle sway, double-blink, sweet ^ ^ blush sigh + tiny heart
+          tilt = sin(t) * 0.082;
           hopY = -(0.5 - 0.5 * cos(2 * t)) * 1.4;
+          blinkAmount = max(
+            _smoothBump(u, 0.14, 0.030),
+            _smoothBump(u, 0.21, 0.028),
+          );
+          happyAmount = _smoothHold(u, 0.62, 0.06, 0.11);
+          ambientMood = _smoothBump(u, 0.64, 0.09);
+          ambientGlyph = 'heart';
+        } else if (_personality == 1) {
+          // Playful: lively bob, charming wink + ear-perk hop + golden sparkle
+          final hopWave = max(0.0, sin(2 * t));
+          hopY = -hopWave * hopWave * 2.8;
+          tilt = sin(t) * 0.068;
+          winkAmount = _smoothHold(u, 0.36, 0.035, 0.070);
+          if (winkAmount > 0) {
+            final dir = (widget.seed.isEven) ? 1.0 : -1.0;
+            tilt += dir * winkAmount * 0.065;
+          }
+          blinkAmount = _smoothBump(u, 0.80, 0.030);
+          happyAmount = _smoothBump(u, 0.60, 0.055) * 0.9;
+          ambientMood = _smoothBump(u, 0.38, 0.085);
+          ambientGlyph = 'sparkle';
+        } else {
+          // Sleepy purr: calm deep breathing, cozy closed-eye purr + drifting z
+          tilt = sin(t) * 0.065;
+          hopY = -(0.5 - 0.5 * cos(2 * t)) * 1.0;
+          blinkAmount = max(
+            _smoothHold(u, 0.50, 0.085, 0.135),
+            _smoothBump(u, 0.88, 0.030),
+          );
+          ambientMood = _smoothBump(u, 0.53, 0.10);
+          ambientGlyph = 'zzz';
         }
 
-        final lookLeft = _smoothBump(u, 0.22, 0.14);
-        final lookRight = _smoothBump(u, 0.56, 0.14);
+        final lookLeft = _smoothBump(u, 0.24, 0.13);
+        final lookRight = _smoothBump(u, 0.72, 0.13);
         final lookX = lookRight - lookLeft;
-        final lookY = -_smoothBump(u, 0.56, 0.12) * 0.35;
-
-        final winkAmount = _personality == 2
-            ? 0.0
-            : _smoothBump(u, 0.38, 0.045);
-        final blinkAmount = _smoothBump(u, 0.84, 0.04);
-        final leftClose = max(blinkAmount, winkAmount);
-        final rightClose = blinkAmount;
+        final lookY = -_smoothBump(u, 0.72, 0.11) * 0.35;
 
         final p = _pokeController.value;
+        final bool isPoking = p > 0 && p < 1;
         double pokeScaleX = 1.0;
         double pokeScaleY = 1.0;
         double pokeTilt = 0.0;
         double pokeY = 0.0;
-        final pokeWink = (p > 0 && p < 1) ? sin(p * pi) : 0.0;
-        if (p > 0 && p < 1) {
+        double pokeHappy = 0.0;
+        if (isPoking) {
           final jump = sin(p * pi);
-          pokeY = -jump * 10.0;
-          pokeScaleY = 1.0 + jump * 0.14;
-          pokeScaleX = 1.0 - jump * 0.09;
-          pokeTilt = sin(p * pi * 4) * (1 - p) * 0.18;
+          pokeY = -jump * (widget.size != null && widget.size! >= 60 ? 11.0 : 5.5);
+          pokeScaleY = 1.0 + jump * 0.15;
+          pokeScaleX = 1.0 - jump * 0.10;
+          pokeTilt = sin(p * pi * 3) * (1 - p) * 0.16;
+          // Hold joyful ^ ^ smile for most of the poke!
+          pokeHappy = _smoothHold(p, 0.38, 0.24, 0.48);
         }
 
+        final double effectiveHappy = max(happyAmount, pokeHappy).clamp(0.0, 1.0);
+        final double effectiveBlink =
+            (effectiveHappy > 0.45 ? 0.0 : blinkAmount).clamp(0.0, 1.0);
+        final double effectiveWink =
+            (effectiveHappy > 0.35 ? 0.0 : winkAmount).clamp(0.0, 1.0);
+
         Widget visual = child!;
-        if (eyeSpec != null) {
+        if (handFrames != null) {
+          final double openFactor =
+              (1.0 - max(effectiveHappy, max(effectiveBlink, effectiveWink)))
+                  .clamp(0.0, 1.0);
+          final bool winkLeft = widget.seed.isEven
+              ? handFrames.winkLeft
+              : !handFrames.winkLeft;
+          visual = Stack(
+            fit: StackFit.passthrough,
+            alignment: Alignment.center,
+            children: <Widget>[
+              visual,
+              // Subtle moving eye catchlights when eyes are open
+              if (openFactor > 0.08)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _WatercolorGlintPainter(
+                        leftEye: handFrames.leftEye,
+                        rightEye: handFrames.rightEye,
+                        lookX: lookX,
+                        lookY: lookY,
+                        opacity: openFactor * 0.85,
+                      ),
+                    ),
+                  ),
+                ),
+              // Seamless full blink (`︶ ︶`)
+              if (effectiveBlink > 0.02)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: effectiveBlink,
+                      child: Image.asset(
+                        handFrames.lidsAsset,
+                        width: widget.size,
+                        height: widget.size,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                ),
+              // Seamless single-eye wink (clipped cleanly left or right half)
+              if (effectiveWink > 0.02 && effectiveBlink < 0.5)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRect(
+                      clipper: _HalfClipper(leftHalf: winkLeft),
+                      child: Opacity(
+                        opacity: effectiveWink,
+                        child: Image.asset(
+                          handFrames.lidsAsset,
+                          width: widget.size,
+                          height: widget.size,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              // Adorable smiling eyes (`^ ^`) + rosy watercolor cheek blush!
+              if (effectiveHappy > 0.02)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: effectiveHappy,
+                      child: Image.asset(
+                        handFrames.happyAsset,
+                        width: widget.size,
+                        height: widget.size,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        } else if (eyeSpec != null) {
           visual = Stack(
             fit: StackFit.passthrough,
             alignment: Alignment.center,
@@ -259,8 +458,8 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
                       spec: eyeSpec,
                       lookX: lookX,
                       lookY: lookY,
-                      leftClose: max(leftClose, pokeWink),
-                      rightClose: max(rightClose, pokeWink * 0.25),
+                      leftClose: max(effectiveBlink, max(effectiveWink, pokeHappy)),
+                      rightClose: max(effectiveBlink, pokeHappy * 0.85),
                     ),
                   ),
                 ),
@@ -269,6 +468,10 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
           );
         }
 
+        final double glyphSize = widget.size != null
+            ? (widget.size! * 0.22).clamp(11.0, 20.0)
+            : 12.0;
+
         return Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
@@ -276,29 +479,84 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
             Transform.translate(
               offset: Offset(0, hopY + pokeY),
               child: Transform.rotate(
+                alignment: Alignment.bottomCenter,
                 angle: tilt + pokeTilt,
                 child: Transform.scale(
+                  alignment: Alignment.bottomCenter,
                   scaleX: scaleX * pokeScaleX,
                   scaleY: scaleY * pokeScaleY,
                   child: visual,
                 ),
               ),
             ),
-            if (p > 0 && p < 1)
+            // Gentle ambient mood doodle (staggered per pet seed!)
+            if (widget.ambientIdle && !isPoking && ambientMood > 0.08)
               Positioned(
-                top: -6 - p * 22,
-                child: Opacity(
-                  opacity: (1 - p).clamp(0.0, 1.0),
-                  child: Transform.scale(
-                    scale: 0.7 + sin(p * pi) * 0.5,
-                    child: const Icon(
-                      Icons.favorite_rounded,
-                      size: 16,
-                      color: Color(0xFFF06A82),
+                top: -glyphSize * 0.35 - sin(ambientMood * pi * 0.5) * 8,
+                right: ambientGlyph == 'zzz' ? -1 : 0,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: (ambientMood * 0.92).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: 0.72 + ambientMood * 0.34,
+                      child: _MoodGlyph(kind: ambientGlyph, size: glyphSize),
                     ),
                   ),
                 ),
               ),
+            // Joyful poke/placement heart + sparkles burst!
+            if (isPoking) ...<Widget>[
+              Positioned(
+                top: -4 - p * 18,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: (1 - p).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: 0.65 + sin(p * pi) * 0.55,
+                      child: Icon(
+                        Icons.favorite_rounded,
+                        size: glyphSize + 3,
+                        color: const Color(0xFFF06A82),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: -1 - p * 12,
+                left: -2 - p * 8,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: (1 - p).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: 0.6 + sin(p * pi) * 0.5,
+                      child: Icon(
+                        Icons.auto_awesome_rounded,
+                        size: glyphSize * 0.78,
+                        color: const Color(0xFFF5B84B),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: -1 - p * 14,
+                right: -2 - p * 8,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: (1 - p).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: 0.6 + sin(p * pi) * 0.45,
+                      child: Icon(
+                        Icons.auto_awesome_rounded,
+                        size: glyphSize * 0.7,
+                        color: const Color(0xFFF9A8B8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -315,6 +573,94 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
 
     return body;
   }
+}
+
+class _HalfClipper extends CustomClipper<Rect> {
+  const _HalfClipper({required this.leftHalf});
+
+  final bool leftHalf;
+
+  @override
+  Rect getClip(Size size) {
+    final mid = size.width * 0.5;
+    return leftHalf
+        ? Rect.fromLTWH(0, 0, mid, size.height)
+        : Rect.fromLTWH(mid, 0, size.width - mid, size.height);
+  }
+
+  @override
+  bool shouldReclip(covariant _HalfClipper oldClipper) =>
+      oldClipper.leftHalf != leftHalf;
+}
+
+class _MoodGlyph extends StatelessWidget {
+  const _MoodGlyph({required this.kind, required this.size});
+
+  final String kind;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => switch (kind) {
+    'heart' => Icon(
+      Icons.favorite_rounded,
+      size: size,
+      color: const Color(0xFFF07A8E),
+    ),
+    'sparkle' => Icon(
+      Icons.auto_awesome_rounded,
+      size: size,
+      color: const Color(0xFFF6BE4E),
+    ),
+    _ => Text(
+      'z',
+      style: TextStyle(
+        fontSize: size * 0.95,
+        height: 1.0,
+        fontWeight: FontWeight.w800,
+        color: const Color(0xFF7A688A),
+      ),
+    ),
+  };
+}
+
+class _WatercolorGlintPainter extends CustomPainter {
+  const _WatercolorGlintPainter({
+    required this.leftEye,
+    required this.rightEye,
+    required this.lookX,
+    required this.lookY,
+    required this.opacity,
+  });
+
+  final Offset leftEye;
+  final Offset rightEye;
+  final double lookX;
+  final double lookY;
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final ox = (size.width - s) / 2.0;
+    final oy = (size.height - s) / 2.0;
+    final r = max(1.0, s * 0.0135);
+    final paint = Paint()
+      ..isAntiAlias = true
+      ..color = Colors.white.withValues(alpha: opacity);
+
+    for (final eye in <Offset>[leftEye, rightEye]) {
+      final gx = ox + (eye.dx + 0.008 + lookX * 0.008) * s;
+      final gy = oy + (eye.dy - 0.005 + lookY * 0.005) * s;
+      canvas.drawCircle(Offset(gx, gy), r, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WatercolorGlintPainter oldDelegate) =>
+      oldDelegate.lookX != lookX ||
+      oldDelegate.lookY != lookY ||
+      oldDelegate.opacity != opacity ||
+      oldDelegate.leftEye != leftEye;
 }
 
 class _LivePetEyesPainter extends CustomPainter {

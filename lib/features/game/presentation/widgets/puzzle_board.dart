@@ -430,6 +430,7 @@ class _BoardTile extends StatelessWidget {
               child: AnimatedPetHead(
                 skin: skin,
                 seed: coord.row * 13 + coord.col * 7,
+                happyOnMount: true,
               ),
             ),
           ),
