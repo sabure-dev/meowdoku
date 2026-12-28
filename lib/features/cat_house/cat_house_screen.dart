@@ -11,7 +11,7 @@ import '../../core/pets/pet_skin.dart';
 import '../game/presentation/widgets/confetti_overlay.dart';
 import '../settings/app_settings_controller.dart';
 import 'cat_house_catalog.dart';
-import 'cat_room_painter.dart';
+import 'room_ambient_overlay.dart';
 import 'room_shop_sheet.dart';
 
 class _HouseCatSpriteSet {
@@ -269,6 +269,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    for (final bg in const <String>[
+      'assets/icons/room_day.jpg',
+      'assets/icons/room_night.jpg',
+      'assets/icons/furn_basket.png',
+      'assets/icons/furn_tent.png',
+      'assets/icons/furn_tower.png',
+      'assets/icons/furn_bowls.png',
+    ]) {
+      precacheImage(AssetImage(bg), context);
+    }
     for (final p in _pets) {
       final set = _HouseCatSpriteSet.forSkinId(p.skin.id);
       if (set != null) {
@@ -498,10 +508,9 @@ class _CatHouseScreenState extends State<CatHouseScreen>
 
     // 2. Only kick/roll the yarn ball if tapping NEAR the ball itself!
     if (widget.settings.isToyEquipped('toy_yarn')) {
-      final floorY = _roomHeight * 0.62;
       final yarnCenter = Offset(
-        (_roomWidth * 0.22 + _yarnOffsetX).clamp(32.0, _roomWidth - 32.0),
-        floorY + 34,
+        (_roomWidth * 0.22 + _yarnOffsetX).clamp(28.0, _roomWidth - 28.0),
+        _roomHeight * 0.72,
       );
       if ((local - yarnCenter).distance <= 48) {
         widget.feedback?.uiPop();
@@ -682,6 +691,19 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   _roomHeight = constraints.maxHeight;
                                   final w = _roomWidth;
                                   final h = _roomHeight;
+                                  final windowId = widget.settings
+                                      .equippedItemFor(RoomSlot.window);
+                                  final bedId = widget.settings
+                                      .equippedItemFor(RoomSlot.bed);
+                                  final activeToys =
+                                      widget.settings.equippedToys;
+                                  final plantId = widget.settings
+                                      .equippedItemFor(RoomSlot.plant);
+                                  final showNightRoom =
+                                      _sleepMode ||
+                                      windowId == 'win_night' ||
+                                      !_nightLampOn;
+
                                   return GestureDetector(
                                     onTapUp: _laserMode
                                         ? null
@@ -705,35 +727,96 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           })
                                         : null,
                                     child: Stack(
+                                      fit: StackFit.expand,
                                       children: <Widget>[
+                                        // 1. Hand-painted watercolor room (day <-> night crossfade!)
+                                        Image.asset(
+                                          'assets/icons/room_day.jpg',
+                                          fit: BoxFit.cover,
+                                          gaplessPlayback: true,
+                                        ),
+                                        AnimatedOpacity(
+                                          opacity: showNightRoom ? 1.0 : 0.0,
+                                          duration: const Duration(
+                                            milliseconds: 520,
+                                          ),
+                                          child: Image.asset(
+                                            'assets/icons/room_night.jpg',
+                                            fit: BoxFit.cover,
+                                            gaplessPlayback: true,
+                                          ),
+                                        ),
+                                        if (windowId == 'win_sunset' &&
+                                            !showNightRoom)
+                                          IgnorePointer(
+                                            child: Container(
+                                              color: const Color(0xFFFFA56A)
+                                                  .withValues(alpha: 0.16),
+                                            ),
+                                          ),
+                                        // 2. Live weather, lights, fireplace, butterfly, mouse & yarn!
                                         AnimatedBuilder(
                                           animation: _ambient,
                                           builder: (_, _) => CustomPaint(
                                             size: Size(w, h),
-                                            painter: CatRoomPainter(
+                                            painter: RoomAmbientOverlayPainter(
                                               t: _ambient.value,
-                                              windowId: widget.settings
-                                                  .equippedItemFor(
-                                                    RoomSlot.window,
-                                                  ),
-                                              rugId: widget.settings
-                                                  .equippedItemFor(RoomSlot.rug),
-                                              bedId: widget.settings
-                                                  .equippedItemFor(RoomSlot.bed),
-                                              activeToys:
-                                                  widget.settings.equippedToys,
-                                              plantId: widget.settings
-                                                  .equippedItemFor(
-                                                    RoomSlot.plant,
-                                                  ),
-                                              bowlId: widget.settings
-                                                  .equippedItemFor(
-                                                    RoomSlot.bowl,
-                                                  ),
+                                              windowId: windowId,
+                                              plantId: plantId,
+                                              activeToys: activeToys,
                                               yarnOffsetX: _yarnOffsetX,
-                                              nightLampOn: _nightLampOn,
-                                              fountainBoost: 0,
-                                              sleepMode: _sleepMode,
+                                            ),
+                                          ),
+                                        ),
+                                        // 3. Hand-drawn watercolor furniture!
+                                        if (activeToys.contains('toy_tower'))
+                                          Positioned(
+                                            left: w * 0.01,
+                                            top: h * 0.40,
+                                            width: w * 0.25,
+                                            child: IgnorePointer(
+                                              child: Image.asset(
+                                                'assets/icons/furn_tower.png',
+                                                fit: BoxFit.contain,
+                                                gaplessPlayback: true,
+                                              ),
+                                            ),
+                                          ),
+                                        if (bedId == 'bed_tent')
+                                          Positioned(
+                                            right: w * 0.02,
+                                            top: h * 0.46,
+                                            width: w * 0.28,
+                                            child: IgnorePointer(
+                                              child: Image.asset(
+                                                'assets/icons/furn_tent.png',
+                                                fit: BoxFit.contain,
+                                                gaplessPlayback: true,
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          Positioned(
+                                            right: w * 0.03,
+                                            top: h * 0.56,
+                                            width: w * 0.26,
+                                            child: IgnorePointer(
+                                              child: Image.asset(
+                                                'assets/icons/furn_basket.png',
+                                                fit: BoxFit.contain,
+                                                gaplessPlayback: true,
+                                              ),
+                                            ),
+                                          ),
+                                        Positioned(
+                                          left: w * 0.14,
+                                          top: h * 0.635,
+                                          width: w * 0.23,
+                                          child: IgnorePointer(
+                                            child: Image.asset(
+                                              'assets/icons/furn_bowls.png',
+                                              fit: BoxFit.contain,
+                                              gaplessPlayback: true,
                                             ),
                                           ),
                                         ),
