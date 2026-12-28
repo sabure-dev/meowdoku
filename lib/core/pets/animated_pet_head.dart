@@ -10,15 +10,11 @@ class _HandDrawnCatFrames {
   const _HandDrawnCatFrames({
     required this.lidsAsset,
     required this.happyAsset,
-    required this.leftEye,
-    required this.rightEye,
     this.winkLeft = true,
   });
 
   final String lidsAsset;
   final String happyAsset;
-  final Offset leftEye;
-  final Offset rightEye;
   final bool winkLeft;
 
   static _HandDrawnCatFrames? forSkinId(String id, {bool boardHead = false}) {
@@ -27,27 +23,19 @@ class _HandDrawnCatFrames {
         'cat' => const _HandDrawnCatFrames(
           lidsAsset: 'assets/icons/cat_tuxedo_head_lids.png',
           happyAsset: 'assets/icons/cat_tuxedo_head_happy.png',
-          leftEye: Offset(0.363, 0.539),
-          rightEye: Offset(0.633, 0.536),
         ),
         'ginger_cat' => const _HandDrawnCatFrames(
           lidsAsset: 'assets/icons/cat_apricot_head_lids.png',
           happyAsset: 'assets/icons/cat_apricot_head_happy.png',
-          leftEye: Offset(0.363, 0.542),
-          rightEye: Offset(0.634, 0.540),
           winkLeft: false,
         ),
         'calico' => const _HandDrawnCatFrames(
           lidsAsset: 'assets/icons/cat_calico_head_lids.png',
           happyAsset: 'assets/icons/cat_calico_head_happy.png',
-          leftEye: Offset(0.361, 0.541),
-          rightEye: Offset(0.634, 0.539),
         ),
         'british' => const _HandDrawnCatFrames(
           lidsAsset: 'assets/icons/cat_british_head_lids.png',
           happyAsset: 'assets/icons/cat_british_head_happy.png',
-          leftEye: Offset(0.368, 0.532),
-          rightEye: Offset(0.630, 0.530),
           winkLeft: false,
         ),
         _ => null,
@@ -57,27 +45,19 @@ class _HandDrawnCatFrames {
       'cat' => const _HandDrawnCatFrames(
         lidsAsset: 'assets/icons/cat_tuxedo_lids.png',
         happyAsset: 'assets/icons/cat_tuxedo_happy.png',
-        leftEye: Offset(0.368, 0.415),
-        rightEye: Offset(0.628, 0.413),
       ),
       'ginger_cat' => const _HandDrawnCatFrames(
         lidsAsset: 'assets/icons/cat_apricot_lids.png',
         happyAsset: 'assets/icons/cat_apricot_happy.png',
-        leftEye: Offset(0.367, 0.416),
-        rightEye: Offset(0.625, 0.414),
         winkLeft: false,
       ),
       'calico' => const _HandDrawnCatFrames(
         lidsAsset: 'assets/icons/cat_calico_lids.png',
         happyAsset: 'assets/icons/cat_calico_happy.png',
-        leftEye: Offset(0.372, 0.418),
-        rightEye: Offset(0.631, 0.416),
       ),
       'british' => const _HandDrawnCatFrames(
         lidsAsset: 'assets/icons/cat_british_lids.png',
         happyAsset: 'assets/icons/cat_british_happy.png',
-        leftEye: Offset(0.374, 0.409),
-        rightEye: Offset(0.624, 0.407),
         winkLeft: false,
       ),
       _ => null,
@@ -272,11 +252,6 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
           ambientGlyph = 'zzz';
         }
 
-        final lookLeft = _smoothBump(u, 0.24, 0.13);
-        final lookRight = _smoothBump(u, 0.72, 0.13);
-        final lookX = lookRight - lookLeft;
-        final lookY = -_smoothBump(u, 0.72, 0.11) * 0.35;
-
         final p = _pokeController.value;
         final bool isPoking = p > 0 && p < 1;
         double pokeScaleX = 1.0;
@@ -302,9 +277,6 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
 
         Widget visual = child!;
         if (handFrames != null) {
-          final double openFactor =
-              (1.0 - max(effectiveHappy, max(effectiveBlink, effectiveWink)))
-                  .clamp(0.0, 1.0);
           final bool winkLeft = widget.seed.isEven
               ? handFrames.winkLeft
               : !handFrames.winkLeft;
@@ -313,21 +285,6 @@ class _AnimatedPetHeadState extends State<AnimatedPetHead>
             alignment: Alignment.center,
             children: <Widget>[
               visual,
-              // Subtle moving eye catchlights when eyes are open
-              if (openFactor > 0.08)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _WatercolorGlintPainter(
-                        leftEye: handFrames.leftEye,
-                        rightEye: handFrames.rightEye,
-                        lookX: lookX,
-                        lookY: lookY,
-                        opacity: openFactor * 0.85,
-                      ),
-                    ),
-                  ),
-                ),
               // Seamless full blink (`︶ ︶`)
               if (effectiveBlink > 0.02)
                 Positioned.fill(
@@ -540,44 +497,4 @@ class _MoodGlyph extends StatelessWidget {
       ),
     ),
   };
-}
-
-class _WatercolorGlintPainter extends CustomPainter {
-  const _WatercolorGlintPainter({
-    required this.leftEye,
-    required this.rightEye,
-    required this.lookX,
-    required this.lookY,
-    required this.opacity,
-  });
-
-  final Offset leftEye;
-  final Offset rightEye;
-  final double lookX;
-  final double lookY;
-  final double opacity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.shortestSide;
-    final ox = (size.width - s) / 2.0;
-    final oy = (size.height - s) / 2.0;
-    final r = max(1.0, s * 0.0135);
-    final paint = Paint()
-      ..isAntiAlias = true
-      ..color = Colors.white.withValues(alpha: opacity);
-
-    for (final eye in <Offset>[leftEye, rightEye]) {
-      final gx = ox + (eye.dx + 0.008 + lookX * 0.008) * s;
-      final gy = oy + (eye.dy - 0.005 + lookY * 0.005) * s;
-      canvas.drawCircle(Offset(gx, gy), r, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _WatercolorGlintPainter oldDelegate) =>
-      oldDelegate.lookX != lookX ||
-      oldDelegate.lookY != lookY ||
-      oldDelegate.opacity != opacity ||
-      oldDelegate.leftEye != leftEye;
 }
