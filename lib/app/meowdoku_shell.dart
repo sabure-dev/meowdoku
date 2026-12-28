@@ -82,6 +82,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
       hapticsEnabled: _settings.hapticsEnabled,
       sfxVolume: _settings.sfxVolume,
       musicVolume: _settings.musicVolume,
+      bgmMode: _settings.bgmMode,
     );
   }
 
@@ -250,65 +251,142 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                     child: tabBody,
                   ),
                 ),
-                bottomNavigationBar: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: theme.surface,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: AppTheme.softShadow,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: NavigationBar(
-                        height: 62,
-                        backgroundColor: theme.surface,
-                        indicatorColor: theme.accent.withValues(alpha: 0.16),
-                        selectedIndex: _tabIndex,
-                        onDestinationSelected: (i) {
-                          _feedback.tapCross();
-                          setState(() => _tabIndex = i);
-                        },
-                        destinations: <NavigationDestination>[
-                          NavigationDestination(
-                            icon: const Icon(Icons.extension_outlined),
-                            selectedIcon: Icon(
-                              Icons.extension_rounded,
-                              color: theme.accent,
-                            ),
-                            label: 'Игра',
-                          ),
-                          NavigationDestination(
-                            icon: Badge(
-                              isLabelVisible: _settings.canClaimDailyRoomGift,
-                              smallSize: 8,
-                              backgroundColor: const Color(0xFFFF5A5F),
-                              child: const Icon(Icons.cottage_outlined),
-                            ),
-                            selectedIcon: Icon(
-                              Icons.cottage_rounded,
-                              color: theme.accent,
-                            ),
-                            label: 'Кото-дом',
-                          ),
-                          NavigationDestination(
-                            icon: const Icon(Icons.public_outlined),
-                            selectedIcon: Icon(
-                              Icons.public_rounded,
-                              color: theme.accent,
-                            ),
-                            label: 'Онлайн',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                bottomNavigationBar: _CozyBottomDock(
+                  selectedIndex: _tabIndex,
+                  showGiftBadge: _settings.canClaimDailyRoomGift,
+                  surface: theme.surface,
+                  accent: theme.accent,
+                  muted: theme.textSecondary,
+                  onSelect: (i) {
+                    _feedback.tapCross();
+                    setState(() => _tabIndex = i);
+                  },
                 ),
               );
             },
           ),
         );
       },
+    );
+  }
+}
+
+class _CozyBottomDock extends StatelessWidget {
+  const _CozyBottomDock({
+    required this.selectedIndex,
+    required this.showGiftBadge,
+    required this.surface,
+    required this.accent,
+    required this.muted,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final bool showGiftBadge;
+  final Color surface;
+  final Color accent;
+  final Color muted;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    const items = <(IconData, IconData, String)>[
+      (Icons.extension_outlined, Icons.extension_rounded, 'Игра'),
+      (Icons.cottage_outlined, Icons.cottage_rounded, 'Кото-дом'),
+      (Icons.public_outlined, Icons.public_rounded, 'Онлайн'),
+    ];
+    final border = Color.lerp(surface, const Color(0xFF4A2E22), 0.14)!;
+    final lip = Color.lerp(surface, const Color(0xFF4A2E22), 0.20)!;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+        child: Container(
+          height: 62,
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: border, width: 1.4),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: lip,
+                offset: const Offset(0, 3.5),
+                blurRadius: 0,
+              ),
+            ],
+          ),
+          child: Row(
+            children: <Widget>[
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelect(i),
+                    child: AnimatedScale(
+                      scale: selectedIndex == i ? 1.04 : 0.94,
+                      duration: const Duration(milliseconds: 140),
+                      curve: Curves.easeOutBack,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: <Widget>[
+                              Icon(
+                                selectedIndex == i ? items[i].$2 : items[i].$1,
+                                color: selectedIndex == i ? accent : muted,
+                                size: 24,
+                              ),
+                              if (i == 1 && showGiftBadge)
+                                Positioned(
+                                  right: -4,
+                                  top: -3,
+                                  child: Container(
+                                    width: 9,
+                                    height: 9,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFF5A5F),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: surface,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            items[i].$3,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: selectedIndex == i
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: selectedIndex == i ? accent : muted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: selectedIndex == i ? 16 : 0,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

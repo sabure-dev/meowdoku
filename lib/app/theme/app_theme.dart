@@ -8,16 +8,21 @@ class AppTheme {
 
   static const List<BoxShadow> softShadow = <BoxShadow>[
     BoxShadow(
-      color: Color(0x186B4D44),
-      blurRadius: 14,
-      offset: Offset(0, 4),
+      color: Color(0x165E4036),
+      blurRadius: 0,
+      offset: Offset(0, 3),
+    ),
+    BoxShadow(
+      color: Color(0x0E5E4036),
+      blurRadius: 12,
+      offset: Offset(0, 5),
     ),
   ];
 
   static const List<BoxShadow> subtleShadow = <BoxShadow>[
     BoxShadow(
-      color: Color(0x126B4D44),
-      blurRadius: 8,
+      color: Color(0x145E4036),
+      blurRadius: 0,
       offset: Offset(0, 2),
     ),
   ];
@@ -27,6 +32,7 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: 'Nunito',
       colorScheme: ColorScheme.fromSeed(
         seedColor: theme.accent,
         brightness: brightness,
@@ -66,10 +72,12 @@ class AppTheme {
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      textTheme: base.textTheme.apply(
-        bodyColor: theme.textPrimary,
-        displayColor: theme.textPrimary,
-      ),
+      textTheme: base.textTheme
+          .apply(
+            fontFamily: 'Nunito',
+            bodyColor: theme.textPrimary,
+            displayColor: theme.textPrimary,
+          ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,

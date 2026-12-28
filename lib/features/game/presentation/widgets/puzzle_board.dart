@@ -516,8 +516,26 @@ class _BoardTile extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           decoration: BoxDecoration(
-            color: tileColor,
             borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[
+                Color.lerp(tileColor, Colors.white, 0.14)!,
+                tileColor,
+                Color.lerp(tileColor, const Color(0xFF432A20), 0.10)!,
+              ],
+              stops: const <double>[0.0, 0.25, 1.0],
+            ),
+            boxShadow: isPressed || dimForHint
+                ? const <BoxShadow>[]
+                : <BoxShadow>[
+                    BoxShadow(
+                      color: Color.lerp(tileColor, const Color(0xFF3E261C), 0.26)!,
+                      offset: const Offset(0, 2.2),
+                      blurRadius: 0,
+                    ),
+                  ],
             border: isError || hasConflict
                 ? Border.all(color: AppColors.danger, width: 2.6)
                 : (isHintTarget
@@ -527,7 +545,10 @@ class _BoardTile extends StatelessWidget {
                                 color: const Color(0xFF3B241E),
                                 width: 2.6,
                               )
-                            : null)),
+                            : Border.all(
+                                color: Colors.white.withValues(alpha: 0.22),
+                                width: 0.9,
+                              ))),
           ),
           foregroundDecoration: isHintTarget
               ? BoxDecoration(

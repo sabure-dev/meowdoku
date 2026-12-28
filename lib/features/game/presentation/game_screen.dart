@@ -220,6 +220,7 @@ class _GameScreenState extends State<GameScreen> {
       nextLevelId: nextId,
       boardSize: ctrl.puzzle.size,
       mistakes: ctrl.mistakes,
+      hintsUsed: ctrl.hintsUsed,
       elapsedSeconds: _levelStopwatch.elapsed.inSeconds,
     );
   }

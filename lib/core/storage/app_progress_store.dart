@@ -17,6 +17,7 @@ class SavedProgress {
     this.musicEnabled = true,
     this.sfxVolume = 0.72,
     this.musicVolume = 0.24,
+    this.bgmMode = 'music_box',
     this.twoStepHints = true,
     this.followSystemTheme = false,
     this.hasSeenTutorial = false,
@@ -43,6 +44,7 @@ class SavedProgress {
     this.lastRoomGiftDate,
     this.petMood = 70,
     this.starBattleCompleted = const <int>{},
+    this.cleanNoHintLevels = const <int>{},
     this.profileName = 'Игрок',
     this.profileAvatarSkinId = 'cat',
     this.profileAvatarB64,
@@ -62,6 +64,7 @@ class SavedProgress {
   final bool musicEnabled;
   final double sfxVolume;
   final double musicVolume;
+  final String bgmMode;
   final bool twoStepHints;
   final bool followSystemTheme;
   final bool hasSeenTutorial;
@@ -88,6 +91,7 @@ class SavedProgress {
   final String? lastRoomGiftDate;
   final int petMood;
   final Set<int> starBattleCompleted;
+  final Set<int> cleanNoHintLevels;
   final String profileName;
   final String profileAvatarSkinId;
   final String? profileAvatarB64;
@@ -111,6 +115,7 @@ class AppProgressStore {
   static const String _kMusic = 'music_enabled';
   static const String _kSfxVolume = 'sfx_volume';
   static const String _kMusicVolume = 'music_volume';
+  static const String _kBgmMode = 'bgm_mode';
   static const String _kTwoStepHints = 'two_step_hints';
   static const String _kFollowSystemTheme = 'follow_system_theme';
   static const String _kSeenTutorial = 'has_seen_tutorial';
@@ -137,6 +142,7 @@ class AppProgressStore {
   static const String _kLastRoomGift = 'cat_house_last_gift_date';
   static const String _kPetMood = 'cat_house_pet_mood';
   static const String _kStarBattleDone = 'star_battle_completed';
+  static const String _kCleanNoHint = 'clean_no_hint_levels';
   static const String _kProfileName = 'profile_name';
   static const String _kProfileAvatarSkin = 'profile_avatar_skin';
   static const String _kProfileAvatarB64 = 'profile_avatar_b64';
@@ -189,6 +195,10 @@ class AppProgressStore {
         .map(int.tryParse)
         .whereType<int>()
         .toSet();
+    final cleanDone = (prefs.getStringList(_kCleanNoHint) ?? const <String>[])
+        .map(int.tryParse)
+        .whereType<int>()
+        .toSet();
 
     return SavedProgress(
       completedLevels: completed,
@@ -203,6 +213,7 @@ class AppProgressStore {
       musicEnabled: prefs.getBool(_kMusic) ?? true,
       sfxVolume: prefs.getDouble(_kSfxVolume) ?? 0.72,
       musicVolume: prefs.getDouble(_kMusicVolume) ?? 0.24,
+      bgmMode: prefs.getString(_kBgmMode) ?? 'music_box',
       twoStepHints: prefs.getBool(_kTwoStepHints) ?? true,
       followSystemTheme: prefs.getBool(_kFollowSystemTheme) ?? false,
       hasSeenTutorial: prefs.getBool(_kSeenTutorial) ?? false,
@@ -230,6 +241,7 @@ class AppProgressStore {
       lastRoomGiftDate: prefs.getString(_kLastRoomGift),
       petMood: prefs.getInt(_kPetMood) ?? 70,
       starBattleCompleted: starDone,
+      cleanNoHintLevels: cleanDone,
       profileName: prefs.getString(_kProfileName) ?? 'Игрок',
       profileAvatarSkinId: prefs.getString(_kProfileAvatarSkin) ?? 'cat',
       profileAvatarB64: prefs.getString(_kProfileAvatarB64),
@@ -391,6 +403,19 @@ class AppProgressStore {
       _kStarBattleDone,
       completed.map((e) => '$e').toList(growable: false),
     );
+  }
+
+  Future<void> saveCleanNoHintLevels(Set<int> levels) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _kCleanNoHint,
+      levels.map((e) => '$e').toList(growable: false),
+    );
+  }
+
+  Future<void> saveBgmMode(String mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBgmMode, mode);
   }
 
   Future<void> saveSessionsJson(String json) async {

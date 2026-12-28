@@ -45,6 +45,8 @@ class FeedbackService {
   bool hapticsEnabled = true;
   double sfxVolume = 0.72;
   double musicVolume = 0.24;
+  String bgmMode = 'music_box'; // 'music_box' | 'rain' | 'off'
+  DateTime _lastTapSfxAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   static const Set<String> _voicedPets = <String>{
     'cat',
@@ -63,6 +65,7 @@ class FeedbackService {
     required bool hapticsEnabled,
     double? sfxVolume,
     double? musicVolume,
+    String? bgmMode,
   }) {
     this.soundEnabled = soundEnabled;
     this.hapticsEnabled = hapticsEnabled;
@@ -71,15 +74,16 @@ class FeedbackService {
         musicVolume != null ? musicVolume.clamp(0.0, 1.0) : this.musicVolume;
     final musicVolChanged = (nextMusicVol - this.musicVolume).abs() > 0.005;
     this.musicVolume = nextMusicVol;
+    final nextMode = bgmMode ?? this.bgmMode;
+    final modeChanged = nextMode != this.bgmMode;
+    this.bgmMode = nextMode;
     final musicChanged = this.musicEnabled != musicEnabled;
     this.musicEnabled = musicEnabled;
 
-    if (musicChanged) {
-      if (musicEnabled) {
-        ensureMusicPlaying();
-      } else {
-        _stopMusic();
-      }
+    if (!musicEnabled || this.bgmMode == 'off') {
+      _stopMusic();
+    } else if (musicChanged || modeChanged) {
+      _stopMusic().then((_) => ensureMusicPlaying());
     } else if (musicVolChanged && _bgmStarted) {
       _bgmPlayer?.setVolume(this.musicVolume * 0.65).catchError((_) {});
     }
@@ -87,14 +91,22 @@ class FeedbackService {
 
   /// Starts looping background music once (safe to call on first user tap).
   Future<void> ensureMusicPlaying() async {
-    if (_disposed || !musicEnabled || _bgmStarted || _bgmStarting) return;
+    if (_disposed ||
+        !musicEnabled ||
+        bgmMode == 'off' ||
+        _bgmStarted ||
+        _bgmStarting) {
+      return;
+    }
     _bgmStarting = true;
     try {
       final player = _bgmPlayer ??= AudioPlayer();
       await player.setAudioContext(_bgmAudioContext);
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(musicVolume * 0.65);
-      await player.play(AssetSource('audio/bgm_cozy.wav'));
+      final asset =
+          bgmMode == 'rain' ? 'audio/bgm_rain.wav' : 'audio/bgm_cozy.wav';
+      await player.play(AssetSource(asset));
       _bgmStarted = true;
       _bgmPausedByLifecycle = false;
     } catch (_) {
@@ -182,8 +194,19 @@ class FeedbackService {
 
   void tapCross() {
     ensureMusicPlaying();
+    // 55ms cooldown so fast 10x10 swipes feel crisp & velvety instead of rattling!
+    final now = DateTime.now();
+    if (now.difference(_lastTapSfxAt).inMilliseconds < 55) return;
+    _lastTapSfxAt = now;
     _playSfx('sfx_tap.wav', gain: 0.26);
-    _vibrate(durationMs: 14);
+    _vibrate(durationMs: 12);
+  }
+
+  /// Gentle one-shot preview of a pet's unique voice inside the collection.
+  void previewPetVoice(String skinId) {
+    final pet = _voicedPets.contains(skinId) ? skinId : 'cat';
+    _playSfx('sfx_pet_${pet}_3.wav', gain: 0.9);
+    _vibrate(durationMs: 18);
   }
 
   void placePetSuccess({int streak = 1, String skinId = 'cat'}) {

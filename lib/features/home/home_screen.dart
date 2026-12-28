@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/pets/animated_pet_head.dart';
+import '../../core/ui/clay_widgets.dart';
 import '../pets/pet_collection_sheet.dart';
 import '../profile/avatar_frame.dart';
 import '../profile/profile_sheet.dart';
@@ -226,23 +227,23 @@ class HomeScreen extends StatelessWidget {
                       const SizedBox(height: 26),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: theme.accent,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                          ),
-                          onPressed: onContinue,
-                          child: Text(
-                            hasProgress
-                                ? 'Продолжить (уровень ${settings.lastLevelId})'
-                                : 'Играть',
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
+                        child: ClayButton(
+                          background: theme.accent,
+                          borderRadius: 20,
+                          lipHeight: 4.5,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          onTap: onContinue,
+                          child: Center(
+                            child: Text(
+                              hasProgress
+                                  ? 'Продолжить  •  Ур. ${settings.lastLevelId}'
+                                  : 'Играть',
+                              style: const TextStyle(
+                                fontSize: 17.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: 0.2,
+                              ),
                             ),
                           ),
                         ),
@@ -295,7 +296,7 @@ class HomeScreen extends StatelessWidget {
                                   children: <Widget>[
                                     _SecondaryCardButton(
                                       icon: Icons.cottage_rounded,
-                                      label: 'Кото-дом • ${settings.paws} 🐾',
+                                      label: 'Кото-дом (${settings.paws})',
                                       surfaceColor: const Color(0xFFFFF4DE),
                                       textColor: const Color(0xFF7D4E1D),
                                       onTap: onOpenCatHouse!,
@@ -322,8 +323,8 @@ class HomeScreen extends StatelessWidget {
                             if (onOpenStarBattle != null)
                               Expanded(
                                 child: _SecondaryCardButton(
-                                  icon: Icons.auto_awesome_rounded,
-                                  label: 'Испытания ★2',
+                                  icon: Icons.grid_goldenratio_rounded,
+                                  label: 'Испытания 2x',
                                   surfaceColor: const Color(0xFFF3ECFF),
                                   textColor: const Color(0xFF5D3F90),
                                   onTap: onOpenStarBattle!,

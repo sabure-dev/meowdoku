@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/feedback/feedback_service.dart';
 import '../../core/pets/pet_media_widgets.dart';
 import '../../core/pets/pet_skin.dart';
 import '../achievements/achievements.dart';
@@ -13,14 +14,17 @@ class PetCollectionSheet extends StatelessWidget {
   const PetCollectionSheet({
     super.key,
     required this.settings,
+    this.feedback,
   });
 
   final AppSettingsController settings;
+  final FeedbackService? feedback;
 
   static Future<void> show(
     BuildContext context,
-    AppSettingsController settings,
-  ) {
+    AppSettingsController settings, {
+    FeedbackService? feedback,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -28,7 +32,8 @@ class PetCollectionSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => PetCollectionSheet(settings: settings),
+      builder: (_) =>
+          PetCollectionSheet(settings: settings, feedback: feedback),
     );
   }
 
@@ -104,6 +109,7 @@ class PetCollectionSheet extends StatelessWidget {
                       onTap: () {
                         if (unlocked) {
                           settings.setSelectedSkinId(skin.id);
+                          feedback?.previewPetVoice(skin.id);
                         } else {
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()

@@ -235,6 +235,9 @@ class _LevelsScreenState extends State<LevelsScreen> {
                                 return _LevelTile(
                                   puzzle: puzzle,
                                   done: done,
+                                  cleanNoHint: widget.settings.isCleanNoHint(
+                                    puzzle.id,
+                                  ),
                                   isCurrent: isCurrent,
                                   inProgress: inProgress,
                                   onTap: () => widget.onSelectLevel(realIdx),
@@ -288,6 +291,7 @@ class _LevelTile extends StatelessWidget {
   const _LevelTile({
     required this.puzzle,
     required this.done,
+    this.cleanNoHint = false,
     required this.isCurrent,
     required this.inProgress,
     required this.onTap,
@@ -295,6 +299,7 @@ class _LevelTile extends StatelessWidget {
 
   final Puzzle puzzle;
   final bool done;
+  final bool cleanNoHint;
   final bool isCurrent;
   final bool inProgress;
   final VoidCallback onTap;
@@ -352,13 +357,17 @@ class _LevelTile extends StatelessWidget {
                 ),
               ),
               if (done)
-                const Positioned(
+                Positioned(
                   right: 6,
                   top: 6,
                   child: Icon(
-                    Icons.check_circle_rounded,
-                    size: 16,
-                    color: Color(0xFF5D9E4E),
+                    cleanNoHint
+                        ? Icons.workspace_premium_rounded
+                        : Icons.check_circle_rounded,
+                    size: cleanNoHint ? 17 : 16,
+                    color: cleanNoHint
+                        ? const Color(0xFFDE9537)
+                        : const Color(0xFF5D9E4E),
                   ),
                 )
               else if (inProgress)

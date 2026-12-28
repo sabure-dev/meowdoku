@@ -29,6 +29,7 @@ class AppSettingsController extends ChangeNotifier {
        _musicEnabled = initial.musicEnabled,
        _sfxVolume = initial.sfxVolume,
        _musicVolume = initial.musicVolume,
+       _bgmMode = initial.bgmMode,
        _twoStepHints = initial.twoStepHints,
        _followSystemTheme = initial.followSystemTheme,
        _hasSeenTutorial = initial.hasSeenTutorial,
@@ -63,6 +64,7 @@ class AppSettingsController extends ChangeNotifier {
        _lastRoomGiftDate = initial.lastRoomGiftDate,
        _petMood = initial.petMood,
        _starBattleCompleted = Set<int>.from(initial.starBattleCompleted),
+       _cleanNoHintLevels = Set<int>.from(initial.cleanNoHintLevels),
        _profileName = initial.profileName,
        _profileAvatarSkinId = initial.profileAvatarSkinId,
        _profileAvatarBytes = _decodeB64(initial.profileAvatarB64),
@@ -83,6 +85,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _musicEnabled;
   double _sfxVolume;
   double _musicVolume;
+  String _bgmMode;
   bool _twoStepHints;
   bool _followSystemTheme;
   bool _hasSeenTutorial;
@@ -110,6 +113,7 @@ class AppSettingsController extends ChangeNotifier {
   String? _lastRoomGiftDate;
   int _petMood;
   final Set<int> _starBattleCompleted;
+  final Set<int> _cleanNoHintLevels;
   String _profileName;
   String _profileAvatarSkinId;
   Uint8List? _profileAvatarBytes;
@@ -128,6 +132,7 @@ class AppSettingsController extends ChangeNotifier {
   bool get musicEnabled => _musicEnabled;
   double get sfxVolume => _sfxVolume;
   double get musicVolume => _musicVolume;
+  String get bgmMode => _bgmMode;
   bool get twoStepHints => _twoStepHints;
   bool get followSystemTheme => _followSystemTheme;
   bool get hasSeenTutorial => _hasSeenTutorial;
@@ -151,6 +156,14 @@ class AppSettingsController extends ChangeNotifier {
   int get petMood => _petMood;
   Set<int> get starBattleCompleted =>
       Set<int>.unmodifiable(_starBattleCompleted);
+  bool isCleanNoHint(int levelId) => _cleanNoHintLevels.contains(levelId);
+
+  Future<void> setBgmMode(String mode) async {
+    if (_bgmMode == mode) return;
+    _bgmMode = mode;
+    notifyListeners();
+    await _store.saveBgmMode(mode);
+  }
 
   bool get canClaimDailyRoomGift =>
       _lastRoomGiftDate != dateKey(DateTime.now());
@@ -332,6 +345,7 @@ class AppSettingsController extends ChangeNotifier {
     _musicEnabled = saved.musicEnabled;
     _sfxVolume = saved.sfxVolume;
     _musicVolume = saved.musicVolume;
+    _bgmMode = saved.bgmMode;
     _twoStepHints = saved.twoStepHints;
     _followSystemTheme = saved.followSystemTheme;
     _hasSeenTutorial = saved.hasSeenTutorial;
@@ -368,6 +382,9 @@ class AppSettingsController extends ChangeNotifier {
     _starBattleCompleted
       ..clear()
       ..addAll(saved.starBattleCompleted);
+    _cleanNoHintLevels
+      ..clear()
+      ..addAll(saved.cleanNoHintLevels);
     _profileName = saved.profileName;
     _profileAvatarSkinId = saved.profileAvatarSkinId;
     _profileAvatarBytes = _decodeB64(saved.profileAvatarB64);
@@ -424,9 +441,15 @@ class AppSettingsController extends ChangeNotifier {
     required int nextLevelId,
     int? boardSize,
     int? mistakes,
+    int hintsUsed = 0,
     int? elapsedSeconds,
   }) async {
     _completedLevels.add(levelId);
+    if (mistakes == 0 && hintsUsed == 0) {
+      if (_cleanNoHintLevels.add(levelId)) {
+        _store.saveCleanNoHintLevels(_cleanNoHintLevels);
+      }
+    }
     final prevBest = _bestScores[levelId] ?? 0;
     if (levelScore > prevBest) {
       _totalScore += levelScore - prevBest;

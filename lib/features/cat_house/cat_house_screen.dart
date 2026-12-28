@@ -31,6 +31,7 @@ class _RoamingPet {
   double targetY;
   final int seed;
   bool sleeping = false;
+  bool facingRight = true;
   double hop = 0; // smooth 0..1 upward jump height
   double hopVel = 0;
   int hearts = 0;
@@ -303,6 +304,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       final dx = p.targetX - p.x;
       final dy = p.targetY - p.y;
       if (dx.abs() > 0.004 || dy.abs() > 0.004) {
+        if (dx.abs() > 0.008) p.facingRight = dx >= 0;
         p.x += dx * speed;
         p.y += dy * speed;
         dirty = true;
@@ -754,10 +756,13 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                       child: SizedBox(
                                                         width: 56,
                                                         height: 56,
-                                                        child: AnimatedPetHead(
-                                                          skin: p.skin,
-                                                          size: 56,
-                                                          seed: p.seed,
+                                                        child: Transform.flip(
+                                                          flipX: !p.facingRight,
+                                                          child: AnimatedPetHead(
+                                                            skin: p.skin,
+                                                            size: 56,
+                                                            seed: p.seed,
+                                                          ),
                                                         ),
                                                       ),
                                                     ),
@@ -923,11 +928,34 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                   ),
-                                  onPressed: () => RoomShopSheet.show(
-                                    context,
-                                    widget.settings,
-                                    feedback: widget.feedback,
-                                  ),
+                                  onPressed: () async {
+                                    final beforeOwned =
+                                        widget.settings.ownedRoomItems.length;
+                                    await RoomShopSheet.show(
+                                      context,
+                                      widget.settings,
+                                      feedback: widget.feedback,
+                                    );
+                                    if (!mounted) return;
+                                    if (widget.settings.ownedRoomItems.length >
+                                        beforeOwned) {
+                                      setState(() {
+                                        _showConfetti = true;
+                                        _statusToast =
+                                            'Обновка установлена! Питомцы в восторге!';
+                                      });
+                                      Future<void>.delayed(
+                                        const Duration(seconds: 2),
+                                        () {
+                                          if (mounted) {
+                                            setState(
+                                              () => _showConfetti = false,
+                                            );
+                                          }
+                                        },
+                                      );
+                                    }
+                                  },
                                   icon: const Icon(
                                     Icons.storefront_rounded,
                                     size: 18,

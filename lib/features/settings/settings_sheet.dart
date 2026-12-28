@@ -244,12 +244,46 @@ class SettingsSheet extends StatelessWidget {
                   value: settings.musicEnabled,
                   onChanged: settings.setMusicEnabled,
                 ),
-                if (settings.musicEnabled)
+                if (settings.musicEnabled) ...<Widget>[
                   Slider(
                     value: settings.musicVolume,
                     activeColor: const Color(0xFFDE9537),
                     onChanged: settings.setMusicVolume,
                   ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: <Widget>[
+                        const SizedBox(width: 4),
+                        const Text(
+                          'Мелодия:',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        ChoiceChip(
+                          label: const Text(
+                            'Шкатулка',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          selected: settings.bgmMode != 'rain',
+                          onSelected: (_) => settings.setBgmMode('music_box'),
+                        ),
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: const Text(
+                            'Дождик',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          selected: settings.bgmMode == 'rain',
+                          onSelected: (_) => settings.setBgmMode('rain'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(

@@ -233,6 +233,34 @@ def make_bgm_cozy() -> list[float]:
     return buf
 
 
+def make_bgm_rain() -> list[float]:
+    """Cozy looping soft rain ambience with gentle distant drops (10s)."""
+    rng = random.Random(101)
+    dur = 10.0
+    n = int(SAMPLE_RATE * dur)
+    buf = [0.0] * n
+    # Soft pink-ish filtered rain hiss.
+    b0 = b1 = b2 = 0.0
+    for i in range(n):
+        w = rng.uniform(-1.0, 1.0)
+        b0 = 0.99 * b0 + w * 0.04
+        b1 = 0.96 * b1 + w * 0.08
+        b2 = 0.85 * b2 + w * 0.12
+        # Seamless fade envelope near loop edges.
+        fade = 1.0
+        if i < 4000:
+            fade = i / 4000.0
+        elif i > n - 4000:
+            fade = (n - i) / 4000.0
+        buf[i] = (b0 + b1 + b2) * 0.24 * fade
+    # Occasional gentle soft raindrop plinks on windowsill.
+    for _ in range(18):
+        start = rng.uniform(0.2, dur - 0.5)
+        freq = rng.uniform(900.0, 1700.0)
+        mix_at(buf, bell_tone(freq, 0.09, vol=0.05, decay=38.0), start)
+    return buf
+
+
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
     print("Generating Meowdoku cozy audio assets...")
@@ -242,6 +270,7 @@ def main() -> None:
     write_wav("sfx_hint.wav", make_sfx_hint())
     write_wav("sfx_win.wav", make_sfx_win())
     write_wav("bgm_cozy.wav", make_bgm_cozy())
+    write_wav("bgm_rain.wav", make_bgm_rain())
 
     pets = ["cat", "ginger_cat", "corgi", "bunny", "capybara", "fox", "panda", "owl"]
     for pet in pets:

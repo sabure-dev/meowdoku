@@ -11,6 +11,7 @@ import '../game/presentation/widgets/game_top_bar.dart';
 import '../game/presentation/widgets/hint_card.dart';
 import '../game/presentation/widgets/lives_pill.dart';
 import '../game/presentation/widgets/puzzle_board.dart';
+import '../game/state/saved_level_session.dart';
 import '../settings/app_settings_controller.dart';
 import '../settings/settings_sheet.dart';
 
@@ -86,6 +87,25 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
     super.dispose();
   }
 
+  int get _sessionKey => 100000 + _puzzle.id;
+
+  void _saveSession() {
+    if (_won || _lost) return;
+    widget.settings.saveLevelSession(
+      SavedLevelSession(
+        levelId: _sessionKey,
+        pets: _pets.toList(growable: false),
+        manualCrosses: _manualCrosses.toList(growable: false),
+        wrongCrosses: _wrongCrosses.toList(growable: false),
+        lives: _lives,
+        score: _score,
+        mistakes: _mistakes,
+        streak: _streak,
+        elapsedSeconds: _sw.elapsed.inSeconds,
+      ),
+    );
+  }
+
   void _loadCurrent() {
     _puzzle = widget.puzzles[_index];
     _boardProxy = Puzzle(
@@ -105,6 +125,16 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
     _mistakes = 0;
     _score = 0;
     _streak = 0;
+    final saved = widget.settings.savedSessionFor(_sessionKey);
+    if (saved != null && saved.hasAnyMarks) {
+      _pets.addAll(saved.pets);
+      _manualCrosses.addAll(saved.manualCrosses);
+      _wrongCrosses.addAll(saved.wrongCrosses);
+      _lives = saved.lives.clamp(1, 3);
+      _score = saved.score;
+      _mistakes = saved.mistakes;
+      _streak = saved.streak;
+    }
     _boardEpoch++;
     _errorCell = null;
     _showConfetti = false;
@@ -198,6 +228,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
       if (_activeHint?.target == coord) _clearHint();
     });
     widget.feedback?.tapCross();
+    _saveSession();
     return true;
   }
 
@@ -255,6 +286,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
 
     if (StarBattleRules.isSolved(_puzzle, _pets)) {
       _sw.stop();
+      widget.settings.clearLevelSession(_sessionKey);
       setState(() {
         _won = true;
         _showConfetti = true;
@@ -272,6 +304,7 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
         streak: _streak,
         skinId: widget.settings.activeSkin.id,
       );
+      _saveSession();
     }
   }
 
@@ -481,7 +514,10 @@ class _StarBattleGameScreenState extends State<StarBattleGameScreen> {
                         onUndo: _undo,
                         onRedo: _redo,
                         onHint: _requestHint,
-                        onRestart: () => setState(_loadCurrent),
+                        onRestart: () {
+                          widget.settings.clearLevelSession(_sessionKey);
+                          setState(_loadCurrent);
+                        },
                       ),
                     ],
                   ),
