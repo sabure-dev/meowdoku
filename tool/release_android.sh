@@ -6,6 +6,7 @@ set -euo pipefail
 #   ./tool/release_android.sh "Краткое описание изменений"
 #   ./tool/release_android.sh --skip-build --skip-tests "Описание"
 #   ./tool/release_android.sh --force "Критическое обновление"
+#   ./tool/release_android.sh --keep 2 "Сохранить 2 последних APK в бакете"
 #   ./tool/release_android.sh --dry-run "Проверка без публикации"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,6 +17,7 @@ SKIP_BUILD=false
 SKIP_TESTS=false
 FORCE_UPDATE=false
 DRY_RUN=false
+KEEP_RELEASES_ARG=""
 CHANGELOG=""
 
 while [[ $# -gt 0 ]]; do
@@ -24,8 +26,9 @@ while [[ $# -gt 0 ]]; do
     --skip-tests) SKIP_TESTS=true; shift ;;
     --force) FORCE_UPDATE=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
+    --keep) KEEP_RELEASES_ARG="$2"; shift 2 ;;
     -h|--help)
-      sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -51,6 +54,7 @@ SUPABASE_URL="${SUPABASE_URL:-https://csankeglfgcgqpinhaas.supabase.co}"
 SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-sb_publishable_e9QTSceNbj_8-JZKfUnN5Q_dP-CMYqm}"
 SUPABASE_SERVICE_ROLE_KEY="${SUPABASE_SERVICE_ROLE_KEY:-}"
 RELEASE_BUCKET="${RELEASE_BUCKET:-releases}"
+KEEP_RELEASES="${KEEP_RELEASES_ARG:-${KEEP_RELEASES:-1}}"
 
 # 2. Extract version from pubspec.yaml & verify AppVersion matches.
 VERSION_RAW="$(python3 -c "
@@ -132,8 +136,9 @@ DOWNLOAD_URL="${SUPABASE_URL}/storage/v1/object/public/${RELEASE_BUCKET}/${REMOT
 
 echo "✓ Prepared: $FINAL_APK (${APK_MB} MB)"
 echo "  URL:       $DOWNLOAD_URL"
-echo "  Changelog: $CHANGELOG"
-echo "  Force:     $FORCE_UPDATE"
+echo "   Changelog: $CHANGELOG"
+echo "   Force:     $FORCE_UPDATE"
+echo "   Keep APKs: $KEEP_RELEASES"
 
 if [[ "$DRY_RUN" == true ]]; then
   echo "✓ Dry run complete — nothing uploaded."
@@ -230,3 +235,52 @@ echo "   APK: $DOWNLOAD_URL"
 cat "$POST_BODY"
 echo ""
 rm -f "$POST_BODY"
+
+# 11. Remove old meowdoku-*.apk files from Storage bucket (only after publish succeeded!).
+if [[ "$KEEP_RELEASES" =~ ^[0-9]+$ ]] && (( KEEP_RELEASES >= 1 )); then
+  echo "→ Cleaning old APKs in bucket '${RELEASE_BUCKET}' (keeping ${KEEP_RELEASES})..."
+  LIST_BODY="$(mktemp)"
+  LIST_CODE="$(curl -sS -o "$LIST_BODY" -w "%{http_code}" \
+    -X POST "${SUPABASE_URL}/storage/v1/object/list/${RELEASE_BUCKET}" \
+    -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+    -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+    -H "Content-Type: application/json" \
+    -d '{"prefix":"","limit":100,"offset":0,"sortBy":{"column":"created_at","order":"desc"}}')"
+
+  if [[ "$LIST_CODE" -ge 200 && "$LIST_CODE" -lt 300 ]]; then
+    DELETE_PAYLOAD="$(python3 -c "
+import json, sys
+current = sys.argv[1]
+keep = int(sys.argv[2])
+items = json.load(open(sys.argv[3], encoding='utf-8'))
+apks = [i.get('name', '') for i in items if isinstance(i, dict) and i.get('name', '').startswith('meowdoku-') and i.get('name', '').endswith('.apk')]
+# Always keep the newly published APK first, then up to (keep - 1) most recent older APKs.
+older = [n for n in apks if n != current]
+to_delete = older[max(0, keep - 1):]
+if to_delete:
+    print(json.dumps({'prefixes': to_delete}))
+" "$REMOTE_FILE" "$KEEP_RELEASES" "$LIST_BODY")"
+    rm -f "$LIST_BODY"
+
+    if [[ -n "$DELETE_PAYLOAD" ]]; then
+      DEL_BODY="$(mktemp)"
+      DEL_CODE="$(curl -sS -o "$DEL_BODY" -w "%{http_code}" \
+        -X DELETE "${SUPABASE_URL}/storage/v1/object/${RELEASE_BUCKET}" \
+        -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+        -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+        -H "Content-Type: application/json" \
+        -d "$DELETE_PAYLOAD")"
+      if [[ "$DEL_CODE" -ge 200 && "$DEL_CODE" -lt 300 ]]; then
+        echo "✓ Deleted old APKs: $DELETE_PAYLOAD"
+      else
+        echo "⚠️  Warning: could not delete old APKs (HTTP $DEL_CODE): $(cat "$DEL_BODY")" >&2
+      fi
+      rm -f "$DEL_BODY"
+    else
+      echo "✓ No old APKs to remove."
+    fi
+  else
+    echo "⚠️  Warning: could not list bucket for cleanup (HTTP $LIST_CODE)" >&2
+    rm -f "$LIST_BODY"
+  fi
+fi

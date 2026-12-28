@@ -29,4 +29,4 @@ flutter build web --no-wasm-dry-run \
    ```bash
    ./tool/release_android.sh "Что нового в этом релизе"
    ```
-   Полезные флаги: `--skip-tests`, `--skip-build` (залить уже собранный APK), `--force` (`force_update = true`), `--dry-run` (проверить без загрузки).
+   Полезные флаги: `--skip-tests`, `--skip-build` (залить уже собранный APK), `--force` (`force_update = true`), `--keep N` (сколько последних APK оставлять в бакете; по умолчанию `1` — все старые `meowdoku-*.apk` удаляются автоматически после успешной публикации), `--dry-run` (проверить без загрузки).
