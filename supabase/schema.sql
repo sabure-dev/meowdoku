@@ -169,3 +169,11 @@ begin
     alter publication supabase_realtime add table public.room_players;
   end if;
 end $$;
+
+-- Auto-cleanup stale rooms older than 24 hours (runs hourly via pg_cron).
+create extension if not exists pg_cron with schema extensions;
+select cron.schedule(
+  'cleanup-stale-rooms',
+  '0 * * * *',
+  $$delete from public.rooms where created_at < now() - interval '24 hours'$$
+);

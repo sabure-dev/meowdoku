@@ -270,6 +270,32 @@ class GameController extends ChangeNotifier {
     return true;
   }
 
+  /// Idempotently sets manual X state on [coord] (used for deterministic
+  /// multiplayer Co-op sync so swipes and erases never invert out of sync).
+  void setManualCross(CellCoord coord, bool value) {
+    if (_status != GameStatus.playing) return;
+    if (!_puzzle.isInBounds(coord.row, coord.col)) return;
+    final cell = _grid[coord.row][coord.col];
+    if (cell.hasPet) return;
+    if (cell.manualCross == value && !cell.wrongCross) return;
+
+    _grid[coord.row][coord.col] = cell.copyWith(
+      manualCross: value,
+      wrongCross: false,
+    );
+    _errorCell = null;
+    if (value &&
+        _activeHint?.kind == HintKind.eliminateCross &&
+        _activeHint?.target == coord) {
+      _activeHint = null;
+    } else if (!value &&
+        _activeHint?.kind == HintKind.wrongCross &&
+        _activeHint?.target == coord) {
+      _activeHint = null;
+    }
+    notifyListeners();
+  }
+
   /// Double tap handler: places or removes a pet on [coord].
   ///
   /// When [revertLastCrossToggle] is true, collapses the preceding single-tap

@@ -178,6 +178,16 @@ void main() {
       expect(restored.score, ctrl.score);
     });
 
+    test('setManualCross is idempotent for deterministic co-op swipe sync', () {
+      final ctrl = GameController(puzzle: puzzle);
+      ctrl.setManualCross(const CellCoord(0, 0), true);
+      ctrl.setManualCross(const CellCoord(0, 0), true); // duplicate packet
+      expect(ctrl.cellAt(0, 0).manualCross, isTrue);
+
+      ctrl.setManualCross(const CellCoord(0, 0), false);
+      expect(ctrl.cellAt(0, 0).manualCross, isFalse);
+    });
+
     test('toggling autoCrossEnabled rebuilds auto-crosses dynamically', () {
       final ctrl = GameController(puzzle: puzzle, autoCrossEnabled: false);
       ctrl.togglePet(const CellCoord(0, 1));

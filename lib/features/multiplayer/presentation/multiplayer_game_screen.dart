@@ -8,15 +8,21 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/pets/pet_skin.dart';
 import '../../game/domain/domain.dart';
 import '../../game/presentation/widgets/confetti_overlay.dart';
+import '../../game/presentation/widgets/game_toolbar.dart';
+import '../../game/presentation/widgets/game_top_bar.dart';
+import '../../game/presentation/widgets/hint_card.dart';
 import '../../game/presentation/widgets/lives_pill.dart';
 import '../../game/presentation/widgets/puzzle_board.dart';
+import '../../game/presentation/widgets/rules_banner.dart';
 import '../../game/state/game_controller.dart';
 import '../../profile/avatar_frame.dart';
 import '../../settings/app_settings_controller.dart';
+import '../../settings/settings_sheet.dart';
 import '../models/mp_models.dart';
 import '../multiplayer_repository.dart';
 
-/// Live Co-op or Versus Race screen sharing the exact Meowdoku board.
+/// Live Co-op or Versus Race screen matching the exact solo [GameScreen] UI,
+/// with an added room code + friends progress strip.
 class MultiplayerGameScreen extends StatefulWidget {
   const MultiplayerGameScreen({
     super.key,
@@ -54,6 +60,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   void initState() {
     super.initState();
     _room = widget.room;
+    widget.settings.addListener(_onSettingsChanged);
     _controller = GameController(
       puzzle: _room.puzzle,
       autoCrossEnabled: widget.settings.autoCrossEnabled,
@@ -92,6 +99,7 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
 
   @override
   void dispose() {
+    widget.settings.removeListener(_onSettingsChanged);
     _clockTimer?.cancel();
     _errorClearTimer?.cancel();
     _roomSub?.cancel();
@@ -100,6 +108,27 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     _controller.dispose();
     widget.repository.disposeRoom(_room.code);
     super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    _controller.setAutoCrossEnabled(widget.settings.autoCrossEnabled);
+    _controller.setSoftMode(widget.settings.softMode);
+    if (mounted) setState(() {});
+  }
+
+  void _broadcastCross(CellCoord coord, bool value) {
+    if (_room.mode != RoomMode.coop) return;
+    widget.repository.sendCoopMove(
+      _room.code,
+      CoopMoveEvent(
+        row: coord.row,
+        col: coord.col,
+        kind: CoopMoveKind.setCross,
+        value: value,
+        senderId: widget.repository.currentUserId ?? '',
+        senderName: widget.settings.profileName,
+      ),
+    );
   }
 
   void _applyRemoteMove(CoopMoveEvent move) {
@@ -115,12 +144,13 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
         if (_controller.cellAt(coord.row, coord.col).hasPet) {
           _controller.togglePet(coord);
         }
+      case CoopMoveKind.setCross:
+        _controller.setManualCross(coord, move.value ?? true);
       case CoopMoveKind.toggleCross:
         _controller.toggleCross(coord);
     }
     _applyingRemote = false;
 
-    // If the teammate placed the final pet, ensure WE also get level credit!
     if (_controller.status == GameStatus.won && !_resultShown) {
       _stopwatch.stop();
       _ensureWinCredited();
@@ -130,7 +160,6 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   }
 
   void _syncToNewPuzzle(Puzzle puzzle) {
-    // Close any open victory dialog if a teammate already advanced the room.
     final dialogCtx = _openDialogContext;
     if (dialogCtx != null && dialogCtx.mounted) {
       Navigator.of(dialogCtx).pop();
@@ -147,7 +176,6 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     _controller.loadPuzzle(puzzle, resetScore: false);
     _applyingRemote = false;
 
-    // Reset our own room_players progress cleanly (RLS-safe).
     widget.repository.updateMyProgress(
       roomCode: _room.code,
       foundCount: 0,
@@ -186,8 +214,41 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
     _syncToNewPuzzle(updated.puzzle);
   }
 
+  Future<void> _confirmRestart() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: widget.settings.activeTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Начать заново?',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: const Text(
+          'Текущий прогресс этого уровня будет сброшен.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: widget.settings.activeTheme.accent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Заново'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) _controller.restart();
+  }
+
   void _onBoardChanged() {
     if (_controller.errorCell != null) {
+      if (widget.settings.hapticsEnabled) HapticFeedback.heavyImpact();
       _errorClearTimer?.cancel();
       _errorClearTimer = Timer(const Duration(milliseconds: 650), () {
         if (mounted) _controller.clearErrorHighlight();
@@ -242,7 +303,6 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
 
     final meId = widget.repository.currentUserId;
     final won = _room.mode == RoomMode.coop || _room.winnerId == meId;
-    // Capture current level ID snapshot at dialog open time to prevent +1+1 jumps.
     final capturedLevelId = _room.campaignLevelId;
     final nextPuzzle = _nextCampaignPuzzleFor(capturedLevelId);
 
@@ -268,7 +328,8 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
             textAlign: TextAlign.center,
           ),
           content: Text(
-            'Время: ${_formatElapsed(_stopwatch.elapsedMilliseconds)}  •  Ошибок: ${_controller.mistakes}',
+            'Время: ${_formatElapsed(_stopwatch.elapsedMilliseconds)}  •  '
+            'Очки: ${_controller.score}  •  Ошибок: ${_controller.mistakes}',
             textAlign: TextAlign.center,
           ),
           actions: <Widget>[
@@ -316,109 +377,36 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: theme.surface,
-                              shape: BoxShape.circle,
-                              boxShadow: AppTheme.softShadow,
-                            ),
-                            child: IconButton(
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: const Icon(
-                                Icons.arrow_back_rounded,
-                                color: AppColors.iconPrimary,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: <Widget>[
-                                Text(
-                                  _room.campaignLevelId != null
-                                      ? 'Ур. ${_room.campaignLevelId} • ${_room.mode.labelRu} • ${_room.code}'
-                                      : '${_room.mode.labelRu} • ${_room.code}',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: theme.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  elapsedText,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.accent,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton.filledTonal(
-                            tooltip: 'Скопировать код',
-                            onPressed: () {
-                              Clipboard.setData(
-                                ClipboardData(text: _room.code),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_rounded, size: 18),
-                          ),
-                        ],
+                      GameTopBar(
+                        level: _room.campaignLevelId ?? _controller.puzzle.id,
+                        score: _controller.score,
+                        onBack: () => Navigator.of(context).pop(),
+                        onSettings: () =>
+                            SettingsSheet.show(context, widget.settings),
                       ),
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        alignment: WrapAlignment.center,
-                        children: <Widget>[
-                          for (final p in _room.players)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.surface,
-                                borderRadius: BorderRadius.circular(999),
-                                boxShadow: AppTheme.subtleShadow,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  ProfileAvatar(
-                                    frame: AvatarFrame.byName(p.frameId),
-                                    skin: PetSkins.byId(p.avatarSkinId),
-                                    size: 22,
-                                    borderWidth: 1.5,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${p.nickname}: ${p.foundCount}/${p.totalPets}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: theme.textPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                      // Added multiplayer strip showing room code, timer, and friends.
+                      _FriendsRoomStrip(
+                        room: _room,
+                        elapsedText: elapsedText,
+                        surfaceColor: theme.surface,
+                        textColor: theme.textPrimary,
+                        accentColor: theme.accent,
+                        onCopyCode: () {
+                          Clipboard.setData(ClipboardData(text: _room.code));
+                          setState(() => _coopToast = 'Код ${_room.code} скопирован');
+                        },
                       ),
                       if (_coopToast != null) ...<Widget>[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         Text(
                           _coopToast!,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: theme.accent,
                           ),
@@ -432,7 +420,11 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         maxLives: _controller.maxLives,
                         skin: skin,
                       ),
-                      const SizedBox(height: 14),
+                      if (widget.settings.showRules) ...<Widget>[
+                        const SizedBox(height: 12),
+                        RulesBanner(skin: skin),
+                      ],
+                      const SizedBox(height: 16),
                       PuzzleBoard(
                         puzzle: _controller.puzzle,
                         pets: _controller.pets,
@@ -450,22 +442,18 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                         onSingleTap: (coord) {
                           final changed = _controller.toggleCross(coord);
                           if (changed && isCoop) {
-                            widget.repository.sendCoopMove(
-                              _room.code,
-                              CoopMoveEvent(
-                                row: coord.row,
-                                col: coord.col,
-                                kind: CoopMoveKind.toggleCross,
-                                senderId:
-                                    widget.repository.currentUserId ?? '',
-                                senderName: widget.settings.profileName,
-                              ),
+                            _broadcastCross(
+                              coord,
+                              _controller.cellAt(coord.row, coord.col).manualCross,
                             );
                           }
                           return changed;
                         },
                         onDoubleTap:
                             (coord, {required revertLastCrossToggle}) {
+                              if (widget.settings.hapticsEnabled) {
+                                HapticFeedback.lightImpact();
+                              }
                               final hadPet = _controller
                                   .cellAt(coord.row, coord.col)
                                   .hasPet;
@@ -494,70 +482,62 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
                                 }
                               }
                             },
-                        onSwipeStart: _controller.beginSwipe,
-                        onSwipeUpdate: _controller.updateSwipe,
+                        onSwipeStart: (start) {
+                          final before = _controller
+                              .cellAt(start.row, start.col)
+                              .manualCross;
+                          _controller.beginSwipe(start);
+                          final after = _controller
+                              .cellAt(start.row, start.col)
+                              .manualCross;
+                          if (after != before) {
+                            _broadcastCross(start, after);
+                          }
+                        },
+                        onSwipeUpdate: (coord) {
+                          final before = _controller
+                              .cellAt(coord.row, coord.col)
+                              .manualCross;
+                          _controller.updateSwipe(coord);
+                          final after = _controller
+                              .cellAt(coord.row, coord.col)
+                              .manualCross;
+                          if (after != before) {
+                            _broadcastCross(coord, after);
+                          }
+                        },
                         onSwipeEnd: _controller.endSwipe,
                       ),
-                      if (isCoop) ...<Widget>[
-                        if (hint != null) ...<Widget>[
-                          const SizedBox(height: 12),
-                          _CoopHintCard(
-                            hint: hint,
-                            onClose: _controller.clearHint,
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.surface,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: AppTheme.subtleShadow,
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: TextButton.icon(
-                                  onPressed: _controller.canUndo
-                                      ? _controller.undo
-                                      : null,
-                                  icon: const Icon(Icons.undo_rounded, size: 19),
-                                  label: const Text('Отмена'),
-                                ),
-                              ),
-                              Expanded(
-                                child: TextButton.icon(
-                                  onPressed: _controller.canRedo
-                                      ? _controller.redo
-                                      : null,
-                                  icon: const Icon(Icons.redo_rounded, size: 19),
-                                  label: const Text('Повтор'),
-                                ),
-                              ),
-                              Expanded(
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFFDE9537),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
-                                    ),
-                                  ),
-                                  onPressed: _controller.requestHint,
-                                  icon: const Icon(
-                                    Icons.lightbulb_outline_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Подсказка'),
-                                ),
-                              ),
-                            ],
-                          ),
+                      if (hint != null) ...<Widget>[
+                        const SizedBox(height: 12),
+                        HintCard(
+                          hint: hint,
+                          onClose: _controller.clearHint,
                         ),
                       ],
+                      if (isCoop) ...<Widget>[
+                        const SizedBox(height: 14),
+                        GameToolbar(
+                          canUndo: _controller.canUndo,
+                          canRedo: _controller.canRedo,
+                          onUndo: _controller.undo,
+                          onRedo: _controller.redo,
+                          onHint: _controller.requestHint,
+                          onRestart: _confirmRestart,
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        _controller.softMode
+                            ? 'Мягкий режим: ${skin.lifeLabel} не тратятся  •  Тап — X  •  Двойной — питомец'
+                            : 'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
                     ],
                   ),
                 ),
@@ -571,57 +551,90 @@ class _MultiplayerGameScreenState extends State<MultiplayerGameScreen> {
   }
 }
 
-class _CoopHintCard extends StatelessWidget {
-  const _CoopHintCard({
-    required this.hint,
-    required this.onClose,
+class _FriendsRoomStrip extends StatelessWidget {
+  const _FriendsRoomStrip({
+    required this.room,
+    required this.elapsedText,
+    required this.surfaceColor,
+    required this.textColor,
+    required this.accentColor,
+    required this.onCopyCode,
   });
 
-  final HintSuggestion hint;
-  final VoidCallback onClose;
+  final MultiplayerRoom room;
+  final String elapsedText;
+  final Color surfaceColor;
+  final Color textColor;
+  final Color accentColor;
+  final VoidCallback onCopyCode;
 
   @override
   Widget build(BuildContext context) {
-    final isPlace = hint.kind == HintKind.placePet;
-    final isWrongCross = hint.kind == HintKind.wrongCross;
-    final targetColor = isPlace
-        ? const Color(0xFF1B8A4E)
-        : (isWrongCross ? const Color(0xFFD97706) : const Color(0xFFC62828));
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBF0),
+        color: surfaceColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: targetColor.withValues(alpha: 0.45)),
         boxShadow: AppTheme.subtleShadow,
       ),
-      child: Row(
+      child: Column(
         children: <Widget>[
-          Icon(
-            isWrongCross
-                ? Icons.warning_amber_rounded
-                : Icons.lightbulb_rounded,
-            color: targetColor,
-            size: 20,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              hint.messageRu,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-                height: 1.25,
+          Row(
+            children: <Widget>[
+              Text(
+                '${room.mode.labelRu} • ${room.code}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
               ),
-            ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: onCopyCode,
+                child: Icon(Icons.copy_rounded, size: 14, color: accentColor),
+              ),
+              const Spacer(),
+              Icon(Icons.timer_outlined, size: 14, color: accentColor),
+              const SizedBox(width: 3),
+              Text(
+                elapsedText,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: accentColor,
+                ),
+              ),
+            ],
           ),
-          IconButton(
-            onPressed: onClose,
-            icon: const Icon(Icons.close_rounded, size: 18),
-            color: AppColors.textSecondary,
-            visualDensity: VisualDensity.compact,
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
+            children: <Widget>[
+              for (final p in room.players)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    ProfileAvatar(
+                      frame: AvatarFrame.byName(p.frameId),
+                      skin: PetSkins.byId(p.avatarSkinId),
+                      size: 20,
+                      borderWidth: 1.5,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${p.nickname}: ${p.foundCount}/${p.totalPets}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
           ),
         ],
       ),

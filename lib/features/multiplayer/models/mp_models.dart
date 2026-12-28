@@ -174,7 +174,7 @@ class MultiplayerRoom {
 }
 
 /// Action broadcast between players in Co-op mode.
-enum CoopMoveKind { placePet, removePet, toggleCross }
+enum CoopMoveKind { placePet, removePet, toggleCross, setCross }
 
 class CoopMoveEvent {
   const CoopMoveEvent({
@@ -183,6 +183,7 @@ class CoopMoveEvent {
     required this.kind,
     required this.senderId,
     required this.senderName,
+    this.value,
   });
 
   factory CoopMoveEvent.fromMap(Map<String, Object?> map) {
@@ -197,6 +198,7 @@ class CoopMoveEvent {
       kind: kind,
       senderId: map['senderId'] as String? ?? '',
       senderName: map['senderName'] as String? ?? 'Друг',
+      value: map['value'] as bool?,
     );
   }
 
@@ -206,11 +208,15 @@ class CoopMoveEvent {
   final String senderId;
   final String senderName;
 
+  /// Desired boolean state for [CoopMoveKind.setCross] (`true` = X, `false` = empty).
+  final bool? value;
+
   Map<String, Object?> toMap() => <String, Object?>{
     'row': row,
     'col': col,
     'kind': kind.name,
     'senderId': senderId,
     'senderName': senderName,
+    'value': ?value,
   };
 }
