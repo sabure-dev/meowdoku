@@ -14,6 +14,40 @@ import 'cat_house_catalog.dart';
 import 'cat_room_painter.dart';
 import 'room_shop_sheet.dart';
 
+class _HouseCatSpriteSet {
+  const _HouseCatSpriteSet({
+    required this.walkA,
+    required this.walkB,
+    required this.strut,
+    required this.hop,
+    required this.sit,
+    required this.sleep,
+  });
+
+  final String walkA;
+  final String walkB;
+  final String strut;
+  final String hop;
+  final String sit;
+  final String sleep;
+
+  List<String> get allAssets => <String>[walkA, walkB, strut, hop, sit, sleep];
+
+  static const _HouseCatSpriteSet tuxedo = _HouseCatSpriteSet(
+    walkA: 'assets/icons/house_tuxedo_walk_a.png',
+    walkB: 'assets/icons/house_tuxedo_walk_b.png',
+    strut: 'assets/icons/house_tuxedo_strut.png',
+    hop: 'assets/icons/house_tuxedo_hop.png',
+    sit: 'assets/icons/house_tuxedo_sit.png',
+    sleep: 'assets/icons/house_tuxedo_sleep.png',
+  );
+
+  static _HouseCatSpriteSet? forSkinId(String id) => switch (id) {
+    'cat' => tuxedo,
+    _ => null,
+  };
+}
+
 class _RoamingPet {
   _RoamingPet({
     required this.skin,
@@ -32,120 +66,38 @@ class _RoamingPet {
   final int seed;
   bool sleeping = false;
   bool facingRight = true;
+  bool isMoving = false;
+  double walkPhase = 0; // advances smoothly while walking
   double hop = 0; // smooth 0..1 upward jump height
   double hopVel = 0;
   int hearts = 0;
   String? bubble;
 }
 
-class _PetBodyPainter extends CustomPainter {
-  _PetBodyPainter({
-    required this.furColor,
-    required this.sleeping,
-    required this.walkPhase,
+class _FloorShadowPainter extends CustomPainter {
+  const _FloorShadowPainter({
+    required this.widthFactor,
+    required this.opacity,
   });
 
-  final Color furColor;
-  final bool sleeping;
-  final double walkPhase;
+  final double widthFactor;
+  final double opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    // Soft floor contact shadow!
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(cx, size.height - 4),
-        width: sleeping ? 50 : 40,
-        height: 11,
+        center: Offset(size.width / 2, size.height / 2),
+        width: size.width * widthFactor,
+        height: size.height,
       ),
-      Paint()..color = Colors.black.withValues(alpha: 0.16),
-    );
-
-    if (sleeping) {
-      // Curled-up cozy sleeping loaf body.
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, size.height - 14), width: 46, height: 22),
-        Paint()..color = furColor,
-      );
-      // Tucked tail.
-      canvas.drawArc(
-        Rect.fromCenter(center: Offset(cx + 12, size.height - 14), width: 22, height: 14),
-        -0.3,
-        2.2,
-        false,
-        Paint()
-          ..color = Color.lerp(furColor, Colors.brown, 0.25)!
-          ..strokeWidth = 5.5
-          ..strokeCap = StrokeCap.round
-          ..style = PaintingStyle.stroke,
-      );
-      return;
-    }
-
-    // Gentle swaying tail behind body.
-    final tailSway = sin(walkPhase * 2 * pi) * 7;
-    final tail = Path()
-      ..moveTo(cx + 12, size.height - 14)
-      ..quadraticBezierTo(
-        cx + 26 + tailSway,
-        size.height - 26,
-        cx + 20 + tailSway * 1.2,
-        size.height - 34,
-      );
-    canvas.drawPath(
-      tail,
-      Paint()
-        ..color = Color.lerp(furColor, Colors.brown, 0.2)!
-        ..strokeWidth = 6.2
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke,
-    );
-
-    // Chubby rounded sitting/walking torso.
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(cx, size.height - 17),
-        width: 34,
-        height: 26,
-      ),
-      Paint()..color = furColor,
-    );
-    // Soft cream belly patch.
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(cx, size.height - 16),
-        width: 18,
-        height: 15,
-      ),
-      Paint()..color = Colors.white.withValues(alpha: 0.45),
-    );
-    // Tiny cute animated paws!
-    final step = sin(walkPhase * 2 * pi) * 2.5;
-    final pawPaint = Paint()..color = Colors.white.withValues(alpha: 0.85);
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(cx - 8, size.height - 6 + step),
-        width: 10,
-        height: 7,
-      ),
-      pawPaint,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(cx + 8, size.height - 6 - step),
-        width: 10,
-        height: 7,
-      ),
-      pawPaint,
+      Paint()..color = const Color(0xFF4E362C).withValues(alpha: opacity),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _PetBodyPainter old) =>
-      old.sleeping != sleeping ||
-      old.walkPhase != walkPhase ||
-      old.furColor != furColor;
+  bool shouldRepaint(covariant _FloorShadowPainter old) =>
+      old.widthFactor != widthFactor || old.opacity != opacity;
 }
 
 class _LaserOverlayPainter extends CustomPainter {
@@ -252,12 +204,31 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    for (final p in _pets) {
+      final set = _HouseCatSpriteSet.forSkinId(p.skin.id);
+      if (set != null) {
+        for (final asset in set.allAssets) {
+          precacheImage(AssetImage(asset), context);
+        }
+      }
+    }
+  }
+
   void _initPets() {
     final active = widget.settings.activeSkin;
-    final roommates = <PetSkin>[active];
+    final roommates = <PetSkin>[];
+    if (!active.isRandomMix) {
+      roommates.add(active);
+    } else {
+      roommates.addAll(PetSkins.handDrawnCats);
+    }
     for (final s in PetSkins.all) {
       if (roommates.length >= 4) break;
-      if (s.id != active.id && widget.settings.isSkinUnlocked(s.id)) {
+      if (!roommates.any((r) => r.id == s.id) &&
+          widget.settings.isSkinUnlocked(s.id)) {
         roommates.add(s);
       }
     }
@@ -298,15 +269,23 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       dirty = true;
     }
 
-    // 2. Smooth pet movement + gravity hop physics (never snaps downward!).
+    // 2. Smooth pet movement + walk cycle + gravity hop physics.
+    final chasingLaser = _laserMode && _laserPos != null;
     for (final p in _pets) {
-      final speed = _laserMode && _laserPos != null ? 0.095 : 0.038;
+      final speed = chasingLaser ? 0.095 : 0.038;
       final dx = p.targetX - p.x;
       final dy = p.targetY - p.y;
-      if (dx.abs() > 0.004 || dy.abs() > 0.004) {
-        if (dx.abs() > 0.008) p.facingRight = dx >= 0;
+      final dist = sqrt(dx * dx + dy * dy);
+      if (dist > 0.008) {
+        if (dx.abs() > 0.006) p.facingRight = dx >= 0;
         p.x += dx * speed;
         p.y += dy * speed;
+        p.isMoving = true;
+        // Stride speed scales gently with actual movement speed!
+        p.walkPhase += (chasingLaser ? 0.28 : 0.14) + dist * 0.12;
+        dirty = true;
+      } else if (p.isMoving) {
+        p.isMoving = false;
         dirty = true;
       }
       if (p.hop > 0 || p.hopVel > 0) {
@@ -675,146 +654,13 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               ),
                                             ),
                                           ),
-                                        // Roaming pets with full bodies, paws,
-                                        // swaying tails, floor shadows & bubbles
-                                        // anchored cleanly in a Stack!
-                                        for (final p in _pets)
-                                          Positioned(
-                                            left: p.x * w - 34,
-                                            top: p.y * h - 46 - p.hop * 42,
-                                            child: GestureDetector(
-                                              onTap: _laserMode
-                                                  ? null
-                                                  : () => _petOne(p),
-                                              child: SizedBox(
-                                                width: 68,
-                                                height: 76,
-                                                child: Stack(
-                                                  clipBehavior: Clip.none,
-                                                  alignment: Alignment.topCenter,
-                                                  children: <Widget>[
-                                                    Positioned(
-                                                      bottom: 0,
-                                                      child: AnimatedBuilder(
-                                                        animation: _ambient,
-                                                        builder: (_, _) =>
-                                                            CustomPaint(
-                                                              size: const Size(
-                                                                64,
-                                                                40,
-                                                              ),
-                                                              painter: _PetBodyPainter(
-                                                                furColor: switch (p
-                                                                    .skin
-                                                                    .id) {
-                                                                  'ginger_cat' =>
-                                                                    const Color(
-                                                                      0xFFF2A44D,
-                                                                    ),
-                                                                  'calico' =>
-                                                                    const Color(
-                                                                      0xFFE3B994,
-                                                                    ),
-                                                                  'british' =>
-                                                                    const Color(
-                                                                      0xFF838A96,
-                                                                    ),
-                                                                  'corgi' =>
-                                                                    const Color(
-                                                                      0xFFE4A25E,
-                                                                    ),
-                                                                  'bunny' =>
-                                                                    const Color(
-                                                                      0xFFF4EDE6,
-                                                                    ),
-                                                                  'capybara' =>
-                                                                    const Color(
-                                                                      0xFFB57C4C,
-                                                                    ),
-                                                                  'fox' =>
-                                                                    const Color(
-                                                                      0xFFEA7C38,
-                                                                    ),
-                                                                  'panda' =>
-                                                                    const Color(
-                                                                      0xFF3E3642,
-                                                                    ),
-                                                                  'owl' =>
-                                                                    const Color(
-                                                                      0xFF9E775E,
-                                                                    ),
-                                                                  _ =>
-                                                                    const Color(
-                                                                      0xFF47404E,
-                                                                    ),
-                                                                },
-                                                                sleeping:
-                                                                    p.sleeping,
-                                                                walkPhase:
-                                                                    _ambient
-                                                                        .value +
-                                                                    p.seed *
-                                                                        0.17,
-                                                              ),
-                                                            ),
-                                                      ),
-                                                    ),
-                                                    Positioned(
-                                                      top: p.sleeping ? 12 : 2,
-                                                      child: SizedBox(
-                                                        width: 56,
-                                                        height: 56,
-                                                        child: Transform.flip(
-                                                          flipX: !p.facingRight,
-                                                          child: AnimatedPetHead(
-                                                            skin: p.skin,
-                                                            size: 56,
-                                                            seed: p.seed,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    if (p.bubble != null)
-                                                      Positioned(
-                                                        top: -18,
-                                                        child: Container(
-                                                          padding:
-                                                              const EdgeInsets.symmetric(
-                                                                horizontal: 7,
-                                                                vertical: 2,
-                                                              ),
-                                                          decoration: BoxDecoration(
-                                                            color: Colors.white
-                                                                .withValues(
-                                                                  alpha: 0.94,
-                                                                ),
-                                                            borderRadius:
-                                                                BorderRadius.circular(
-                                                                  999,
-                                                                ),
-                                                            boxShadow: AppTheme
-                                                                .subtleShadow,
-                                                          ),
-                                                          child: Text(
-                                                            p.bubble!,
-                                                            style:
-                                                                const TextStyle(
-                                                                  fontSize: 11,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w800,
-                                                                  color: Color(
-                                                                    0xFFD85B7B,
-                                                                  ),
-                                                                ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
+                                        // Depth-sorted roaming pets (full hand-drawn
+                                        // sprites where available, clean rounded
+                                        // animated heads elsewhere — zero creepy
+                                        // primitive bodies!).
+                                        for (final p in List<_RoamingPet>.of(_pets)
+                                          ..sort((a, b) => a.y.compareTo(b.y)))
+                                          _buildRoomPet(p, w, h),
                                         // Glowing laser dot overlay on top!
                                         if (_laserMode)
                                           IgnorePointer(
@@ -990,6 +836,161 @@ class _CatHouseScreenState extends State<CatHouseScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildRoomPet(_RoamingPet p, double w, double h) {
+    final spriteSet = _HouseCatSpriteSet.forSkinId(p.skin.id);
+    final chasingLaser = _laserMode && _laserPos != null;
+    final boxW = spriteSet != null ? 104.0 : 68.0;
+    final boxH = spriteSet != null ? 104.0 : 68.0;
+    final lift = p.hop * 42.0;
+    final shadowFactor = (1.0 - p.hop * 0.45).clamp(0.45, 1.0);
+    final shadowOpacity = (0.18 - p.hop * 0.08).clamp(0.06, 0.20);
+
+    return Positioned(
+      left: p.x * w - boxW / 2,
+      top: p.y * h - boxH + 14,
+      child: GestureDetector(
+        onTap: _laserMode ? null : () => _petOne(p),
+        behavior: HitTestBehavior.translucent,
+        child: SizedBox(
+          width: boxW,
+          height: boxH,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: <Widget>[
+              // Soft floor shadow anchored to ground even while hopping!
+              Positioned(
+                bottom: 2,
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    size: Size(spriteSet != null ? 72 : 48, 12),
+                    painter: _FloorShadowPainter(
+                      widthFactor:
+                          (p.sleeping ? 1.08 : 0.92) * shadowFactor,
+                      opacity: shadowOpacity,
+                    ),
+                  ),
+                ),
+              ),
+              // Pet body / sprite with smooth alive motion.
+              AnimatedBuilder(
+                animation: _ambient,
+                builder: (_, _) {
+                  final phase = _ambient.value * 2 * pi + p.seed * 0.7;
+                  final double bobY;
+                  final double tilt;
+                  final double scaleX;
+                  final double scaleY;
+
+                  if (p.sleeping) {
+                    final purr = sin(phase) * 0.036;
+                    bobY = 0;
+                    tilt = 0;
+                    scaleX = 1.0 + purr * 0.55;
+                    scaleY = 1.0 - purr;
+                  } else if (p.isMoving) {
+                    bobY = -sin(p.walkPhase * 1.4).abs() *
+                        (chasingLaser ? 6.0 : 3.4);
+                    tilt = sin(p.walkPhase * 0.7) *
+                        (chasingLaser ? 0.06 : 0.038);
+                    final stretch = sin(p.walkPhase * 1.4) * 0.028;
+                    scaleX = 1.0 - stretch * 0.6;
+                    scaleY = 1.0 + stretch;
+                  } else {
+                    final breath = sin(phase * 1.5) * 0.028;
+                    bobY = 0;
+                    tilt = sin(phase * 0.75) * 0.026;
+                    scaleX = 1.0 - breath * 0.55;
+                    scaleY = 1.0 + breath;
+                  }
+
+                  Widget visual;
+                  if (spriteSet != null) {
+                    final String asset;
+                    if (p.sleeping) {
+                      asset = spriteSet.sleep;
+                    } else if (p.hop > 0.025 ||
+                        (chasingLaser && p.isMoving)) {
+                      asset = spriteSet.hop;
+                    } else if (p.isMoving) {
+                      // Smooth 4-beat stroll: walkA -> walkB -> strut -> walkB!
+                      final beat = (p.walkPhase / 1.25).floor().abs() % 4;
+                      asset = switch (beat) {
+                        0 => spriteSet.walkA,
+                        2 => spriteSet.strut,
+                        _ => spriteSet.walkB,
+                      };
+                    } else {
+                      asset = spriteSet.sit;
+                    }
+                    visual = Image.asset(
+                      asset,
+                      width: 98,
+                      height: 98,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                    );
+                  } else {
+                    // Clean rounded animated head until full sprite sheet arrives.
+                    visual = Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: AnimatedPetHead(
+                        skin: p.skin,
+                        size: p.sleeping ? 52 : 58,
+                        seed: p.seed,
+                        useBoardHead: true,
+                      ),
+                    );
+                  }
+
+                  return Transform.translate(
+                    offset: Offset(0, -lift + bobY),
+                    child: Transform.flip(
+                      flipX: !p.facingRight,
+                      child: Transform.rotate(
+                        alignment: Alignment.bottomCenter,
+                        angle: tilt,
+                        child: Transform.scale(
+                          alignment: Alignment.bottomCenter,
+                          scaleX: scaleX,
+                          scaleY: scaleY,
+                          child: visual,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              if (p.bubble != null)
+                Positioned(
+                  top: (spriteSet != null ? 4 : -8) - lift,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: AppTheme.subtleShadow,
+                    ),
+                    child: Text(
+                      p.bubble!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFD85B7B),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
