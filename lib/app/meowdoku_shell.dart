@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/feedback/feedback_service.dart';
+import '../features/cat_house/cat_house_screen.dart';
 import '../features/game/domain/domain.dart';
 import '../features/game/presentation/game_screen.dart';
 import '../features/home/home_screen.dart';
@@ -13,6 +14,7 @@ import '../features/multiplayer/multiplayer_repository.dart';
 import '../features/multiplayer/multiplayer_service.dart';
 import '../features/multiplayer/presentation/multiplayer_hub_screen.dart';
 import '../features/settings/app_settings_controller.dart';
+import '../features/star_battle/star_battle_levels_screen.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 
@@ -199,6 +201,28 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     );
   }
 
+  void _openCatHouse(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CatHouseScreen(
+          settings: _settings,
+          feedback: _feedback,
+        ),
+      ),
+    );
+  }
+
+  void _openStarBattle(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StarBattleLevelsScreen(
+          settings: _settings,
+          feedback: _feedback,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -238,6 +262,8 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                 onPlayRandom: () => _openRandom(navContext),
                 onOpenDaily: () => _openDaily(navContext),
                 onOpenOnline: () => _openOnline(navContext),
+                onOpenCatHouse: () => _openCatHouse(navContext),
+                onOpenStarBattle: () => _openStarBattle(navContext),
               );
             },
           ),

@@ -20,6 +20,8 @@ class HomeScreen extends StatelessWidget {
     required this.onPlayRandom,
     this.onOpenDaily,
     this.onOpenOnline,
+    this.onOpenCatHouse,
+    this.onOpenStarBattle,
   });
 
   final AppSettingsController settings;
@@ -29,6 +31,8 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onPlayRandom;
   final VoidCallback? onOpenDaily;
   final VoidCallback? onOpenOnline;
+  final VoidCallback? onOpenCatHouse;
+  final VoidCallback? onOpenStarBattle;
 
   @override
   Widget build(BuildContext context) {
@@ -44,13 +48,18 @@ class HomeScreen extends StatelessWidget {
 
         return Scaffold(
           body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                  child: Column(
-                    children: <Widget>[
+            child: LayoutBuilder(
+              builder: (context, viewport) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: viewport.maxHeight),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
                       Row(
                         children: <Widget>[
                           GestureDetector(
@@ -91,7 +100,7 @@ class HomeScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(height: 16),
                           Container(
                             width: 44,
                             height: 44,
@@ -112,7 +121,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const Spacer(),
+                      const SizedBox(height: 16),
                       GestureDetector(
                         onTap: () => PetCollectionSheet.show(context, settings),
                         child: Stack(
@@ -275,6 +284,54 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (onOpenCatHouse != null || onOpenStarBattle != null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: <Widget>[
+                            if (onOpenCatHouse != null)
+                              Expanded(
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: <Widget>[
+                                    _SecondaryCardButton(
+                                      icon: Icons.cottage_rounded,
+                                      label: 'Кото-дом • ${settings.paws} 🐾',
+                                      surfaceColor: const Color(0xFFFFF4DE),
+                                      textColor: const Color(0xFF7D4E1D),
+                                      onTap: onOpenCatHouse!,
+                                    ),
+                                    if (settings.canClaimDailyRoomGift)
+                                      Positioned(
+                                        right: -3,
+                                        top: -4,
+                                        child: Container(
+                                          width: 12,
+                                          height: 12,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFFF5A5F),
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            if (onOpenCatHouse != null &&
+                                onOpenStarBattle != null)
+                              const SizedBox(width: 10),
+                            if (onOpenStarBattle != null)
+                              Expanded(
+                                child: _SecondaryCardButton(
+                                  icon: Icons.auto_awesome_rounded,
+                                  label: 'Испытания ★2',
+                                  surfaceColor: const Color(0xFFF3ECFF),
+                                  textColor: const Color(0xFF5D3F90),
+                                  onTap: onOpenStarBattle!,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                       if (onOpenOnline != null) ...<Widget>[
                         const SizedBox(height: 10),
                         SizedBox(
@@ -288,11 +345,13 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                       ],
-                      const Spacer(flex: 2),
                     ],
                   ),
                 ),
               ),
+            ),
+            ),
+            ),
             ),
           ),
         );

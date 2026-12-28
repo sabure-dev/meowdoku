@@ -7,6 +7,7 @@ import '../../core/pets/pet_skin.dart';
 import '../../core/storage/app_progress_store.dart';
 import '../../core/storage/cloud_sync_service.dart';
 import '../achievements/achievements.dart';
+import '../cat_house/cat_house_catalog.dart';
 import '../game/state/saved_level_session.dart';
 import '../profile/avatar_frame.dart';
 
@@ -50,6 +51,18 @@ class AppSettingsController extends ChangeNotifier {
          initial.bestTimeSecondsBySize,
        ),
        _hasExpert9Win = initial.hasExpert9Win,
+       _paws = initial.paws,
+       _ownedRoomItems = <String>{
+         ...CatHouseCatalog.defaultOwned,
+         ...initial.ownedRoomItems,
+       },
+       _equippedRoomItems = <String, String>{
+         ...CatHouseCatalog.defaultEquipped,
+         ...initial.equippedRoomItems,
+       },
+       _lastRoomGiftDate = initial.lastRoomGiftDate,
+       _petMood = initial.petMood,
+       _starBattleCompleted = Set<int>.from(initial.starBattleCompleted),
        _profileName = initial.profileName,
        _profileAvatarSkinId = initial.profileAvatarSkinId,
        _profileAvatarBytes = _decodeB64(initial.profileAvatarB64),
@@ -91,6 +104,12 @@ class AppSettingsController extends ChangeNotifier {
   int _totalPetsPlaced;
   final Map<int, int> _bestTimeSecondsBySize;
   bool _hasExpert9Win;
+  int _paws;
+  final Set<String> _ownedRoomItems;
+  final Map<String, String> _equippedRoomItems;
+  String? _lastRoomGiftDate;
+  int _petMood;
+  final Set<int> _starBattleCompleted;
   String _profileName;
   String _profileAvatarSkinId;
   Uint8List? _profileAvatarBytes;
@@ -125,6 +144,22 @@ class AppSettingsController extends ChangeNotifier {
   int get flawlessWins => _flawlessWins;
   int get totalPetsPlaced => _totalPetsPlaced;
   bool get hasExpert9Win => _hasExpert9Win;
+  int get paws => _paws;
+  Set<String> get ownedRoomItems => Set<String>.unmodifiable(_ownedRoomItems);
+  Map<String, String> get equippedRoomItems =>
+      Map<String, String>.unmodifiable(_equippedRoomItems);
+  int get petMood => _petMood;
+  Set<int> get starBattleCompleted =>
+      Set<int>.unmodifiable(_starBattleCompleted);
+
+  bool get canClaimDailyRoomGift =>
+      _lastRoomGiftDate != dateKey(DateTime.now());
+
+  String equippedItemFor(RoomSlot slot) =>
+      _equippedRoomItems[slot.name] ??
+      CatHouseCatalog.defaultEquipped[slot.name]!;
+
+  bool ownsRoomItem(String id) => _ownedRoomItems.contains(id);
   Map<int, int> get bestTimeSecondsBySize =>
       Map<int, int>.unmodifiable(_bestTimeSecondsBySize);
 
@@ -305,6 +340,20 @@ class AppSettingsController extends ChangeNotifier {
       ..clear()
       ..addAll(saved.bestTimeSecondsBySize);
     _hasExpert9Win = saved.hasExpert9Win;
+    _paws = saved.paws;
+    _ownedRoomItems
+      ..clear()
+      ..addAll(CatHouseCatalog.defaultOwned)
+      ..addAll(saved.ownedRoomItems);
+    _equippedRoomItems
+      ..clear()
+      ..addAll(CatHouseCatalog.defaultEquipped)
+      ..addAll(saved.equippedRoomItems);
+    _lastRoomGiftDate = saved.lastRoomGiftDate;
+    _petMood = saved.petMood;
+    _starBattleCompleted
+      ..clear()
+      ..addAll(saved.starBattleCompleted);
     _profileName = saved.profileName;
     _profileAvatarSkinId = saved.profileAvatarSkinId;
     _profileAvatarBytes = _decodeB64(saved.profileAvatarB64);
@@ -381,9 +430,11 @@ class AppSettingsController extends ChangeNotifier {
       }
     }
     _lastLevelId = nextLevelId;
+    _paws += ((boardSize ?? 5) >= 8 ? 25 : 15) + (mistakes == 0 ? 10 : 0);
     _bumpStreakForToday();
     notifyListeners();
     await _saveProgressSnapshot();
+    await _persistCatHouse();
   }
 
   /// Marks today's Daily Challenge completed, awards points, and keeps streak.
@@ -391,11 +442,13 @@ class AppSettingsController extends ChangeNotifier {
     final today = dateKey(DateTime.now());
     if (_lastDailyDate != today) {
       _totalScore += levelScore + 50;
+      _paws += 40;
       _lastDailyDate = today;
     }
     _bumpStreakForToday();
     notifyListeners();
     await _saveProgressSnapshot();
+    await _persistCatHouse();
   }
 
   /// Records a Co-op or Versus completion so multiplayer also keeps streak.
@@ -415,10 +468,74 @@ class AppSettingsController extends ChangeNotifier {
     } else {
       _totalScore += earnedScore;
     }
+    _paws += 30;
     _bumpStreakForToday();
     notifyListeners();
     await _saveProgressSnapshot();
+    await _persistCatHouse();
   }
+
+  Future<void> recordStarBattleCompleted({
+    required int puzzleId,
+    required int earnedScore,
+    required int mistakes,
+  }) async {
+    final isNew = _starBattleCompleted.add(puzzleId);
+    _totalScore += isNew ? earnedScore : 40;
+    _paws += mistakes == 0 ? 75 : 55;
+    _bumpStreakForToday();
+    notifyListeners();
+    await _saveProgressSnapshot();
+    await _store.saveStarBattleCompleted(_starBattleCompleted);
+    await _persistCatHouse();
+  }
+
+  Future<void> addPaws(int amount) async {
+    if (amount <= 0) return;
+    _paws += amount;
+    notifyListeners();
+    await _persistCatHouse();
+  }
+
+  Future<bool> claimDailyRoomGift() async {
+    final today = dateKey(DateTime.now());
+    if (_lastRoomGiftDate == today) return false;
+    _lastRoomGiftDate = today;
+    _paws += 25;
+    _petMood = (_petMood + 12).clamp(0, 100);
+    notifyListeners();
+    await _persistCatHouse();
+    return true;
+  }
+
+  Future<void> boostPetMood(int delta) async {
+    final next = (_petMood + delta).clamp(0, 100);
+    if (next == _petMood) return;
+    _petMood = next;
+    notifyListeners();
+    await _persistCatHouse();
+  }
+
+  Future<bool> buyOrEquipRoomItem(RoomItem item) async {
+    if (!_ownedRoomItems.contains(item.id)) {
+      if (_paws < item.price) return false;
+      _paws -= item.price;
+      _ownedRoomItems.add(item.id);
+    }
+    _equippedRoomItems[item.slot.name] = item.id;
+    _petMood = (_petMood + 8).clamp(0, 100);
+    notifyListeners();
+    await _persistCatHouse();
+    return true;
+  }
+
+  Future<void> _persistCatHouse() => _store.saveCatHouse(
+    paws: _paws,
+    ownedItems: _ownedRoomItems,
+    equippedItems: _equippedRoomItems,
+    lastGiftDate: _lastRoomGiftDate,
+    petMood: _petMood,
+  );
 
   Future<void> setLastLevelId(int levelId) async {
     if (_lastLevelId == levelId) return;

@@ -7,3 +7,4 @@ export 'models/difficulty.dart';
 export 'models/puzzle.dart';
 export 'rules.dart';
 export 'solver.dart';
+export 'star_battle.dart';

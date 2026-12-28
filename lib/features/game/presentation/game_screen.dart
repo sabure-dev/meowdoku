@@ -315,6 +315,9 @@ class _GameScreenState extends State<GameScreen> {
         score: ctrl.score,
         mistakes: ctrl.mistakes,
         skin: _skin,
+        rewardLabel: widget.isRandomMode
+            ? null
+            : '+${widget.isDailyMode ? 40 : ((ctrl.puzzle.size >= 8 ? 25 : 15) + (ctrl.mistakes == 0 ? 10 : 0))} 🐾 лапок',
         onShare: () => _shareVictory(ctrl),
         onNextLevel: () {
           Navigator.of(dialogContext).pop();

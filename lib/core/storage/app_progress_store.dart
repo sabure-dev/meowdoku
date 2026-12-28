@@ -37,6 +37,12 @@ class SavedProgress {
     this.totalPetsPlaced = 0,
     this.bestTimeSecondsBySize = const <int, int>{},
     this.hasExpert9Win = false,
+    this.paws = 60,
+    this.ownedRoomItems = const <String>{},
+    this.equippedRoomItems = const <String, String>{},
+    this.lastRoomGiftDate,
+    this.petMood = 70,
+    this.starBattleCompleted = const <int>{},
     this.profileName = 'Игрок',
     this.profileAvatarSkinId = 'cat',
     this.profileAvatarB64,
@@ -76,6 +82,12 @@ class SavedProgress {
   final int totalPetsPlaced;
   final Map<int, int> bestTimeSecondsBySize;
   final bool hasExpert9Win;
+  final int paws;
+  final Set<String> ownedRoomItems;
+  final Map<String, String> equippedRoomItems;
+  final String? lastRoomGiftDate;
+  final int petMood;
+  final Set<int> starBattleCompleted;
   final String profileName;
   final String profileAvatarSkinId;
   final String? profileAvatarB64;
@@ -119,6 +131,12 @@ class AppProgressStore {
   static const String _kTotalPetsPlaced = 'total_pets_placed';
   static const String _kBestTimes = 'best_times_by_size_json';
   static const String _kHasExpert9 = 'has_expert_9_win';
+  static const String _kPaws = 'cat_house_paws';
+  static const String _kOwnedRoom = 'cat_house_owned';
+  static const String _kEquippedRoom = 'cat_house_equipped_json';
+  static const String _kLastRoomGift = 'cat_house_last_gift_date';
+  static const String _kPetMood = 'cat_house_pet_mood';
+  static const String _kStarBattleDone = 'star_battle_completed';
   static const String _kProfileName = 'profile_name';
   static const String _kProfileAvatarSkin = 'profile_avatar_skin';
   static const String _kProfileAvatarB64 = 'profile_avatar_b64';
@@ -159,6 +177,19 @@ class AppProgressStore {
       }
     }
 
+    final equippedRoom = <String, String>{};
+    final eqRaw = prefs.getString(_kEquippedRoom);
+    if (eqRaw != null && eqRaw.isNotEmpty) {
+      final decoded = jsonDecode(eqRaw) as Map<String, Object?>;
+      for (final e in decoded.entries) {
+        if (e.value is String) equippedRoom[e.key] = e.value! as String;
+      }
+    }
+    final starDone = (prefs.getStringList(_kStarBattleDone) ?? const <String>[])
+        .map(int.tryParse)
+        .whereType<int>()
+        .toSet();
+
     return SavedProgress(
       completedLevels: completed,
       bestScores: bestScores,
@@ -192,6 +223,13 @@ class AppProgressStore {
       totalPetsPlaced: prefs.getInt(_kTotalPetsPlaced) ?? 0,
       bestTimeSecondsBySize: bestTimes,
       hasExpert9Win: prefs.getBool(_kHasExpert9) ?? false,
+      paws: prefs.getInt(_kPaws) ?? 60,
+      ownedRoomItems:
+          (prefs.getStringList(_kOwnedRoom) ?? const <String>[]).toSet(),
+      equippedRoomItems: equippedRoom,
+      lastRoomGiftDate: prefs.getString(_kLastRoomGift),
+      petMood: prefs.getInt(_kPetMood) ?? 70,
+      starBattleCompleted: starDone,
       profileName: prefs.getString(_kProfileName) ?? 'Игрок',
       profileAvatarSkinId: prefs.getString(_kProfileAvatarSkin) ?? 'cat',
       profileAvatarB64: prefs.getString(_kProfileAvatarB64),
@@ -328,6 +366,31 @@ class AppProgressStore {
     } else {
       await prefs.remove(_kCustomLifeB64);
     }
+  }
+
+  Future<void> saveCatHouse({
+    required int paws,
+    required Set<String> ownedItems,
+    required Map<String, String> equippedItems,
+    String? lastGiftDate,
+    required int petMood,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kPaws, paws);
+    await prefs.setStringList(_kOwnedRoom, ownedItems.toList(growable: false));
+    await prefs.setString(_kEquippedRoom, jsonEncode(equippedItems));
+    await prefs.setInt(_kPetMood, petMood);
+    if (lastGiftDate != null) {
+      await prefs.setString(_kLastRoomGift, lastGiftDate);
+    }
+  }
+
+  Future<void> saveStarBattleCompleted(Set<int> completed) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _kStarBattleDone,
+      completed.map((e) => '$e').toList(growable: false),
+    );
   }
 
   Future<void> saveSessionsJson(String json) async {

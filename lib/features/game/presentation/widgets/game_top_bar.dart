@@ -9,12 +9,14 @@ class GameTopBar extends StatelessWidget {
     super.key,
     required this.level,
     required this.score,
+    this.levelLabel = 'Уровень',
     this.onBack,
     this.onSettings,
   });
 
   final int level;
   final int score;
+  final String levelLabel;
   final VoidCallback? onBack;
   final VoidCallback? onSettings;
 
@@ -31,7 +33,7 @@ class GameTopBar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              _StatCounter(label: 'Уровень', value: '$level'),
+              _StatCounter(label: levelLabel, value: '$level'),
               const SizedBox(width: 28),
               _StatCounter(label: 'Очки', value: '$score'),
             ],

@@ -16,6 +16,7 @@ class VictoryDialog extends StatelessWidget {
     required this.onNextLevel,
     required this.onReplay,
     this.onShare,
+    this.rewardLabel,
   });
 
   final int level;
@@ -25,6 +26,7 @@ class VictoryDialog extends StatelessWidget {
   final VoidCallback onNextLevel;
   final VoidCallback onReplay;
   final VoidCallback? onShare;
+  final String? rewardLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +82,24 @@ class VictoryDialog extends StatelessWidget {
                 ),
               ),
             ),
+            if (rewardLabel != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFEBC2),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  rewardLabel!,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFB36E18),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
