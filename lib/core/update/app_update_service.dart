@@ -2,12 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_update_downloader_stub.dart'
+    if (dart.library.io) 'app_update_downloader_io.dart';
+
 /// Current compiled app version — keep in sync with `pubspec.yaml` (`version:`).
 class AppVersion {
   const AppVersion._();
 
-  static const String name = '1.3.0';
-  static const int buildNumber = 17;
+  static const String name = '1.3.1';
+  static const int buildNumber = 18;
 }
 
 /// Metadata describing an active remote release from Supabase `app_releases`.
@@ -43,8 +46,9 @@ class AppReleaseInfo {
   }
 }
 
-/// Checks Supabase `public.app_releases` for newer Android builds and opens
-/// the release download link externally so Android updates cleanly in-place.
+/// Checks Supabase `public.app_releases` for newer Android builds, downloads
+/// them right inside the app with live progress, and launches the native
+/// Android installer without opening a browser!
 class AppUpdateService {
   const AppUpdateService._();
 
@@ -83,7 +87,19 @@ class AppUpdateService {
     }
   }
 
-  /// Opens the release download URL in the system browser.
+  /// Streams the APK directly into the app cache and triggers the native
+  /// Android installer. Returns `'ok'`, `'needs_permission'`, or `'error'`.
+  static Future<String> downloadAndInstall({
+    required String url,
+    required void Function(int received, int total) onProgress,
+  }) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return Future<String>.value('unsupported');
+    }
+    return downloadAndInstallApk(url: url, onProgress: onProgress);
+  }
+
+  /// Fallback: opens the release download URL in the system browser.
   static Future<bool> openDownload(String url) async {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https') return false;
