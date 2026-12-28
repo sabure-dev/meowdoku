@@ -1,30 +1,54 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:math';
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:meowdoku/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:meowdoku/app/theme/app_theme.dart';
+import 'package:meowdoku/features/game/domain/domain.dart';
+import 'package:meowdoku/features/game/presentation/game_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('GameScreen renders rules, tracker and 9x9 board without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    final puzzle = PuzzleGenerator(random: Random(7)).generate(id: 27, size: 9);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        home: GameScreen(initialPuzzle: puzzle),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
+    expect(find.text('Уровень'), findsOneWidget);
+    expect(find.text('27'), findsOneWidget);
+    expect(find.text('Очки'), findsOneWidget);
+    expect(find.text('1 кошка на\nцвет'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('GameScreen renders cleanly on compact 360x640 phone screen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final puzzle = PuzzleGenerator(random: Random(3)).generate(id: 1, size: 5);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        home: GameScreen(initialPuzzle: puzzle),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
