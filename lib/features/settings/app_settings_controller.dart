@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../app/theme/app_color_theme.dart';
 import '../../core/pets/pet_skin.dart';
 import '../../core/storage/app_progress_store.dart';
+import '../achievements/achievements.dart';
 import '../game/state/saved_level_session.dart';
 import '../profile/avatar_frame.dart';
 
@@ -41,6 +42,13 @@ class AppSettingsController extends ChangeNotifier {
        _bestStreak = initial.bestStreak,
        _lastPlayedDate = initial.lastPlayedDate,
        _lastDailyDate = initial.lastDailyDate,
+       _streakFreezes = initial.streakFreezes,
+       _flawlessWins = initial.flawlessWins,
+       _totalPetsPlaced = initial.totalPetsPlaced,
+       _bestTimeSecondsBySize = Map<int, int>.from(
+         initial.bestTimeSecondsBySize,
+       ),
+       _hasExpert9Win = initial.hasExpert9Win,
        _profileName = initial.profileName,
        _profileAvatarSkinId = initial.profileAvatarSkinId,
        _profileAvatarBytes = _decodeB64(initial.profileAvatarB64),
@@ -77,6 +85,11 @@ class AppSettingsController extends ChangeNotifier {
   int _bestStreak;
   String? _lastPlayedDate;
   String? _lastDailyDate;
+  int _streakFreezes;
+  int _flawlessWins;
+  int _totalPetsPlaced;
+  final Map<int, int> _bestTimeSecondsBySize;
+  bool _hasExpert9Win;
   String _profileName;
   String _profileAvatarSkinId;
   Uint8List? _profileAvatarBytes;
@@ -107,6 +120,36 @@ class AppSettingsController extends ChangeNotifier {
   Uint8List? get customPetImageBytes => _customPetImageBytes;
   Uint8List? get customLifeImageBytes => _customLifeImageBytes;
   int get bestStreak => _bestStreak;
+  int get streakFreezes => _streakFreezes;
+  int get flawlessWins => _flawlessWins;
+  int get totalPetsPlaced => _totalPetsPlaced;
+  bool get hasExpert9Win => _hasExpert9Win;
+  Map<int, int> get bestTimeSecondsBySize =>
+      Map<int, int>.unmodifiable(_bestTimeSecondsBySize);
+
+  int? get overallBestTimeSeconds {
+    if (_bestTimeSecondsBySize.isEmpty) return null;
+    return _bestTimeSecondsBySize.values.reduce((a, b) => a < b ? a : b);
+  }
+
+  PlayerStatsSnapshot get statsSnapshot => PlayerStatsSnapshot(
+    completedCount: _completedLevels.length,
+    flawlessCount: _flawlessWins,
+    bestStreak: _bestStreak,
+    totalPetsPlaced: _totalPetsPlaced,
+    hasExpert9Win: _hasExpert9Win,
+    hasDailyWin: _lastDailyDate != null,
+  );
+
+  bool isSkinUnlocked(String skinId) =>
+      Achievements.isSkinUnlocked(skinId, statsSnapshot);
+
+  int get flawlessPercent {
+    if (_completedLevels.isEmpty) return 0;
+    return ((_flawlessWins / _completedLevels.length) * 100)
+        .round()
+        .clamp(0, 100);
+  }
   String get profileName => _profileName;
   String get profileAvatarSkinId => _profileAvatarSkinId;
   Uint8List? get profileAvatarBytes => _profileAvatarBytes;
@@ -132,7 +175,11 @@ class AppSettingsController extends ChangeNotifier {
     final now = DateTime.now();
     final today = dateKey(now);
     final yesterday = dateKey(now.subtract(const Duration(days: 1)));
+    final twoDaysAgo = dateKey(now.subtract(const Duration(days: 2)));
     if (_lastPlayedDate == today || _lastPlayedDate == yesterday) {
+      return _dailyStreak;
+    }
+    if (_lastPlayedDate == twoDaysAgo && _streakFreezes > 0) {
       return _dailyStreak;
     }
     return 0;
@@ -250,6 +297,13 @@ class AppSettingsController extends ChangeNotifier {
     _bestStreak = saved.bestStreak;
     _lastPlayedDate = saved.lastPlayedDate;
     _lastDailyDate = saved.lastDailyDate;
+    _streakFreezes = saved.streakFreezes;
+    _flawlessWins = saved.flawlessWins;
+    _totalPetsPlaced = saved.totalPetsPlaced;
+    _bestTimeSecondsBySize
+      ..clear()
+      ..addAll(saved.bestTimeSecondsBySize);
+    _hasExpert9Win = saved.hasExpert9Win;
     _profileName = saved.profileName;
     _profileAvatarSkinId = saved.profileAvatarSkinId;
     _profileAvatarBytes = _decodeB64(saved.profileAvatarB64);
@@ -264,10 +318,17 @@ class AppSettingsController extends ChangeNotifier {
     final now = DateTime.now();
     final today = dateKey(now);
     final yesterday = dateKey(now.subtract(const Duration(days: 1)));
+    final twoDaysAgo = dateKey(now.subtract(const Duration(days: 2)));
     if (_lastPlayedDate == today) {
       // Already counted today.
     } else if (_lastPlayedDate == yesterday) {
       _dailyStreak++;
+      if (_dailyStreak % 7 == 0 && _streakFreezes < 2) _streakFreezes++;
+    } else if (_lastPlayedDate == twoDaysAgo && _streakFreezes > 0) {
+      // Auto-consume 1 streak freeze to protect the missed day!
+      _streakFreezes--;
+      _dailyStreak++;
+      if (_dailyStreak % 7 == 0 && _streakFreezes < 2) _streakFreezes++;
     } else {
       _dailyStreak = 1;
     }
@@ -285,6 +346,11 @@ class AppSettingsController extends ChangeNotifier {
       bestStreak: _bestStreak,
       lastPlayedDate: _lastPlayedDate,
       lastDailyDate: _lastDailyDate,
+      streakFreezes: _streakFreezes,
+      flawlessWins: _flawlessWins,
+      totalPetsPlaced: _totalPetsPlaced,
+      bestTimeSecondsBySize: _bestTimeSecondsBySize,
+      hasExpert9Win: _hasExpert9Win,
     );
   }
 
@@ -292,12 +358,26 @@ class AppSettingsController extends ChangeNotifier {
     required int levelId,
     required int levelScore,
     required int nextLevelId,
+    int? boardSize,
+    int? mistakes,
+    int? elapsedSeconds,
   }) async {
     _completedLevels.add(levelId);
     final prevBest = _bestScores[levelId] ?? 0;
     if (levelScore > prevBest) {
       _totalScore += levelScore - prevBest;
       _bestScores[levelId] = levelScore;
+    }
+    if (mistakes == 0) _flawlessWins++;
+    if (boardSize != null) {
+      _totalPetsPlaced += boardSize;
+      if (boardSize >= 9) _hasExpert9Win = true;
+      if (elapsedSeconds != null && elapsedSeconds > 0) {
+        final prevTime = _bestTimeSecondsBySize[boardSize];
+        if (prevTime == null || elapsedSeconds < prevTime) {
+          _bestTimeSecondsBySize[boardSize] = elapsedSeconds;
+        }
+      }
     }
     _lastLevelId = nextLevelId;
     _bumpStreakForToday();

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="owlBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B08A71"/>
+      <stop offset="100%" stop-color="#8A644D"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 39 L15 17 L37 29 Z" fill="#8A644D"/>
+  <path d="M82 39 L85 17 L63 29 Z" fill="#8A644D"/>
+  <ellipse cx="50" cy="55" rx="36" ry="32" fill="url(#owlBody)"/>
+  <circle cx="34" cy="52" r="17" fill="#FFF7EC"/>
+  <circle cx="66" cy="52" r="17" fill="#FFF7EC"/>
+  <ellipse cx="50" cy="66" rx="18" ry="16" fill="#FFF7EC"/>
+  <circle cx="34" cy="52" r="7.5" fill="#2D201B"/>
+  <circle cx="31.5" cy="49.5" r="2.4" fill="#FFFFFF"/>
+  <circle cx="66" cy="52" r="7.5" fill="#2D201B"/>
+  <circle cx="63.5" cy="49.5" r="2.4" fill="#FFFFFF"/>
+  <path d="M44 59 L56 59 L50 69 Z" fill="#F0AA3D" stroke="#C87E1E" stroke-width="1.4" stroke-linejoin="round"/>
+  <ellipse cx="20" cy="64" rx="5.2" ry="3.2" fill="#F2A0A6" opacity="0.45"/>
+  <ellipse cx="80" cy="64" rx="5.2" ry="3.2" fill="#F2A0A6" opacity="0.45"/>
+</svg>

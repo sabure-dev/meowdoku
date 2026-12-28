@@ -32,6 +32,11 @@ class SavedProgress {
     this.bestStreak = 0,
     this.lastPlayedDate,
     this.lastDailyDate,
+    this.streakFreezes = 1,
+    this.flawlessWins = 0,
+    this.totalPetsPlaced = 0,
+    this.bestTimeSecondsBySize = const <int, int>{},
+    this.hasExpert9Win = false,
     this.profileName = 'Игрок',
     this.profileAvatarSkinId = 'cat',
     this.profileAvatarB64,
@@ -66,6 +71,11 @@ class SavedProgress {
   final int bestStreak;
   final String? lastPlayedDate;
   final String? lastDailyDate;
+  final int streakFreezes;
+  final int flawlessWins;
+  final int totalPetsPlaced;
+  final Map<int, int> bestTimeSecondsBySize;
+  final bool hasExpert9Win;
   final String profileName;
   final String profileAvatarSkinId;
   final String? profileAvatarB64;
@@ -104,6 +114,11 @@ class AppProgressStore {
   static const String _kBestStreak = 'best_streak';
   static const String _kLastPlayedDate = 'last_played_date';
   static const String _kLastDailyDate = 'last_daily_date';
+  static const String _kStreakFreezes = 'streak_freezes';
+  static const String _kFlawlessWins = 'flawless_wins';
+  static const String _kTotalPetsPlaced = 'total_pets_placed';
+  static const String _kBestTimes = 'best_times_by_size_json';
+  static const String _kHasExpert9 = 'has_expert_9_win';
   static const String _kProfileName = 'profile_name';
   static const String _kProfileAvatarSkin = 'profile_avatar_skin';
   static const String _kProfileAvatarB64 = 'profile_avatar_b64';
@@ -127,6 +142,19 @@ class AppProgressStore {
         final val = entry.value;
         if (key != null && val is int) {
           bestScores[key] = val;
+        }
+      }
+    }
+
+    final bestTimes = <int, int>{};
+    final timesRaw = prefs.getString(_kBestTimes);
+    if (timesRaw != null && timesRaw.isNotEmpty) {
+      final decoded = jsonDecode(timesRaw) as Map<String, Object?>;
+      for (final entry in decoded.entries) {
+        final key = int.tryParse(entry.key);
+        final val = entry.value;
+        if (key != null && val is int) {
+          bestTimes[key] = val;
         }
       }
     }
@@ -159,6 +187,11 @@ class AppProgressStore {
       bestStreak: prefs.getInt(_kBestStreak) ?? 0,
       lastPlayedDate: prefs.getString(_kLastPlayedDate),
       lastDailyDate: prefs.getString(_kLastDailyDate),
+      streakFreezes: prefs.getInt(_kStreakFreezes) ?? 1,
+      flawlessWins: prefs.getInt(_kFlawlessWins) ?? 0,
+      totalPetsPlaced: prefs.getInt(_kTotalPetsPlaced) ?? 0,
+      bestTimeSecondsBySize: bestTimes,
+      hasExpert9Win: prefs.getBool(_kHasExpert9) ?? false,
       profileName: prefs.getString(_kProfileName) ?? 'Игрок',
       profileAvatarSkinId: prefs.getString(_kProfileAvatarSkin) ?? 'cat',
       profileAvatarB64: prefs.getString(_kProfileAvatarB64),
@@ -176,6 +209,11 @@ class AppProgressStore {
     required int bestStreak,
     String? lastPlayedDate,
     String? lastDailyDate,
+    int? streakFreezes,
+    int? flawlessWins,
+    int? totalPetsPlaced,
+    Map<int, int>? bestTimeSecondsBySize,
+    bool? hasExpert9Win,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
@@ -197,6 +235,26 @@ class AppProgressStore {
     }
     if (lastDailyDate != null) {
       await prefs.setString(_kLastDailyDate, lastDailyDate);
+    }
+    if (streakFreezes != null) {
+      await prefs.setInt(_kStreakFreezes, streakFreezes);
+    }
+    if (flawlessWins != null) {
+      await prefs.setInt(_kFlawlessWins, flawlessWins);
+    }
+    if (totalPetsPlaced != null) {
+      await prefs.setInt(_kTotalPetsPlaced, totalPetsPlaced);
+    }
+    if (bestTimeSecondsBySize != null) {
+      await prefs.setString(
+        _kBestTimes,
+        jsonEncode(<String, int>{
+          for (final e in bestTimeSecondsBySize.entries) '${e.key}': e.value,
+        }),
+      );
+    }
+    if (hasExpert9Win != null) {
+      await prefs.setBool(_kHasExpert9, hasExpert9Win);
     }
   }
 

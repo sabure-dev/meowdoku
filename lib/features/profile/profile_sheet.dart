@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/pets/pet_media_widgets.dart';
 import '../../core/pets/pet_skin.dart';
+import '../achievements/achievements.dart';
 import '../settings/app_settings_controller.dart';
 import 'avatar_frame.dart';
 
@@ -101,12 +102,22 @@ class _ProfileSheetState extends State<ProfileSheet> {
     );
 
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 14, 20, 22 + bottomInset),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
             Center(
               child: Container(
                 width: 40,
@@ -137,8 +148,10 @@ class _ProfileSheetState extends State<ProfileSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: <Widget>[
                 _StreakBadge(
                   icon: Icons.local_fire_department_rounded,
@@ -147,12 +160,88 @@ class _ProfileSheetState extends State<ProfileSheet> {
                       : theme.textSecondary,
                   label: 'Серия: ${widget.settings.currentStreak} дн.',
                 ),
-                const SizedBox(width: 10),
                 _StreakBadge(
                   icon: Icons.emoji_events_rounded,
                   color: const Color(0xFFDE9537),
                   label: 'Рекорд: ${widget.settings.bestStreak} дн.',
                 ),
+                _StreakBadge(
+                  icon: Icons.ac_unit_rounded,
+                  color: const Color(0xFF4EA6E8),
+                  label: 'Заморозки: ${widget.settings.streakFreezes}',
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _StatsGrid(settings: widget.settings, themeColor: theme.textPrimary, subColor: theme.textSecondary, cardColor: theme.surfaceSoft),
+            const SizedBox(height: 14),
+            Text(
+              'Достижения',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: theme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final a in Achievements.all)
+                  Builder(
+                    builder: (_) {
+                      final done = Achievements.isUnlocked(
+                        a.id,
+                        widget.settings.statsSnapshot,
+                      );
+                      return Tooltip(
+                        message: a.rewardLabel != null
+                            ? '${a.description} (награда: ${a.rewardLabel})'
+                            : a.description,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: done
+                                ? a.color.withValues(alpha: 0.16)
+                                : theme.surfaceSoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: done
+                                  ? a.color.withValues(alpha: 0.5)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                a.icon,
+                                size: 15,
+                                color: done
+                                    ? a.color
+                                    : theme.textSecondary.withValues(alpha: 0.45),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                a.title,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: done
+                                      ? theme.textPrimary
+                                      : theme.textSecondary.withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
             const SizedBox(height: 16),
@@ -263,28 +352,105 @@ class _ProfileSheetState extends State<ProfileSheet> {
                 ),
               ),
             ],
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.accent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    ],
                   ),
                 ),
-                onPressed: _save,
-                child: const Text(
-                  'Сохранить профиль',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.accent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _save,
+                    child: const Text(
+                      'Сохранить профиль',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _StatsGrid extends StatelessWidget {
+  const _StatsGrid({
+    required this.settings,
+    required this.themeColor,
+    required this.subColor,
+    required this.cardColor,
+  });
+
+  final AppSettingsController settings;
+  final Color themeColor;
+  final Color subColor;
+  final Color cardColor;
+
+  String _fmtBest(int? sec) {
+    if (sec == null) return '—';
+    final m = sec ~/ 60;
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(String, String)>[
+      ('Пройдено', '${settings.completedLevels.length}'),
+      ('Без ошибок', '${settings.flawlessPercent}%'),
+      ('Лучшее', _fmtBest(settings.overallBestTimeSeconds)),
+      ('Питомцев', '${settings.totalPetsPlaced}'),
+    ];
+    return Row(
+      children: <Widget>[
+        for (var i = 0; i < items.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: <Widget>[
+                  Text(
+                    items[i].$2,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: themeColor,
+                    ),
+                  ),
+                  Text(
+                    items[i].$1,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: subColor,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

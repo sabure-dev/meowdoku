@@ -161,7 +161,76 @@ class PetSkins {
     ruleNoTouching: 'Кролики не\nмогут\nкасаться',
   );
 
-  static const List<PetSkin> all = <PetSkin>[cat, gingerCat, corgi, bunny];
+  static const PetSkin capybara = PetSkin(
+    id: 'capybara',
+    displayName: 'Капибара',
+    lifeLabel: 'сердечки',
+    emptyTitle: 'Сердечки закончились',
+    refillLabel: 'Продолжить (+3 сердечка)',
+    headAsset: 'assets/icons/capybara_head.svg',
+    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
+    lifeActiveAsset: 'assets/icons/heart_life.svg',
+    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
+    ruleOnePerColor: '1 капибара\nна цвет',
+    ruleOnePerLine: '1 капибара\nна строку и\nстолбец',
+    ruleNoTouching: 'Капибары не\nмогут\nкасаться',
+  );
+
+  static const PetSkin fox = PetSkin(
+    id: 'fox',
+    displayName: 'Лисичка',
+    lifeLabel: 'сердечки',
+    emptyTitle: 'Сердечки закончились',
+    refillLabel: 'Продолжить (+3 сердечка)',
+    headAsset: 'assets/icons/fox_head.svg',
+    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
+    lifeActiveAsset: 'assets/icons/heart_life.svg',
+    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
+    ruleOnePerColor: '1 лисичка\nна цвет',
+    ruleOnePerLine: '1 лисичка\nна строку и\nстолбец',
+    ruleNoTouching: 'Лисички не\nмогут\nкасаться',
+  );
+
+  static const PetSkin panda = PetSkin(
+    id: 'panda',
+    displayName: 'Панда',
+    lifeLabel: 'сердечки',
+    emptyTitle: 'Сердечки закончились',
+    refillLabel: 'Продолжить (+3 сердечка)',
+    headAsset: 'assets/icons/panda_head.svg',
+    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
+    lifeActiveAsset: 'assets/icons/heart_life.svg',
+    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
+    ruleOnePerColor: '1 панда на\nцвет',
+    ruleOnePerLine: '1 панда на\nстроку и\nстолбец',
+    ruleNoTouching: 'Панды не\nмогут\nкасаться',
+  );
+
+  static const PetSkin owl = PetSkin(
+    id: 'owl',
+    displayName: 'Сова',
+    lifeLabel: 'сердечки',
+    emptyTitle: 'Сердечки закончились',
+    refillLabel: 'Продолжить (+3 сердечка)',
+    headAsset: 'assets/icons/owl_head.svg',
+    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
+    lifeActiveAsset: 'assets/icons/heart_life.svg',
+    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
+    ruleOnePerColor: '1 сова на\nцвет',
+    ruleOnePerLine: '1 сова на\nстроку и\nстолбец',
+    ruleNoTouching: 'Совы не\nмогут\nкасаться',
+  );
+
+  static const List<PetSkin> all = <PetSkin>[
+    cat,
+    gingerCat,
+    corgi,
+    bunny,
+    capybara,
+    fox,
+    panda,
+    owl,
+  ];
 
   static PetSkin buildCustom({
     required String name,

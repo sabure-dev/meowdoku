@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="capyFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C68E5E"/>
+      <stop offset="100%" stop-color="#A87042"/>
+    </linearGradient>
+    <linearGradient id="capySnout" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E7C29E"/>
+      <stop offset="100%" stop-color="#D4A47C"/>
+    </linearGradient>
+  </defs>
+  <circle cx="24" cy="30" r="11" fill="#8C5932"/>
+  <circle cx="24" cy="30" r="6" fill="#D49A7A"/>
+  <circle cx="76" cy="30" r="11" fill="#8C5932"/>
+  <circle cx="76" cy="30" r="6" fill="#D49A7A"/>
+  <ellipse cx="50" cy="56" rx="37" ry="30" fill="url(#capyFur)"/>
+  <ellipse cx="50" cy="65" rx="22" ry="16" fill="url(#capySnout)"/>
+  <ellipse cx="22" cy="63" rx="6.5" ry="4" fill="#F09EA0" opacity="0.48"/>
+  <ellipse cx="78" cy="63" rx="6.5" ry="4" fill="#F09EA0" opacity="0.48"/>
+  <circle cx="33" cy="52" r="5.5" fill="#2F1E14"/>
+  <circle cx="31.2" cy="50.2" r="1.8" fill="#FFFFFF"/>
+  <circle cx="67" cy="52" r="5.5" fill="#2F1E14"/>
+  <circle cx="65.2" cy="50.2" r="1.8" fill="#FFFFFF"/>
+  <ellipse cx="50" cy="60" rx="5.5" ry="3.8" fill="#4E3120"/>
+  <path d="M50 63.8 V67.5 M43 68 Q46.5 72 50 67.5 Q53.5 72 57 68" stroke="#4E3120" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+</svg>

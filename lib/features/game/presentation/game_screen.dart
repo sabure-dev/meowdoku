@@ -58,6 +58,7 @@ class _GameScreenState extends State<GameScreen> {
   int _index = 0;
   GameController? _controller;
   GameStatus _lastStatus = GameStatus.playing;
+  final Stopwatch _levelStopwatch = Stopwatch();
   Timer? _errorClearTimer;
   bool _loading = true;
   bool _dialogOpen = false;
@@ -92,6 +93,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    _levelStopwatch.stop();
     widget.settings?.removeListener(_onSettingsChanged);
     _errorClearTimer?.cancel();
     _controller?.removeListener(_onControllerChanged);
@@ -123,6 +125,9 @@ class _GameScreenState extends State<GameScreen> {
         _levels = loaded;
         _index = widget.initialIndex.clamp(0, loaded.length - 1);
         _attachController(loaded[_index]);
+    _levelStopwatch
+      ..reset()
+      ..start();
         _loading = false;
       });
     } catch (e) {
@@ -151,6 +156,9 @@ class _GameScreenState extends State<GameScreen> {
     ctrl.addListener(_onControllerChanged);
     _controller = ctrl;
     _lastStatus = ctrl.status;
+    _levelStopwatch
+      ..reset()
+      ..start();
   }
 
   void _onControllerChanged() {
@@ -205,6 +213,9 @@ class _GameScreenState extends State<GameScreen> {
       levelId: ctrl.puzzle.id,
       levelScore: ctrl.score,
       nextLevelId: nextId,
+      boardSize: ctrl.puzzle.size,
+      mistakes: ctrl.mistakes,
+      elapsedSeconds: _levelStopwatch.elapsed.inSeconds,
     );
   }
 

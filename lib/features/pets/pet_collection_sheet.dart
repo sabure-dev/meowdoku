@@ -4,6 +4,7 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/pets/pet_media_widgets.dart';
 import '../../core/pets/pet_skin.dart';
+import '../achievements/achievements.dart';
 import '../settings/app_settings_controller.dart';
 import 'custom_pet_editor.dart';
 
@@ -90,10 +91,31 @@ class PetCollectionSheet extends StatelessWidget {
                   ),
                   itemBuilder: (context, index) {
                     final skin = skins[index];
+                    final unlocked = skin.id == 'custom' ||
+                        settings.isSkinUnlocked(skin.id);
+                    final hint = unlocked
+                        ? null
+                        : Achievements.unlockHintForSkin(skin.id);
                     return _PetCard(
                       skin: skin,
                       selected: skin.id == activeId,
-                      onTap: () => settings.setSelectedSkinId(skin.id),
+                      unlocked: unlocked,
+                      lockHint: hint,
+                      onTap: () {
+                        if (unlocked) {
+                          settings.setSelectedSkinId(skin.id);
+                        } else {
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Чтобы открыть «${skin.displayName}»: $hint',
+                                ),
+                              ),
+                            );
+                        }
+                      },
                     );
                   },
                 ),
@@ -135,18 +157,26 @@ class _PetCard extends StatelessWidget {
   const _PetCard({
     required this.skin,
     required this.selected,
+    required this.unlocked,
+    this.lockHint,
     required this.onTap,
   });
 
   final PetSkin skin;
   final bool selected;
+  final bool unlocked;
+  final String? lockHint;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: selected ? const Color(0xFFFFF2DF) : AppColors.surfaceSoft,
+        color: selected
+            ? const Color(0xFFFFF2DF)
+            : (unlocked
+                  ? AppColors.surfaceSoft
+                  : AppColors.surfaceSoft.withValues(alpha: 0.65)),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: selected ? const Color(0xFFDE9537) : Colors.transparent,
@@ -163,29 +193,43 @@ class _PetCard extends StatelessWidget {
           child: Stack(
             children: <Widget>[
               Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        PetHeadWidget(skin: skin, size: 46),
-                        const SizedBox(width: 6),
-                        LifeIconWidget(skin: skin, active: true, size: 22),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      skin.displayName,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                child: Opacity(
+                  opacity: unlocked ? 1.0 : 0.48,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          PetHeadWidget(skin: skin, size: 46),
+                          const SizedBox(width: 6),
+                          LifeIconWidget(skin: skin, active: true, size: 22),
+                        ],
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        skin.displayName,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (!unlocked && lockHint != null)
+                        Text(
+                          lockHint!,
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
                 ),
               ),
               if (selected)
@@ -196,6 +240,16 @@ class _PetCard extends StatelessWidget {
                     Icons.check_circle_rounded,
                     size: 18,
                     color: Color(0xFFDE9537),
+                  ),
+                )
+              else if (!unlocked)
+                const Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Icon(
+                    Icons.lock_rounded,
+                    size: 17,
+                    color: AppColors.textSecondary,
                   ),
                 ),
             ],

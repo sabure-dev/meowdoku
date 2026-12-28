@@ -146,6 +146,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Мурзик');
+    await tester.ensureVisible(find.text('Радуга'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Радуга'));
     await tester.tap(find.text('Сохранить профиль'));
     await tester.pumpAndSettle();
