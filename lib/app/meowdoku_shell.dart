@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/feedback/feedback_service.dart';
+import '../core/update/app_update_service.dart';
+import '../core/update/update_dialog.dart';
 import '../features/cat_house/cat_house_screen.dart';
 import '../features/game/domain/domain.dart';
 import '../features/game/presentation/game_screen.dart';
@@ -41,6 +43,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
   MultiplayerRepository _mpRepo = LocalDemoMultiplayerRepository();
   bool _loading = true;
   bool _directLaunchActive = false;
+  bool _updateCheckScheduled = false;
   int _tabIndex = 0; // 0 = Игра, 1 = Кото-дом, 2 = Онлайн
 
   @override
@@ -210,6 +213,21 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                     ),
                   ),
                 );
+              }
+              if (!_updateCheckScheduled) {
+                _updateCheckScheduled = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) async {
+                  final release = await AppUpdateService.checkForUpdate(
+                    respectSessionOnce: true,
+                  );
+                  if (release != null && navContext.mounted) {
+                    UpdateAvailableDialog.show(
+                      navContext,
+                      release: release,
+                      skin: _settings.activeSkin,
+                    );
+                  }
+                });
               }
               if (_directLaunchActive) {
                 return GameScreen(

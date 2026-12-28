@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../core/update/app_update_service.dart';
+import '../../core/update/update_dialog.dart';
 import '../game/presentation/tutorial_dialog.dart';
 import '../pets/pet_collection_sheet.dart';
 import 'app_settings_controller.dart';
@@ -403,13 +405,49 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.system_update_rounded),
+                  title: const Text(
+                    'Проверить обновления',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Текущая версия: v${AppVersion.name} (${AppVersion.buildNumber})',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final release = await AppUpdateService.checkForUpdate();
+                    if (!context.mounted) return;
+                    if (release != null) {
+                      Navigator.of(context).pop();
+                      UpdateAvailableDialog.show(
+                        context,
+                        release: release,
+                        skin: settings.activeSkin,
+                      );
+                    } else {
+                      messenger
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'У вас установлена последняя версия Meowdoku 🐾',
+                            ),
+                          ),
+                        );
+                    }
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.info_outline_rounded),
                   title: const Text(
                     'О приложении',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
-                    'Meowdoku v1.0.0 • Что нового',
+                    'Meowdoku v${AppVersion.name} • Что нового',
                     style: TextStyle(fontSize: 12),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),

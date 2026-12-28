@@ -204,3 +204,28 @@ create policy "user_progress_update_own"
   on public.user_progress for update to authenticated
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
+
+-- Remote app release metadata for in-app Android update notifications
+create table if not exists public.app_releases (
+  id bigserial primary key,
+  platform text not null default 'android' check (platform in ('android', 'ios', 'web')),
+  version_name text not null,
+  build_number integer not null check (build_number > 0),
+  download_url text not null default '',
+  changelog text not null default '',
+  is_active boolean not null default true,
+  force_update boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists app_releases_platform_build_idx
+  on public.app_releases (platform, is_active, build_number desc);
+
+alter table public.app_releases enable row level security;
+revoke all on public.app_releases from anon, authenticated;
+grant select on public.app_releases to anon, authenticated;
+
+drop policy if exists "Public can read active releases" on public.app_releases;
+create policy "Public can read active releases"
+  on public.app_releases for select to anon, authenticated
+  using (is_active = true);
