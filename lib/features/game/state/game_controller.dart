@@ -40,6 +40,7 @@ class GameController extends ChangeNotifier {
   List<List<CellState>> _grid;
   bool _autoCrossEnabled;
   bool _softMode;
+  bool _noteMode = false;
   int _lives;
   int _score;
   int _mistakes = 0;
@@ -65,6 +66,35 @@ class GameController extends ChangeNotifier {
   Puzzle get puzzle => _puzzle;
   bool get autoCrossEnabled => _autoCrossEnabled;
   bool get softMode => _softMode;
+  bool get noteMode => _noteMode;
+
+  Set<CellCoord> get notes {
+    final result = <CellCoord>{};
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].showsNote) result.add(CellCoord(r, c));
+      }
+    }
+    return result;
+  }
+
+  void toggleNoteMode() {
+    _noteMode = !_noteMode;
+    notifyListeners();
+  }
+
+  void clearNotes() {
+    var any = false;
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].noteDot) {
+          _grid[r][c] = _grid[r][c].copyWith(noteDot: false);
+          any = true;
+        }
+      }
+    }
+    if (any) notifyListeners();
+  }
   int get lives => _lives;
   int get score => _score;
   int get mistakes => _mistakes;
@@ -246,10 +276,17 @@ class GameController extends ChangeNotifier {
     }
 
     _pushUndo(_takeSnapshot());
+    if (_noteMode && !cell.wrongCross && !cell.manualCross) {
+      _grid[coord.row][coord.col] = cell.copyWith(noteDot: !cell.noteDot);
+      _errorCell = null;
+      notifyListeners();
+      return true;
+    }
     if (cell.wrongCross) {
       _grid[coord.row][coord.col] = cell.copyWith(
         wrongCross: false,
         manualCross: false,
+        noteDot: false,
       );
       _errorCell = null;
       notifyListeners();
@@ -258,6 +295,7 @@ class GameController extends ChangeNotifier {
     final nextManualCross = !cell.manualCross;
     _grid[coord.row][coord.col] = cell.copyWith(
       manualCross: nextManualCross,
+      noteDot: false,
     );
     _errorCell = null;
     if (nextManualCross &&
@@ -383,7 +421,7 @@ class GameController extends ChangeNotifier {
     }
 
     _pushUndo(_takeSnapshot());
-    _grid[coord.row][coord.col] = cell.copyWith(hasPet: true);
+    _grid[coord.row][coord.col] = cell.copyWith(hasPet: true, noteDot: false);
     if (_autoCrossEnabled) _applyAutoCrossDelta(coord, 1);
     _errorCell = null;
     _activeHint = null;

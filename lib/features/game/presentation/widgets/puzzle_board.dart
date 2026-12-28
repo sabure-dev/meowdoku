@@ -19,6 +19,7 @@ class PuzzleBoard extends StatefulWidget {
     required this.pets,
     required this.crosses,
     this.wrongCrosses = const <CellCoord>{},
+    this.notes = const <CellCoord>{},
     required this.skin,
     this.colorTheme = AppThemes.cream,
     this.boardEpoch = 0,
@@ -39,6 +40,7 @@ class PuzzleBoard extends StatefulWidget {
   final Set<CellCoord> pets;
   final Set<CellCoord> crosses;
   final Set<CellCoord> wrongCrosses;
+  final Set<CellCoord> notes;
   final PetSkin skin;
   final AppColorTheme colorTheme;
   final int boardEpoch;
@@ -314,6 +316,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       hasPet: widget.pets.contains(coord),
       hasCross: widget.crosses.contains(coord),
       isWrongCross: widget.wrongCrosses.contains(coord),
+      hasNote: widget.notes.contains(coord),
       isError: widget.errorCell == coord,
       errorPulseId: widget.errorPulseId,
       burstId: _burstPulse[coord] ?? 0,
@@ -345,6 +348,7 @@ class _BoardTile extends StatelessWidget {
     required this.hasPet,
     required this.hasCross,
     required this.isWrongCross,
+    this.hasNote = false,
     required this.isError,
     required this.errorPulseId,
     required this.burstId,
@@ -363,6 +367,7 @@ class _BoardTile extends StatelessWidget {
   final bool hasPet;
   final bool hasCross;
   final bool isWrongCross;
+  final bool hasNote;
   final bool isError;
   final int errorPulseId;
   final int burstId;
@@ -416,6 +421,22 @@ class _BoardTile extends StatelessWidget {
       inner = AnimatedCrossMark(
         key: ValueKey<String>(isWrongCross ? 'wrong_cross' : 'cross'),
         color: isWrongCross ? const Color(0xFFD92626) : Colors.white,
+      );
+    } else if (hasNote) {
+      inner = Center(
+        key: const ValueKey<String>('note'),
+        child: Container(
+          width: 11,
+          height: 11,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.9),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFF3B241E).withValues(alpha: 0.55),
+              width: 1.6,
+            ),
+          ),
+        ),
       );
     } else {
       inner = const SizedBox.expand(key: ValueKey<String>('empty'));

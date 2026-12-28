@@ -28,6 +28,7 @@ class AppSettingsController extends ChangeNotifier {
        _musicVolume = initial.musicVolume,
        _twoStepHints = initial.twoStepHints,
        _followSystemTheme = initial.followSystemTheme,
+       _hasSeenTutorial = initial.hasSeenTutorial,
        _skipHomeToGame = initial.skipHomeToGame,
        _selectedSkinId = initial.selectedSkinId,
        _selectedThemeId = initial.selectedThemeId,
@@ -62,6 +63,7 @@ class AppSettingsController extends ChangeNotifier {
   double _musicVolume;
   bool _twoStepHints;
   bool _followSystemTheme;
+  bool _hasSeenTutorial;
   Brightness _platformBrightness = Brightness.light;
   bool _skipHomeToGame;
   String _selectedSkinId;
@@ -95,6 +97,7 @@ class AppSettingsController extends ChangeNotifier {
   double get musicVolume => _musicVolume;
   bool get twoStepHints => _twoStepHints;
   bool get followSystemTheme => _followSystemTheme;
+  bool get hasSeenTutorial => _hasSeenTutorial;
   bool get skipHomeToGame => _skipHomeToGame;
   String get selectedSkinId => _selectedSkinId;
   String get selectedThemeId => _selectedThemeId;
@@ -234,6 +237,7 @@ class AppSettingsController extends ChangeNotifier {
     _musicVolume = saved.musicVolume;
     _twoStepHints = saved.twoStepHints;
     _followSystemTheme = saved.followSystemTheme;
+    _hasSeenTutorial = saved.hasSeenTutorial;
     _skipHomeToGame = saved.skipHomeToGame;
     _selectedSkinId = saved.selectedSkinId;
     _selectedThemeId = saved.selectedThemeId;
@@ -435,6 +439,13 @@ class AppSettingsController extends ChangeNotifier {
     await _persistSettings();
   }
 
+  Future<void> setHasSeenTutorial(bool value) async {
+    if (_hasSeenTutorial == value) return;
+    _hasSeenTutorial = value;
+    notifyListeners();
+    await _persistSettings();
+  }
+
   Future<void> setSkipHomeToGame(bool value) async {
     if (_skipHomeToGame == value) return;
     _skipHomeToGame = value;
@@ -526,6 +537,7 @@ class AppSettingsController extends ChangeNotifier {
       musicVolume: _musicVolume,
       twoStepHints: _twoStepHints,
       followSystemTheme: _followSystemTheme,
+      hasSeenTutorial: _hasSeenTutorial,
       skipHomeToGame: _skipHomeToGame,
       selectedSkinId: _selectedSkinId,
       selectedThemeId: _selectedThemeId,

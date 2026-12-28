@@ -13,6 +13,8 @@ class GameToolbar extends StatelessWidget {
     required this.onRedo,
     required this.onHint,
     required this.onRestart,
+    this.noteMode = false,
+    this.onToggleNote,
   });
 
   final bool canUndo;
@@ -21,11 +23,13 @@ class GameToolbar extends StatelessWidget {
   final VoidCallback onRedo;
   final VoidCallback onHint;
   final VoidCallback onRestart;
+  final bool noteMode;
+  final VoidCallback? onToggleNote;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
@@ -49,6 +53,18 @@ class GameToolbar extends StatelessWidget {
               onTap: onRedo,
             ),
           ),
+          if (onToggleNote != null)
+            Expanded(
+              child: _ToolButton(
+                icon: noteMode
+                    ? Icons.edit_note_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                label: 'Черновик',
+                enabled: true,
+                accent: noteMode,
+                onTap: onToggleNote!,
+              ),
+            ),
           Expanded(
             child: _ToolButton(
               icon: Icons.lightbulb_outline_rounded,

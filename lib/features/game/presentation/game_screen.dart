@@ -389,6 +389,7 @@ class _GameScreenState extends State<GameScreen> {
                         pets: ctrl.pets,
                         crosses: ctrl.crosses,
                         wrongCrosses: ctrl.wrongCrosses,
+                        notes: ctrl.notes,
                         skin: _skin,
                         colorTheme: _colorTheme,
                         boardEpoch: ctrl.boardEpoch,
@@ -457,6 +458,8 @@ class _GameScreenState extends State<GameScreen> {
                       GameToolbar(
                         canUndo: ctrl.canUndo,
                         canRedo: ctrl.canRedo,
+                        noteMode: ctrl.noteMode,
+                        onToggleNote: ctrl.toggleNoteMode,
                         onUndo: ctrl.undo,
                         onRedo: ctrl.redo,
                         onHint: () {
@@ -482,9 +485,11 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        ctrl.softMode
-                            ? 'Мягкий режим: ${_skin.lifeLabel} не тратятся  •  Тап — X  •  Двойной — питомец'
-                            : 'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X',
+                        ctrl.noteMode
+                            ? 'Режим черновика: тап — точка-кандидат  •  Двойной — питомец'
+                            : (ctrl.softMode
+                                  ? 'Мягкий режим: ${_skin.lifeLabel} не тратятся  •  Тап — X  •  Двойной — питомец'
+                                  : 'Тап — X  •  Двойной тап — питомец  •  Свайп — линия X'),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,

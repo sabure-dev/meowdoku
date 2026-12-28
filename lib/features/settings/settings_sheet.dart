@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../game/presentation/tutorial_dialog.dart';
 import '../pets/pet_collection_sheet.dart';
 import 'app_settings_controller.dart';
 import 'theme_editor_sheet.dart';
@@ -252,6 +253,22 @@ class SettingsSheet extends StatelessWidget {
                   onTap: () {
                     Navigator.of(context).pop();
                     ThemeEditorSheet.show(context, settings);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.school_rounded,
+                    color: AppColors.iconPrimary,
+                  ),
+                  title: const Text(
+                    'Как играть (обучение)',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    TutorialDialog.show(context, settings);
                   },
                 ),
                 const Divider(height: 20),

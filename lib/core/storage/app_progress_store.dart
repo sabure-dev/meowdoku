@@ -19,6 +19,7 @@ class SavedProgress {
     this.musicVolume = 0.24,
     this.twoStepHints = true,
     this.followSystemTheme = false,
+    this.hasSeenTutorial = false,
     this.skipHomeToGame = false,
     this.selectedSkinId = 'cat',
     this.selectedThemeId = 'cream',
@@ -52,6 +53,7 @@ class SavedProgress {
   final double musicVolume;
   final bool twoStepHints;
   final bool followSystemTheme;
+  final bool hasSeenTutorial;
   final bool skipHomeToGame;
   final String selectedSkinId;
   final String selectedThemeId;
@@ -89,6 +91,7 @@ class AppProgressStore {
   static const String _kMusicVolume = 'music_volume';
   static const String _kTwoStepHints = 'two_step_hints';
   static const String _kFollowSystemTheme = 'follow_system_theme';
+  static const String _kSeenTutorial = 'has_seen_tutorial';
   static const String _kSkipHome = 'skip_home_to_game';
   static const String _kSkin = 'selected_skin_id';
   static const String _kTheme = 'selected_theme_id';
@@ -143,6 +146,7 @@ class AppProgressStore {
       musicVolume: prefs.getDouble(_kMusicVolume) ?? 0.24,
       twoStepHints: prefs.getBool(_kTwoStepHints) ?? true,
       followSystemTheme: prefs.getBool(_kFollowSystemTheme) ?? false,
+      hasSeenTutorial: prefs.getBool(_kSeenTutorial) ?? false,
       skipHomeToGame: prefs.getBool(_kSkipHome) ?? false,
       selectedSkinId: prefs.getString(_kSkin) ?? 'cat',
       selectedThemeId: prefs.getString(_kTheme) ?? 'cream',
@@ -224,6 +228,7 @@ class AppProgressStore {
     required double musicVolume,
     required bool twoStepHints,
     required bool followSystemTheme,
+    required bool hasSeenTutorial,
     required bool skipHomeToGame,
     required String selectedSkinId,
     required String selectedThemeId,
@@ -244,6 +249,7 @@ class AppProgressStore {
     await prefs.setDouble(_kMusicVolume, musicVolume);
     await prefs.setBool(_kTwoStepHints, twoStepHints);
     await prefs.setBool(_kFollowSystemTheme, followSystemTheme);
+    await prefs.setBool(_kSeenTutorial, hasSeenTutorial);
     await prefs.setBool(_kSkipHome, skipHomeToGame);
     await prefs.setString(_kSkin, selectedSkinId);
     await prefs.setString(_kTheme, selectedThemeId);
