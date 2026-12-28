@@ -84,6 +84,14 @@ class PetCollectionSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
+                _RandomCatMixCard(
+                  selected: activeId == PetSkins.randomCats.id,
+                  onTap: () {
+                    settings.setSelectedSkinId(PetSkins.randomCats.id);
+                    feedback?.previewPetVoice('cat');
+                  },
+                ),
+                const SizedBox(height: 12),
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -155,6 +163,138 @@ class PetCollectionSheet extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _RandomCatMixCard extends StatelessWidget {
+  const _RandomCatMixCard({
+    required this.selected,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: selected
+            ? cs.primary.withValues(alpha: 0.16)
+            : cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: selected ? cs.primary : Colors.transparent,
+          width: 2.2,
+        ),
+        boxShadow: selected ? AppTheme.subtleShadow : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                const SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          PetHeadWidget(
+                            skin: PetSkins.cat,
+                            size: 27,
+                            useBoardHead: true,
+                          ),
+                          SizedBox(width: 2),
+                          PetHeadWidget(
+                            skin: PetSkins.gingerCat,
+                            size: 27,
+                            useBoardHead: true,
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 2),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          PetHeadWidget(
+                            skin: PetSkins.calico,
+                            size: 27,
+                            useBoardHead: true,
+                          ),
+                          SizedBox(width: 2),
+                          PetHeadWidget(
+                            skin: PetSkins.british,
+                            size: 27,
+                            useBoardHead: true,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              'Микс котиков',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: cs.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Icon(
+                            Icons.shuffle_rounded,
+                            size: 16,
+                            color: cs.primary,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Случайный котик на каждую клетку без повторов подряд',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurfaceVariant,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (selected)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 20,
+                    color: Color(0xFFDE9537),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

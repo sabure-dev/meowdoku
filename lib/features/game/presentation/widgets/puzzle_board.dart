@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_color_theme.dart';
@@ -87,6 +89,29 @@ class _PuzzleBoardState extends State<PuzzleBoard>
   final Set<CellCoord> _prevPets = <CellCoord>{};
   final Map<CellCoord, int> _burstPulse = <CellCoord, int>{};
 
+  // Stable per-cell cat assignments for random mix mode (never repeats twice in a row).
+  final Random _mixRng = Random();
+  final Map<CellCoord, PetSkin> _mixAssigned = <CellCoord, PetSkin>{};
+  String? _lastMixCatId;
+
+  void _syncRandomCatAssignments({bool reset = false}) {
+    if (reset || !widget.skin.isRandomMix) {
+      _mixAssigned.clear();
+      _lastMixCatId = null;
+      if (!widget.skin.isRandomMix) return;
+    }
+    _mixAssigned.removeWhere((coord, _) => !widget.pets.contains(coord));
+    for (final pet in widget.pets) {
+      if (_mixAssigned.containsKey(pet)) continue;
+      final candidates = PetSkins.handDrawnCats
+          .where((s) => s.id != _lastMixCatId)
+          .toList(growable: false);
+      final chosen = candidates[_mixRng.nextInt(candidates.length)];
+      _mixAssigned[pet] = chosen;
+      _lastMixCatId = chosen.id;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -95,13 +120,15 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       duration: const Duration(milliseconds: 680),
     )..forward();
     _prevPets.addAll(widget.pets);
+    _syncRandomCatAssignments();
   }
 
   @override
   void didUpdateWidget(covariant PuzzleBoard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.boardEpoch != oldWidget.boardEpoch ||
-        widget.puzzle.id != oldWidget.puzzle.id) {
+    final boardChanged = widget.boardEpoch != oldWidget.boardEpoch ||
+        widget.puzzle.id != oldWidget.puzzle.id;
+    if (boardChanged) {
       _introController.forward(from: 0);
       _burstPulse.clear();
     } else {
@@ -111,6 +138,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
         }
       }
     }
+    _syncRandomCatAssignments(reset: boardChanged);
     _prevPets
       ..clear()
       ..addAll(widget.pets);
@@ -344,7 +372,9 @@ class _PuzzleBoardState extends State<PuzzleBoard>
           (widget.hintTarget != null || widget.hintHighlightCells.isNotEmpty) &&
           widget.hintTarget != coord &&
           !widget.hintHighlightCells.contains(coord),
-      skin: widget.skin,
+      skin: widget.skin.isRandomMix
+          ? (_mixAssigned[coord] ?? PetSkins.cat)
+          : widget.skin,
     );
 
     if (raw >= 1.0) return tile;

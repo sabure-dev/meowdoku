@@ -77,6 +77,7 @@ class PetSkin {
     required this.ruleNoTouching,
     this.customHeadBytes,
     this.customLifeBytes,
+    this.isRandomMix = false,
   });
 
   final String id;
@@ -96,6 +97,7 @@ class PetSkin {
   final String ruleNoTouching;
   final Uint8List? customHeadBytes;
   final Uint8List? customLifeBytes;
+  final bool isRandomMix;
 
   bool get hasCustomHead => customHeadBytes != null && customHeadBytes!.isNotEmpty;
   bool get hasCustomLife => customLifeBytes != null && customLifeBytes!.isNotEmpty;
@@ -260,6 +262,33 @@ class PetSkins {
     ruleNoTouching: 'Совы не\nмогут\nкасаться',
   );
 
+  /// Hand-drawn watercolor cat skins used in the random mix mode.
+  static const List<PetSkin> handDrawnCats = <PetSkin>[
+    cat,
+    gingerCat,
+    calico,
+    british,
+  ];
+
+  /// Special board mode that places a random hand-drawn cat on each cell
+  /// without ever repeating the same cat twice in a row.
+  static const PetSkin randomCats = PetSkin(
+    id: 'random_cats',
+    displayName: 'Микс котиков',
+    lifeLabel: 'рыбки',
+    emptyTitle: 'Рыбки закончились',
+    refillLabel: 'Продолжить (+3 рыбки)',
+    headAsset: 'assets/icons/cat_tuxedo.png',
+    boardHeadAsset: 'assets/icons/cat_tuxedo_head.png',
+    silhouetteAsset: 'assets/icons/cat_silhouette.svg',
+    lifeActiveAsset: 'assets/icons/fish_life.svg',
+    lifeEmptyAsset: 'assets/icons/fish_life_empty.svg',
+    ruleOnePerColor: '1 котик на\nцвет',
+    ruleOnePerLine: '1 котик на\nстроку и\nстолбец',
+    ruleNoTouching: 'Котики не\nмогут\nкасаться',
+    isRandomMix: true,
+  );
+
   static const List<PetSkin> all = <PetSkin>[
     cat,
     gingerCat,
@@ -304,6 +333,7 @@ class PetSkins {
   }
 
   static PetSkin byId(String id, {PetSkin? customSkin}) {
+    if (id == 'random_cats') return randomCats;
     if (id == 'custom' && customSkin != null) return customSkin;
     return all.firstWhere((skin) => skin.id == id, orElse: () => cat);
   }
