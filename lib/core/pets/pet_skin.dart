@@ -1,9 +1,72 @@
+import 'dart:typed_data';
+
+/// Ready-made treat/life icon presets usable with custom uploaded pets.
+enum TreatPreset {
+  fish(
+    label: 'Рыбки',
+    lifeLabel: 'рыбки',
+    emptyTitle: 'Рыбки закончились',
+    refillLabel: 'Продолжить (+3 рыбки)',
+    activeAsset: 'assets/icons/fish_life.svg',
+    emptyAsset: 'assets/icons/fish_life_empty.svg',
+  ),
+  bone(
+    label: 'Косточки',
+    lifeLabel: 'косточки',
+    emptyTitle: 'Косточки закончились',
+    refillLabel: 'Продолжить (+3 косточки)',
+    activeAsset: 'assets/icons/bone_life.svg',
+    emptyAsset: 'assets/icons/bone_life_empty.svg',
+  ),
+  carrot(
+    label: 'Морковки',
+    lifeLabel: 'морковки',
+    emptyTitle: 'Морковки закончились',
+    refillLabel: 'Продолжить (+3 морковки)',
+    activeAsset: 'assets/icons/carrot_life.svg',
+    emptyAsset: 'assets/icons/carrot_life_empty.svg',
+  ),
+  heart(
+    label: 'Сердечки',
+    lifeLabel: 'сердечки',
+    emptyTitle: 'Сердечки закончились',
+    refillLabel: 'Продолжить (+3 сердечка)',
+    activeAsset: 'assets/icons/heart_life.svg',
+    emptyAsset: 'assets/icons/heart_life_empty.svg',
+  );
+
+  const TreatPreset({
+    required this.label,
+    required this.lifeLabel,
+    required this.emptyTitle,
+    required this.refillLabel,
+    required this.activeAsset,
+    required this.emptyAsset,
+  });
+
+  final String label;
+  final String lifeLabel;
+  final String emptyTitle;
+  final String refillLabel;
+  final String activeAsset;
+  final String emptyAsset;
+
+  static TreatPreset byName(String name) {
+    return TreatPreset.values.firstWhere(
+      (p) => p.name == name,
+      orElse: () => TreatPreset.fish,
+    );
+  }
+}
+
 /// Visual theme for puzzle pieces, silhouettes, rules, and lives.
 class PetSkin {
   const PetSkin({
     required this.id,
     required this.displayName,
     required this.lifeLabel,
+    required this.emptyTitle,
+    required this.refillLabel,
     required this.headAsset,
     required this.silhouetteAsset,
     required this.lifeActiveAsset,
@@ -11,11 +74,15 @@ class PetSkin {
     required this.ruleOnePerColor,
     required this.ruleOnePerLine,
     required this.ruleNoTouching,
+    this.customHeadBytes,
+    this.customLifeBytes,
   });
 
   final String id;
   final String displayName;
   final String lifeLabel;
+  final String emptyTitle;
+  final String refillLabel;
   final String headAsset;
   final String silhouetteAsset;
   final String lifeActiveAsset;
@@ -23,9 +90,14 @@ class PetSkin {
   final String ruleOnePerColor;
   final String ruleOnePerLine;
   final String ruleNoTouching;
+  final Uint8List? customHeadBytes;
+  final Uint8List? customLifeBytes;
+
+  bool get hasCustomHead => customHeadBytes != null && customHeadBytes!.isNotEmpty;
+  bool get hasCustomLife => customLifeBytes != null && customLifeBytes!.isNotEmpty;
 }
 
-/// Built-in collectible pet skin catalog.
+/// Built-in collectible pet skin catalog and factory for custom photo skins.
 class PetSkins {
   const PetSkins._();
 
@@ -33,6 +105,8 @@ class PetSkins {
     id: 'cat',
     displayName: 'Котик',
     lifeLabel: 'рыбки',
+    emptyTitle: 'Рыбки закончились',
+    refillLabel: 'Продолжить (+3 рыбки)',
     headAsset: 'assets/icons/cat_head.svg',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
@@ -46,6 +120,8 @@ class PetSkins {
     id: 'ginger_cat',
     displayName: 'Рыжик',
     lifeLabel: 'рыбки',
+    emptyTitle: 'Рыбки закончились',
+    refillLabel: 'Продолжить (+3 рыбки)',
     headAsset: 'assets/icons/ginger_cat_head.svg',
     silhouetteAsset: 'assets/icons/cat_silhouette.svg',
     lifeActiveAsset: 'assets/icons/fish_life.svg',
@@ -59,6 +135,8 @@ class PetSkins {
     id: 'corgi',
     displayName: 'Корги',
     lifeLabel: 'косточки',
+    emptyTitle: 'Косточки закончились',
+    refillLabel: 'Продолжить (+3 косточки)',
     headAsset: 'assets/icons/corgi_head.svg',
     silhouetteAsset: 'assets/icons/corgi_silhouette.svg',
     lifeActiveAsset: 'assets/icons/bone_life.svg',
@@ -72,6 +150,8 @@ class PetSkins {
     id: 'bunny',
     displayName: 'Кролик',
     lifeLabel: 'морковки',
+    emptyTitle: 'Морковки закончились',
+    refillLabel: 'Продолжить (+3 морковки)',
     headAsset: 'assets/icons/bunny_head.svg',
     silhouetteAsset: 'assets/icons/bunny_silhouette.svg',
     lifeActiveAsset: 'assets/icons/carrot_life.svg',
@@ -83,7 +163,38 @@ class PetSkins {
 
   static const List<PetSkin> all = <PetSkin>[cat, gingerCat, corgi, bunny];
 
-  static PetSkin byId(String id) {
+  static PetSkin buildCustom({
+    required String name,
+    required Uint8List? headBytes,
+    required TreatPreset treatPreset,
+    Uint8List? customLifeBytes,
+  }) {
+    final hasCustomLife = customLifeBytes != null && customLifeBytes.isNotEmpty;
+    final cleanName = name.trim().isEmpty ? 'Мой питомец' : name.trim();
+    return PetSkin(
+      id: 'custom',
+      displayName: cleanName,
+      lifeLabel: hasCustomLife ? 'вкусняшки' : treatPreset.lifeLabel,
+      emptyTitle: hasCustomLife
+          ? 'Вкусняшки закончились'
+          : treatPreset.emptyTitle,
+      refillLabel: hasCustomLife
+          ? 'Продолжить (+3 вкусняшки)'
+          : treatPreset.refillLabel,
+      headAsset: cat.headAsset,
+      silhouetteAsset: cat.silhouetteAsset,
+      lifeActiveAsset: treatPreset.activeAsset,
+      lifeEmptyAsset: treatPreset.emptyAsset,
+      ruleOnePerColor: '1 питомец на\nцвет',
+      ruleOnePerLine: '1 питомец на\nстроку и\nстолбец',
+      ruleNoTouching: 'Питомцы не\nмогут\nкасаться',
+      customHeadBytes: headBytes,
+      customLifeBytes: customLifeBytes,
+    );
+  }
+
+  static PetSkin byId(String id, {PetSkin? customSkin}) {
+    if (id == 'custom' && customSkin != null) return customSkin;
     return all.firstWhere((skin) => skin.id == id, orElse: () => cat);
   }
 }

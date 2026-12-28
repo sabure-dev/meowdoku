@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/pets/pet_media_widgets.dart';
 import '../../../../core/pets/pet_skin.dart';
 
 /// White capsule showing remaining lives using the active [PetSkin] life icon.
@@ -32,10 +32,10 @@ class LivesPill extends StatelessWidget {
         children: <Widget>[
           for (var i = 0; i < maxLives; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: 4),
-            SvgPicture.asset(
-              i < lives ? skin.lifeActiveAsset : skin.lifeEmptyAsset,
-              width: 28,
-              height: 28,
+            LifeIconWidget(
+              skin: skin,
+              active: i < lives,
+              size: 28,
             ),
           ],
         ],

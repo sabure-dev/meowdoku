@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app/meowdoku_shell.dart';
-import 'app/theme/app_theme.dart';
 
 void main() {
   runApp(const MeowdokuApp());
@@ -12,11 +11,6 @@ class MeowdokuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Meowdoku',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.build(),
-      home: const MeowdokuShell(),
-    );
+    return const MeowdokuShell();
   }
 }

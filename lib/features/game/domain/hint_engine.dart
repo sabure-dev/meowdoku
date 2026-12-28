@@ -2,7 +2,7 @@ import 'models/cell_coord.dart';
 import 'models/puzzle.dart';
 
 /// Action suggested by [HintEngine].
-enum HintKind { placePet, eliminateCross }
+enum HintKind { placePet, eliminateCross, wrongCross }
 
 /// Human-friendly logical hint explaining *why* a move is forced.
 class HintSuggestion {
@@ -53,21 +53,129 @@ class HintEngine {
       _markPetPlaced(puzzle, alive, placedRows, placedCols, placedRegs, pet);
     }
 
-    // Apply player's manual X marks only when they match the true solution
-    // (never let an accidental wrong X trigger bogus hints).
+    // 1. Check whether the player's own manual X marks caused a dead end
+    // (0 remaining cells in an unplaced region, row, or column).
+    final userAlive = alive
+        .map((row) => List<bool>.from(row))
+        .toList(growable: false);
     for (final cross in crossedCells) {
-      if (puzzle.isInBounds(cross.row, cross.col) &&
-          !puzzle.isSolutionCell(cross.row, cross.col)) {
-        alive[cross.row][cross.col] = false;
+      if (puzzle.isInBounds(cross.row, cross.col)) {
+        userAlive[cross.row][cross.col] = false;
       }
     }
+    final wrongCrossHint = _detectMistakenCrossDeadEnd(
+      puzzle,
+      userAlive,
+      placedRows,
+      placedCols,
+      placedRegs,
+      crossedCells,
+    );
+    if (wrongCrossHint != null) return wrongCrossHint;
 
+    // 2. Always derive forward deductions strictly from placed pets (ignoring
+    // unverified manual X marks) so spamming X can never cheat the hint into
+    // handing out a free "only 1 cell left" answer.
     return _findSingle(puzzle, alive, placedRows, placedCols, placedRegs) ??
         _findPointingLine(puzzle, alive, placedRegs) ??
         _findLineClaiming(puzzle, alive, placedRows, placedCols) ??
         _findNeighborhood(puzzle, alive, placedRegs) ??
         _findSubsetLines(puzzle, alive, placedRegs) ??
         _findContradiction(puzzle, alive, placedRows, placedCols, placedRegs);
+  }
+
+  /// Detects when player's manual X marks leave a region/row/col with zero
+  /// available cells and points to the mistaken X without giving away a win.
+  static HintSuggestion? _detectMistakenCrossDeadEnd(
+    Puzzle puzzle,
+    List<List<bool>> userAlive,
+    List<bool> placedRows,
+    List<bool> placedCols,
+    List<bool> placedRegs,
+    Set<CellCoord> crossedCells,
+  ) {
+    final size = puzzle.size;
+    final wrongManual = crossedCells
+        .where((c) => puzzle.isInBounds(c.row, c.col) && puzzle.isSolutionCell(c.row, c.col))
+        .toList(growable: false);
+    if (wrongManual.isEmpty) return null;
+
+    // Empty unplaced region?
+    for (var reg = 0; reg < size; reg++) {
+      if (placedRegs[reg]) continue;
+      if (_regionCandidates(puzzle, userAlive, reg).isEmpty) {
+        final culprit = wrongManual.firstWhere(
+          (c) => puzzle.regionAtCoord(c) == reg,
+          orElse: () => wrongManual.first,
+        );
+        return HintSuggestion(
+          target: culprit,
+          kind: HintKind.wrongCross,
+          messageRu:
+              'В отмеченном цвете не осталось свободных клеток — кажется, здесь стоит лишний X. '
+              'Попробуйте убрать его и перепроверить.',
+          highlightCells: puzzle.cellsInRegion(reg).toSet(),
+        );
+      }
+    }
+
+    // Empty unplaced row?
+    for (var r = 0; r < size; r++) {
+      if (placedRows[r]) continue;
+      var any = false;
+      for (var c = 0; c < size; c++) {
+        if (userAlive[r][c]) {
+          any = true;
+          break;
+        }
+      }
+      if (!any) {
+        final culprit = wrongManual.firstWhere(
+          (c) => c.row == r,
+          orElse: () => wrongManual.first,
+        );
+        return HintSuggestion(
+          target: culprit,
+          kind: HintKind.wrongCross,
+          messageRu:
+              'В строке ${r + 1} не осталось свободных клеток — среди крестиков есть ошибка. '
+              'Попробуйте убрать отмеченный X.',
+          highlightCells: <CellCoord>{
+            for (var c = 0; c < size; c++) CellCoord(r, c),
+          },
+        );
+      }
+    }
+
+    // Empty unplaced column?
+    for (var c = 0; c < size; c++) {
+      if (placedCols[c]) continue;
+      var any = false;
+      for (var r = 0; r < size; r++) {
+        if (userAlive[r][c]) {
+          any = true;
+          break;
+        }
+      }
+      if (!any) {
+        final culprit = wrongManual.firstWhere(
+          (cell) => cell.col == c,
+          orElse: () => wrongManual.first,
+        );
+        return HintSuggestion(
+          target: culprit,
+          kind: HintKind.wrongCross,
+          messageRu:
+              'В столбце ${c + 1} не осталось свободных клеток — среди крестиков есть ошибка. '
+              'Попробуйте убрать отмеченный X.',
+          highlightCells: <CellCoord>{
+            for (var r = 0; r < size; r++) CellCoord(r, c),
+          },
+        );
+      }
+    }
+
+    return null;
   }
 
   static void _markPetPlaced(

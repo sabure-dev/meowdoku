@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Persisted snapshot of player settings and campaign progress.
+/// Persisted snapshot of player settings, theme, custom pet, and progress.
 class SavedProgress {
   const SavedProgress({
     this.completedLevels = const <int>{},
@@ -15,6 +15,12 @@ class SavedProgress {
     this.hapticsEnabled = true,
     this.skipHomeToGame = false,
     this.selectedSkinId = 'cat',
+    this.selectedThemeId = 'cream',
+    this.customThemeJson,
+    this.customPetName = 'Мой питомец',
+    this.customPetImageB64,
+    this.customTreatPreset = 'fish',
+    this.customLifeImageB64,
   });
 
   final Set<int> completedLevels;
@@ -27,6 +33,12 @@ class SavedProgress {
   final bool hapticsEnabled;
   final bool skipHomeToGame;
   final String selectedSkinId;
+  final String selectedThemeId;
+  final String? customThemeJson;
+  final String customPetName;
+  final String? customPetImageB64;
+  final String customTreatPreset;
+  final String? customLifeImageB64;
 }
 
 /// Local storage wrapper backed by `shared_preferences`.
@@ -43,6 +55,12 @@ class AppProgressStore {
   static const String _kHaptics = 'haptics_enabled';
   static const String _kSkipHome = 'skip_home_to_game';
   static const String _kSkin = 'selected_skin_id';
+  static const String _kTheme = 'selected_theme_id';
+  static const String _kCustomTheme = 'custom_theme_json';
+  static const String _kCustomPetName = 'custom_pet_name';
+  static const String _kCustomPetB64 = 'custom_pet_image_b64';
+  static const String _kCustomTreatPreset = 'custom_treat_preset';
+  static const String _kCustomLifeB64 = 'custom_life_image_b64';
 
   Future<SavedProgress> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -76,6 +94,12 @@ class AppProgressStore {
       hapticsEnabled: prefs.getBool(_kHaptics) ?? true,
       skipHomeToGame: prefs.getBool(_kSkipHome) ?? false,
       selectedSkinId: prefs.getString(_kSkin) ?? 'cat',
+      selectedThemeId: prefs.getString(_kTheme) ?? 'cream',
+      customThemeJson: prefs.getString(_kCustomTheme),
+      customPetName: prefs.getString(_kCustomPetName) ?? 'Мой питомец',
+      customPetImageB64: prefs.getString(_kCustomPetB64),
+      customTreatPreset: prefs.getString(_kCustomTreatPreset) ?? 'fish',
+      customLifeImageB64: prefs.getString(_kCustomLifeB64),
     );
   }
 
@@ -107,6 +131,12 @@ class AppProgressStore {
     required bool hapticsEnabled,
     required bool skipHomeToGame,
     required String selectedSkinId,
+    required String selectedThemeId,
+    String? customThemeJson,
+    String? customPetName,
+    String? customPetImageB64,
+    String? customTreatPreset,
+    String? customLifeImageB64,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kAutoCross, autoCrossEnabled);
@@ -115,6 +145,24 @@ class AppProgressStore {
     await prefs.setBool(_kHaptics, hapticsEnabled);
     await prefs.setBool(_kSkipHome, skipHomeToGame);
     await prefs.setString(_kSkin, selectedSkinId);
+    await prefs.setString(_kTheme, selectedThemeId);
+    if (customThemeJson != null) {
+      await prefs.setString(_kCustomTheme, customThemeJson);
+    }
+    if (customPetName != null) {
+      await prefs.setString(_kCustomPetName, customPetName);
+    }
+    if (customPetImageB64 != null) {
+      await prefs.setString(_kCustomPetB64, customPetImageB64);
+    }
+    if (customTreatPreset != null) {
+      await prefs.setString(_kCustomTreatPreset, customTreatPreset);
+    }
+    if (customLifeImageB64 != null) {
+      await prefs.setString(_kCustomLifeB64, customLifeImageB64);
+    } else {
+      await prefs.remove(_kCustomLifeB64);
+    }
   }
 
   Future<void> resetProgress() async {

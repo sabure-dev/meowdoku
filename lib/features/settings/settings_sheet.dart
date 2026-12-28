@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/app_colors.dart';
 import '../pets/pet_collection_sheet.dart';
 import 'app_settings_controller.dart';
+import 'theme_editor_sheet.dart';
 
 /// Modal bottom sheet with gameplay preferences and progress reset.
 class SettingsSheet extends StatelessWidget {
@@ -19,7 +20,8 @@ class SettingsSheet extends StatelessWidget {
   ) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      backgroundColor: settings.activeTheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -64,7 +66,7 @@ class SettingsSheet extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -170,6 +172,26 @@ class SettingsSheet extends StatelessWidget {
                   onTap: () {
                     Navigator.of(context).pop();
                     PetCollectionSheet.show(context, settings);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.palette_rounded,
+                    color: AppColors.iconPrimary,
+                  ),
+                  title: const Text(
+                    'Темы оформления',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    settings.activeTheme.name,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    ThemeEditorSheet.show(context, settings);
                   },
                 ),
                 const Divider(height: 20),

@@ -1,30 +1,28 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_color_theme.dart';
+import '../../../../core/pets/pet_media_widgets.dart';
 import '../../../../core/pets/pet_skin.dart';
 
 /// Docked top tab on the board showing one pet silhouette per region color.
-///
-/// Found regions transform from a tinted silhouette into the full [PetSkin]
-/// head with a small region-colored dot badge.
 class PetTrackerTab extends StatelessWidget {
   const PetTrackerTab({
     super.key,
     required this.regionCount,
     required this.completedRegions,
     required this.skin,
+    this.colorTheme = AppThemes.cream,
   });
 
   final int regionCount;
   final Set<int> completedRegions;
   final PetSkin skin;
+  final AppColorTheme colorTheme;
 
   @override
   Widget build(BuildContext context) {
     final iconSize = regionCount >= 9 ? 23.0 : (regionCount >= 7 ? 26.0 : 28.0);
-    // Order silhouettes so completed regions appear cleanly first, matching the
-    // cozy visual feedback in the reference screenshot.
     final orderedRegions = <int>[
       ...List<int>.generate(regionCount, (i) => i)
           .where((id) => completedRegions.contains(id)),
@@ -34,10 +32,10 @@ class PetTrackerTab extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-        boxShadow: <BoxShadow>[
+      decoration: BoxDecoration(
+        color: colorTheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        boxShadow: const <BoxShadow>[
           BoxShadow(
             color: Color(0x106B4D44),
             blurRadius: 10,
@@ -55,6 +53,7 @@ class PetTrackerTab extends StatelessWidget {
               isCompleted: completedRegions.contains(orderedRegions[i]),
               size: iconSize,
               skin: skin,
+              colorTheme: colorTheme,
             ),
           ],
         ],
@@ -69,24 +68,37 @@ class _TrackerSlot extends StatelessWidget {
     required this.isCompleted,
     required this.size,
     required this.skin,
+    required this.colorTheme,
   });
 
   final int regionId;
   final bool isCompleted;
   final double size;
   final PetSkin skin;
+  final AppColorTheme colorTheme;
 
   @override
   Widget build(BuildContext context) {
-    final color = AppColors.regionColor(regionId);
+    final color = colorTheme.regionColor(regionId);
     if (!isCompleted) {
       return SizedBox(
         width: size,
         height: size,
-        child: SvgPicture.asset(
-          skin.silhouetteAsset,
-          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        ),
+        child: skin.hasCustomHead
+            ? Center(
+                child: Container(
+                  width: size * 0.72,
+                  height: size * 0.72,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(size * 0.24),
+                  ),
+                ),
+              )
+            : SvgPicture.asset(
+                skin.silhouetteAsset,
+                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              ),
       );
     }
 
@@ -104,11 +116,7 @@ class _TrackerSlot extends StatelessWidget {
           clipBehavior: Clip.none,
           children: <Widget>[
             Center(
-              child: SvgPicture.asset(
-                skin.headAsset,
-                width: size + 1,
-                height: size + 1,
-              ),
+              child: PetHeadWidget(skin: skin, size: size + 1),
             ),
             Positioned(
               right: -1,

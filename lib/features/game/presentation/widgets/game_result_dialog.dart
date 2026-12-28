@@ -1,7 +1,7 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/pets/pet_media_widgets.dart';
 import '../../../../core/pets/pet_skin.dart';
 
 /// Victory dialog shown when all pets are placed correctly.
@@ -33,7 +33,7 @@ class VictoryDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            SvgPicture.asset(skin.headAsset, width: 72, height: 72),
+            PetHeadWidget(skin: skin, size: 72),
             const SizedBox(height: 12),
             Text(
               'Уровень $level пройден!',
@@ -109,7 +109,7 @@ class VictoryDialog extends StatelessWidget {
   }
 }
 
-/// Defeat dialog shown when all lives are spent.
+/// Defeat dialog shown when all lives/treats are spent.
 class DefeatDialog extends StatelessWidget {
   const DefeatDialog({
     super.key,
@@ -132,11 +132,11 @@ class DefeatDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            SvgPicture.asset(skin.lifeEmptyAsset, width: 64, height: 64),
+            LifeIconWidget(skin: skin, active: false, size: 64),
             const SizedBox(height: 12),
-            const Text(
-              'Рыбки закончились',
-              style: TextStyle(
+            Text(
+              skin.emptyTitle,
+              style: const TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -144,9 +144,9 @@ class DefeatDialog extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Можно пополнить рыбки и продолжить с этого места или начать заново.',
-              style: TextStyle(
+            Text(
+              'Можно пополнить ${skin.lifeLabel} и продолжить с этого места или начать заново.',
+              style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
                 color: AppColors.textSecondary,
@@ -166,9 +166,12 @@ class DefeatDialog extends StatelessWidget {
                   ),
                 ),
                 onPressed: onContinue,
-                child: const Text(
-                  'Продолжить (+3 рыбки)',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                child: Text(
+                  skin.refillLabel,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

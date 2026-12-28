@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/pets/pet_media_widgets.dart';
 import '../../../../core/pets/pet_skin.dart';
 
 /// Compact 3-card rules banner with mini 3x3 diagrams matching the reference.
@@ -205,7 +205,7 @@ class _MiniRuleGrid extends StatelessWidget {
                           child: (r == petRow && c == petCol)
                               ? Padding(
                                   padding: const EdgeInsets.all(0.5),
-                                  child: SvgPicture.asset(skin.headAsset),
+                                  child: PetHeadWidget(skin: skin),
                                 )
                               : (crossCells.contains((r, c))
                                     ? const Icon(

@@ -1,24 +1,27 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/theme/app_color_theme.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/pets/pet_media_widgets.dart';
 import '../../../../core/pets/pet_skin.dart';
 import '../../domain/domain.dart';
+import 'cell_burst_painter.dart';
 import 'cross_painter.dart';
 import 'pet_tracker_tab.dart';
 
-/// Adaptive square Meowdoku board with docked [PetTrackerTab].
-///
-/// Supports instant single-tap X toggling, fast double-tap pet placement
-/// (same cell within 280ms), and smooth cross-tile swipe painting/erasing of X.
+/// Adaptive square Meowdoku board with docked [PetTrackerTab] and rich
+/// tactile animations (entrance wave, press squish, stroke X, mini pet burst).
 class PuzzleBoard extends StatefulWidget {
   const PuzzleBoard({
     super.key,
     required this.puzzle,
     required this.pets,
     required this.crosses,
+    this.wrongCrosses = const <CellCoord>{},
     required this.skin,
+    this.colorTheme = AppThemes.cream,
+    this.boardEpoch = 0,
     this.errorCell,
     this.errorPulseId = 0,
     this.conflictCells = const <CellCoord>{},
@@ -35,22 +38,19 @@ class PuzzleBoard extends StatefulWidget {
   final Puzzle puzzle;
   final Set<CellCoord> pets;
   final Set<CellCoord> crosses;
+  final Set<CellCoord> wrongCrosses;
   final PetSkin skin;
+  final AppColorTheme colorTheme;
+  final int boardEpoch;
   final CellCoord? errorCell;
   final int errorPulseId;
   final Set<CellCoord> conflictCells;
   final CellCoord? hintTarget;
   final HintKind? hintKind;
   final Set<CellCoord> hintHighlightCells;
-
-  /// Returns true if the single tap actually flipped a manual X.
   final bool Function(CellCoord coord)? onSingleTap;
-
-  /// Called on double-tap of [coord]; [revertLastCrossToggle] is true when
-  /// the first tap in the pair toggled a manual X that should be rolled back.
   final void Function(CellCoord coord, {required bool revertLastCrossToggle})?
   onDoubleTap;
-
   final void Function(CellCoord start)? onSwipeStart;
   final void Function(CellCoord coord)? onSwipeUpdate;
   final VoidCallback? onSwipeEnd;
@@ -59,17 +59,60 @@ class PuzzleBoard extends StatefulWidget {
   State<PuzzleBoard> createState() => _PuzzleBoardState();
 }
 
-class _PuzzleBoardState extends State<PuzzleBoard> {
+class _PuzzleBoardState extends State<PuzzleBoard>
+    with SingleTickerProviderStateMixin {
   static const Duration _doubleTapWindow = Duration(milliseconds: 280);
+
+  late final AnimationController _introController;
 
   int? _activePointer;
   CellCoord? _downCell;
   CellCoord? _lastDragCell;
+  CellCoord? _pressedCell;
   bool _isDragging = false;
 
   DateTime? _lastTapTime;
   CellCoord? _lastTapCell;
   bool _lastTapToggledCross = false;
+
+  // Tracks cells currently playing a brief pet burst after placement.
+  final Set<CellCoord> _prevPets = <CellCoord>{};
+  final Map<CellCoord, int> _burstPulse = <CellCoord, int>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _introController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 680),
+    )..forward();
+    _prevPets.addAll(widget.pets);
+  }
+
+  @override
+  void didUpdateWidget(covariant PuzzleBoard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.boardEpoch != oldWidget.boardEpoch ||
+        widget.puzzle.id != oldWidget.puzzle.id) {
+      _introController.forward(from: 0);
+      _burstPulse.clear();
+    } else {
+      for (final pet in widget.pets) {
+        if (!_prevPets.contains(pet)) {
+          _burstPulse[pet] = (_burstPulse[pet] ?? 0) + 1;
+        }
+      }
+    }
+    _prevPets
+      ..clear()
+      ..addAll(widget.pets);
+  }
+
+  @override
+  void dispose() {
+    _introController.dispose();
+    super.dispose();
+  }
 
   CellCoord? _coordAt(Offset localPos, Size boardSize) {
     final size = widget.puzzle.size;
@@ -87,9 +130,11 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
   void _handlePointerDown(PointerDownEvent event, Size boardSize) {
     if (_activePointer != null) return;
     _activePointer = event.pointer;
-    _downCell = _coordAt(event.localPosition, boardSize);
-    _lastDragCell = _downCell;
+    final cell = _coordAt(event.localPosition, boardSize);
+    _downCell = cell;
+    _lastDragCell = cell;
     _isDragging = false;
+    if (cell != null) setState(() => _pressedCell = cell);
   }
 
   void _handlePointerMove(PointerMoveEvent event, Size boardSize) {
@@ -101,10 +146,12 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
       _isDragging = true;
       _lastTapCell = null;
       _lastTapTime = null;
+      setState(() => _pressedCell = cell);
       widget.onSwipeStart?.call(_downCell!);
       widget.onSwipeUpdate?.call(cell);
       _lastDragCell = cell;
     } else if (_isDragging && cell != _lastDragCell) {
+      setState(() => _pressedCell = cell);
       widget.onSwipeUpdate?.call(cell);
       _lastDragCell = cell;
     }
@@ -119,6 +166,7 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
     _downCell = null;
     _lastDragCell = null;
     _isDragging = false;
+    setState(() => _pressedCell = null);
 
     if (wasDragging) {
       widget.onSwipeEnd?.call();
@@ -153,9 +201,8 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
     _downCell = null;
     _lastDragCell = null;
     _isDragging = false;
-    if (wasDragging) {
-      widget.onSwipeEnd?.call();
-    }
+    setState(() => _pressedCell = null);
+    if (wasDragging) widget.onSwipeEnd?.call();
   }
 
   @override
@@ -173,7 +220,7 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
           child: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: widget.colorTheme.surface,
               borderRadius: BorderRadius.circular(18),
               boxShadow: AppTheme.softShadow,
             ),
@@ -185,6 +232,7 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
                   final size = widget.puzzle.size;
                   final gap = size >= 9 ? 2.8 : (size >= 7 ? 3.5 : 4.5);
                   final radius = size >= 9 ? 6.0 : (size >= 7 ? 8.0 : 10.0);
+                  final maxDiag = (size - 1) * 2;
 
                   return Listener(
                     behavior: HitTestBehavior.opaque,
@@ -192,54 +240,35 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
                     onPointerMove: (e) => _handlePointerMove(e, boardSize),
                     onPointerUp: (e) => _handlePointerUp(e, boardSize),
                     onPointerCancel: _handlePointerCancel,
-                    child: Column(
-                      children: <Widget>[
-                        for (var r = 0; r < size; r++) ...<Widget>[
-                          if (r > 0) SizedBox(height: gap),
-                          Expanded(
-                            child: Row(
-                              children: <Widget>[
-                                for (var c = 0; c < size; c++) ...<Widget>[
-                                  if (c > 0) SizedBox(width: gap),
-                                  Expanded(
-                                    child: _BoardTile(
-                                      coord: CellCoord(r, c),
-                                      color: AppColors.regionColor(
-                                        widget.puzzle.regionAt(r, c),
+                    child: AnimatedBuilder(
+                      animation: _introController,
+                      builder: (context, _) {
+                        return Column(
+                          children: <Widget>[
+                            for (var r = 0; r < size; r++) ...<Widget>[
+                              if (r > 0) SizedBox(height: gap),
+                              Expanded(
+                                child: Row(
+                                  children: <Widget>[
+                                    for (var c = 0; c < size; c++) ...<Widget>[
+                                      if (c > 0) SizedBox(width: gap),
+                                      Expanded(
+                                        child: _buildAnimatedTile(
+                                          r: r,
+                                          c: c,
+                                          size: size,
+                                          maxDiag: maxDiag,
+                                          radius: radius,
+                                        ),
                                       ),
-                                      radius: radius,
-                                      hasPet: widget.pets.contains(
-                                        CellCoord(r, c),
-                                      ),
-                                      hasCross: widget.crosses.contains(
-                                        CellCoord(r, c),
-                                      ),
-                                      isError:
-                                          widget.errorCell == CellCoord(r, c),
-                                      errorPulseId: widget.errorPulseId,
-                                      hasConflict: widget.conflictCells
-                                          .contains(CellCoord(r, c)),
-                                      isHintTarget:
-                                          widget.hintTarget == CellCoord(r, c),
-                                      hintKind: widget.hintKind,
-                                      isHintArea: widget.hintHighlightCells
-                                          .contains(CellCoord(r, c)),
-                                      dimForHint:
-                                          widget.hintTarget != null &&
-                                          widget.hintTarget !=
-                                              CellCoord(r, c) &&
-                                          !widget.hintHighlightCells.contains(
-                                            CellCoord(r, c),
-                                          ),
-                                      skin: widget.skin,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   );
                 },
@@ -251,8 +280,54 @@ class _PuzzleBoardState extends State<PuzzleBoard> {
           regionCount: widget.puzzle.size,
           completedRegions: completedRegions,
           skin: widget.skin,
+          colorTheme: widget.colorTheme,
         ),
       ],
+    );
+  }
+
+  Widget _buildAnimatedTile({
+    required int r,
+    required int c,
+    required int size,
+    required int maxDiag,
+    required double radius,
+  }) {
+    final coord = CellCoord(r, c);
+    // Diagonal wave from bottom-left (r=size-1, c=0) to top-right (r=0, c=size-1).
+    final diag = (size - 1 - r) + c;
+    final start = maxDiag == 0 ? 0.0 : (diag / maxDiag) * 0.58;
+    final end = (start + 0.42).clamp(0.0, 1.0);
+    final raw = ((_introController.value - start) / (end - start)).clamp(0.0, 1.0);
+    final wave = Curves.easeOutBack.transform(raw).clamp(0.0, 1.08);
+    final opacity = raw.clamp(0.0, 1.0);
+
+    final tile = _BoardTile(
+      coord: coord,
+      color: widget.colorTheme.regionColor(widget.puzzle.regionAt(r, c)),
+      radius: radius,
+      isPressed: _pressedCell == coord,
+      hasPet: widget.pets.contains(coord),
+      hasCross: widget.crosses.contains(coord),
+      isWrongCross: widget.wrongCrosses.contains(coord),
+      isError: widget.errorCell == coord,
+      errorPulseId: widget.errorPulseId,
+      burstId: _burstPulse[coord] ?? 0,
+      hasConflict: widget.conflictCells.contains(coord),
+      isHintTarget: widget.hintTarget == coord,
+      hintKind: widget.hintKind,
+      isHintArea: widget.hintHighlightCells.contains(coord),
+      dimForHint:
+          widget.hintTarget != null &&
+          widget.hintTarget != coord &&
+          !widget.hintHighlightCells.contains(coord),
+      skin: widget.skin,
+    );
+
+    if (raw >= 1.0) return tile;
+    return Opacity(
+      opacity: opacity,
+      child: Transform.scale(scale: 0.45 + 0.55 * wave, child: tile),
     );
   }
 }
@@ -262,10 +337,13 @@ class _BoardTile extends StatelessWidget {
     required this.coord,
     required this.color,
     required this.radius,
+    required this.isPressed,
     required this.hasPet,
     required this.hasCross,
+    required this.isWrongCross,
     required this.isError,
     required this.errorPulseId,
+    required this.burstId,
     required this.hasConflict,
     required this.isHintTarget,
     required this.hintKind,
@@ -277,10 +355,13 @@ class _BoardTile extends StatelessWidget {
   final CellCoord coord;
   final Color color;
   final double radius;
+  final bool isPressed;
   final bool hasPet;
   final bool hasCross;
+  final bool isWrongCross;
   final bool isError;
   final int errorPulseId;
+  final int burstId;
   final bool hasConflict;
   final bool isHintTarget;
   final HintKind? hintKind;
@@ -290,34 +371,55 @@ class _BoardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final targetColor = hintKind == HintKind.placePet
-        ? const Color(0xFF1B8A4E)
-        : const Color(0xFFC62828);
+    final targetColor = switch (hintKind) {
+      HintKind.placePet => const Color(0xFF1B8A4E),
+      HintKind.wrongCross => const Color(0xFFD97706),
+      _ => const Color(0xFFC62828),
+    };
 
     final tileColor = isError
-        ? Color.lerp(color, AppColors.danger, 0.35)!
-        : (dimForHint ? Color.lerp(color, const Color(0xFF6B4D44), 0.32)! : color);
+        ? Color.lerp(color, AppColors.danger, 0.38)!
+        : (dimForHint
+              ? Color.lerp(color, const Color(0xFF5A403A), 0.34)!
+              : color);
 
-    Widget inner = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 150),
-      transitionBuilder: (child, anim) {
-        return ScaleTransition(scale: anim, child: child);
-      },
-      child: hasPet
-          ? Padding(
-              key: const ValueKey<String>('pet'),
-              padding: EdgeInsets.all(radius * 0.35),
-              child: SvgPicture.asset(skin.headAsset),
-            )
-          : (hasCross
-                ? const SizedBox.expand(
-                    key: ValueKey<String>('cross'),
-                    child: CustomPaint(painter: CrossMarkPainter()),
-                  )
-                : const SizedBox.expand(key: ValueKey<String>('empty'))),
-    );
+    Widget inner;
+    if (hasPet) {
+      inner = Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: <Widget>[
+          Padding(
+            key: const ValueKey<String>('pet'),
+            padding: EdgeInsets.all(radius * 0.35),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.35, end: 1.0),
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.elasticOut,
+              builder: (context, s, child) =>
+                  Transform.scale(scale: s, child: child),
+              child: PetHeadWidget(skin: skin),
+            ),
+          ),
+          if (burstId > 0)
+            CellBurstOverlay(key: ValueKey<String>('burst_$burstId')),
+        ],
+      );
+    } else if (hasCross) {
+      inner = AnimatedCrossMark(
+        key: ValueKey<String>(isWrongCross ? 'wrong_cross' : 'cross'),
+        color: isWrongCross ? const Color(0xFFD92626) : Colors.white,
+      );
+    } else {
+      inner = const SizedBox.expand(key: ValueKey<String>('empty'));
+    }
 
-    if (isHintTarget && !hasPet && !hasCross) {
+    if (isHintTarget && !hasPet && (!hasCross || hintKind == HintKind.wrongCross)) {
+      final hintIcon = switch (hintKind) {
+        HintKind.placePet => Icons.pets_rounded,
+        HintKind.wrongCross => Icons.undo_rounded,
+        _ => Icons.close_rounded,
+      };
       inner = Stack(
         fit: StackFit.expand,
         children: <Widget>[
@@ -327,46 +429,45 @@ class _BoardTile extends StatelessWidget {
               width: 22,
               height: 22,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.94),
+                color: Colors.white.withValues(alpha: 0.95),
                 shape: BoxShape.circle,
                 border: Border.all(color: targetColor, width: 2.2),
               ),
-              child: Icon(
-                hintKind == HintKind.placePet
-                    ? Icons.pets_rounded
-                    : Icons.close_rounded,
-                size: 13,
-                color: targetColor,
-              ),
+              child: Icon(hintIcon, size: 13, color: targetColor),
             ),
           ),
         ],
       );
     }
 
-    Widget content = AnimatedContainer(
-      duration: const Duration(milliseconds: 140),
-      decoration: BoxDecoration(
-        color: tileColor,
-        borderRadius: BorderRadius.circular(radius),
-        border: isError || hasConflict
-            ? Border.all(color: AppColors.danger, width: 2.6)
-            : (isHintTarget
-                  ? Border.all(color: Colors.white, width: 3.0)
-                  : (isHintArea
-                        ? Border.all(
-                            color: const Color(0xFF3B241E),
-                            width: 2.6,
-                          )
-                        : null)),
+    Widget content = AnimatedScale(
+      scale: isPressed ? 0.87 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOutCubic,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        decoration: BoxDecoration(
+          color: tileColor,
+          borderRadius: BorderRadius.circular(radius),
+          border: isError || hasConflict
+              ? Border.all(color: AppColors.danger, width: 2.6)
+              : (isHintTarget
+                    ? Border.all(color: Colors.white, width: 3.0)
+                    : (isHintArea
+                          ? Border.all(
+                              color: const Color(0xFF3B241E),
+                              width: 2.6,
+                            )
+                          : null)),
+        ),
+        foregroundDecoration: isHintTarget
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(color: targetColor, width: 3.0),
+              )
+            : null,
+        child: inner,
       ),
-      foregroundDecoration: isHintTarget
-          ? BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: targetColor, width: 3.0),
-            )
-          : null,
-      child: inner,
     );
 
     if (isError) {
@@ -375,7 +476,6 @@ class _BoardTile extends StatelessWidget {
         tween: Tween<double>(begin: 0, end: 1),
         duration: const Duration(milliseconds: 340),
         builder: (context, t, child) {
-          // Damped horizontal shake on wrong pet placement.
           final decay = 1 - t;
           final dx = 5.0 * decay * ((t * 6).floor().isEven ? 1 : -1);
           return Transform.translate(offset: Offset(dx, 0), child: child);

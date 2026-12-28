@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
+import '../../app/theme/app_color_theme.dart';
 import '../../core/pets/pet_skin.dart';
 import '../../core/storage/app_progress_store.dart';
 
-/// Holds app-wide settings and persisted campaign progress.
+/// Holds app-wide settings, theme, custom pet skin, and campaign progress.
 class AppSettingsController extends ChangeNotifier {
   AppSettingsController({
     AppProgressStore? store,
@@ -18,7 +21,13 @@ class AppSettingsController extends ChangeNotifier {
        _showRules = initial.showRules,
        _hapticsEnabled = initial.hapticsEnabled,
        _skipHomeToGame = initial.skipHomeToGame,
-       _selectedSkinId = initial.selectedSkinId;
+       _selectedSkinId = initial.selectedSkinId,
+       _selectedThemeId = initial.selectedThemeId,
+       _customPetName = initial.customPetName,
+       _customTreatPreset = TreatPreset.byName(initial.customTreatPreset),
+       _customPetImageBytes = _decodeB64(initial.customPetImageB64),
+       _customLifeImageBytes = _decodeB64(initial.customLifeImageB64),
+       _customTheme = _decodeTheme(initial.customThemeJson);
 
   final AppProgressStore _store;
 
@@ -32,6 +41,12 @@ class AppSettingsController extends ChangeNotifier {
   bool _hapticsEnabled;
   bool _skipHomeToGame;
   String _selectedSkinId;
+  String _selectedThemeId;
+  AppColorTheme? _customTheme;
+  String _customPetName;
+  TreatPreset _customTreatPreset;
+  Uint8List? _customPetImageBytes;
+  Uint8List? _customLifeImageBytes;
 
   Set<int> get completedLevels => Set<int>.unmodifiable(_completedLevels);
   Map<int, int> get bestScores => Map<int, int>.unmodifiable(_bestScores);
@@ -43,11 +58,56 @@ class AppSettingsController extends ChangeNotifier {
   bool get hapticsEnabled => _hapticsEnabled;
   bool get skipHomeToGame => _skipHomeToGame;
   String get selectedSkinId => _selectedSkinId;
-  PetSkin get activeSkin => PetSkins.byId(_selectedSkinId);
+  String get selectedThemeId => _selectedThemeId;
+  AppColorTheme? get customTheme => _customTheme;
+  String get customPetName => _customPetName;
+  TreatPreset get customTreatPreset => _customTreatPreset;
+  Uint8List? get customPetImageBytes => _customPetImageBytes;
+  Uint8List? get customLifeImageBytes => _customLifeImageBytes;
+
+  bool get hasCustomPet => _customPetImageBytes != null;
+
+  PetSkin? get customSkin {
+    if (_customPetImageBytes == null) return null;
+    return PetSkins.buildCustom(
+      name: _customPetName,
+      headBytes: _customPetImageBytes,
+      treatPreset: _customTreatPreset,
+      customLifeBytes: _customLifeImageBytes,
+    );
+  }
+
+  PetSkin get activeSkin => PetSkins.byId(
+    _selectedSkinId,
+    customSkin: customSkin,
+  );
+
+  AppColorTheme get activeTheme => AppThemes.byId(
+    _selectedThemeId,
+    customTheme: _customTheme,
+  );
 
   bool isLevelCompleted(int levelId) => _completedLevels.contains(levelId);
 
   int bestScoreFor(int levelId) => _bestScores[levelId] ?? 0;
+
+  static Uint8List? _decodeB64(String? value) {
+    if (value == null || value.isEmpty) return null;
+    try {
+      return base64Decode(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static AppColorTheme? _decodeTheme(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return AppColorTheme.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> loadFromStorage() async {
     final saved = await _store.load();
@@ -65,6 +125,12 @@ class AppSettingsController extends ChangeNotifier {
     _hapticsEnabled = saved.hapticsEnabled;
     _skipHomeToGame = saved.skipHomeToGame;
     _selectedSkinId = saved.selectedSkinId;
+    _selectedThemeId = saved.selectedThemeId;
+    _customTheme = _decodeTheme(saved.customThemeJson);
+    _customPetName = saved.customPetName;
+    _customTreatPreset = TreatPreset.byName(saved.customTreatPreset);
+    _customPetImageBytes = _decodeB64(saved.customPetImageB64);
+    _customLifeImageBytes = _decodeB64(saved.customLifeImageB64);
     notifyListeners();
   }
 
@@ -143,6 +209,35 @@ class AppSettingsController extends ChangeNotifier {
     await _persistSettings();
   }
 
+  Future<void> setSelectedThemeId(String themeId) async {
+    if (_selectedThemeId == themeId) return;
+    _selectedThemeId = themeId;
+    notifyListeners();
+    await _persistSettings();
+  }
+
+  Future<void> saveCustomTheme(AppColorTheme theme) async {
+    _customTheme = theme;
+    _selectedThemeId = theme.id;
+    notifyListeners();
+    await _persistSettings();
+  }
+
+  Future<void> saveCustomPet({
+    required String name,
+    required Uint8List headBytes,
+    required TreatPreset treatPreset,
+    Uint8List? lifeBytes,
+  }) async {
+    _customPetName = name.trim().isEmpty ? 'Мой питомец' : name.trim();
+    _customPetImageBytes = headBytes;
+    _customTreatPreset = treatPreset;
+    _customLifeImageBytes = lifeBytes;
+    _selectedSkinId = 'custom';
+    notifyListeners();
+    await _persistSettings();
+  }
+
   Future<void> resetProgress() async {
     _completedLevels.clear();
     _bestScores.clear();
@@ -160,6 +255,18 @@ class AppSettingsController extends ChangeNotifier {
       hapticsEnabled: _hapticsEnabled,
       skipHomeToGame: _skipHomeToGame,
       selectedSkinId: _selectedSkinId,
+      selectedThemeId: _selectedThemeId,
+      customThemeJson: _customTheme != null
+          ? jsonEncode(_customTheme!.toJson())
+          : null,
+      customPetName: _customPetName,
+      customPetImageB64: _customPetImageBytes != null
+          ? base64Encode(_customPetImageBytes!)
+          : null,
+      customTreatPreset: _customTreatPreset.name,
+      customLifeImageB64: _customLifeImageBytes != null
+          ? base64Encode(_customLifeImageBytes!)
+          : null,
     );
   }
 }

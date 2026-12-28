@@ -82,6 +82,8 @@ void main() {
       expect(ctrl.mistakes, 1);
       expect(ctrl.errorCell, const CellCoord(0, 0));
       expect(ctrl.cellAt(0, 0).hasPet, isFalse);
+      expect(ctrl.cellAt(0, 0).wrongCross, isTrue);
+      expect(ctrl.wrongCrosses, contains(const CellCoord(0, 0)));
 
       ctrl.togglePet(const CellCoord(0, 2)); // wrong
       expect(ctrl.lives, 1);

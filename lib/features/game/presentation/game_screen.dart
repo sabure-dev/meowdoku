@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_color_theme.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/pets/pet_skin.dart';
@@ -64,6 +65,8 @@ class _GameScreenState extends State<GameScreen> {
   bool get _showRules => widget.settings?.showRules ?? true;
   bool get _haptics => widget.settings?.hapticsEnabled ?? true;
   PetSkin get _skin => widget.settings?.activeSkin ?? widget.skin;
+  AppColorTheme get _colorTheme =>
+      widget.settings?.activeTheme ?? AppThemes.cream;
 
   @override
   void initState() {
@@ -352,7 +355,10 @@ class _GameScreenState extends State<GameScreen> {
                         puzzle: ctrl.puzzle,
                         pets: ctrl.pets,
                         crosses: ctrl.crosses,
+                        wrongCrosses: ctrl.wrongCrosses,
                         skin: _skin,
+                        colorTheme: _colorTheme,
+                        boardEpoch: ctrl.boardEpoch,
                         errorCell: ctrl.errorCell,
                         errorPulseId: ctrl.errorPulseId,
                         conflictCells: ctrl.conflictCells,
@@ -425,9 +431,10 @@ class _HintCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPlace = hint.kind == HintKind.placePet;
+    final isWrongCross = hint.kind == HintKind.wrongCross;
     final targetColor = isPlace
         ? const Color(0xFF1B8A4E)
-        : const Color(0xFFC62828);
+        : (isWrongCross ? const Color(0xFFD97706) : const Color(0xFFC62828));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
@@ -443,7 +450,9 @@ class _HintCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(
-                Icons.lightbulb_rounded,
+                isWrongCross
+                    ? Icons.warning_amber_rounded
+                    : Icons.lightbulb_rounded,
                 color: targetColor,
                 size: 20,
               ),
@@ -476,8 +485,14 @@ class _HintCard extends StatelessWidget {
               children: <Widget>[
                 _LegendItem(
                   borderColor: targetColor,
-                  label: isPlace ? 'сюда питомца' : 'сюда X',
-                  icon: isPlace ? Icons.pets_rounded : Icons.close_rounded,
+                  label: isPlace
+                      ? 'сюда питомца'
+                      : (isWrongCross ? 'убрать этот X' : 'сюда X'),
+                  icon: isPlace
+                      ? Icons.pets_rounded
+                      : (isWrongCross
+                            ? Icons.undo_rounded
+                            : Icons.close_rounded),
                 ),
                 const _LegendItem(
                   borderColor: Color(0xFF3B241E),

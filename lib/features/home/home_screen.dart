@@ -1,8 +1,8 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/pets/pet_media_widgets.dart';
 import '../pets/pet_collection_sheet.dart';
 import '../settings/app_settings_controller.dart';
 import '../settings/settings_sheet.dart';
@@ -77,11 +77,7 @@ class HomeScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(32),
                                 boxShadow: AppTheme.softShadow,
                               ),
-                              child: SvgPicture.asset(
-                                skin.headAsset,
-                                width: 96,
-                                height: 96,
-                              ),
+                              child: PetHeadWidget(skin: skin, size: 96),
                             ),
                             Positioned(
                               right: -4,

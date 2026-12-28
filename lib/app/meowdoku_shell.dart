@@ -9,6 +9,7 @@ import '../features/levels/level_repository.dart';
 import '../features/levels/levels_screen.dart';
 import '../features/settings/app_settings_controller.dart';
 import 'theme/app_colors.dart';
+import 'theme/app_theme.dart';
 
 /// Root shell loading bundled campaign levels and persisted user progress.
 class MeowdokuShell extends StatefulWidget {
@@ -77,10 +78,10 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
     );
   }
 
-  void _openLevel(int index) {
+  void _openLevel(BuildContext navContext, int index) {
     final clamped = index.clamp(0, _levels.length - 1);
     _settings.setLastLevelId(_levels[clamped].id);
-    Navigator.of(context).push(
+    Navigator.of(navContext).push(
       MaterialPageRoute<void>(
         builder: (_) => GameScreen(
           levels: _levels,
@@ -91,29 +92,29 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
     );
   }
 
-  void _openContinue() {
+  void _openContinue(BuildContext navContext) {
     if (_levels.isEmpty) return;
-    _openLevel(_lastLevelIndex());
+    _openLevel(navContext, _lastLevelIndex());
   }
 
-  void _openLevels() {
-    Navigator.of(context).push(
+  void _openLevels(BuildContext navContext) {
+    Navigator.of(navContext).push(
       MaterialPageRoute<void>(
         builder: (_) => LevelsScreen(
           levels: _levels,
           settings: _settings,
           onSelectLevel: (index) {
-            Navigator.of(context).pop();
-            _openLevel(index);
+            Navigator.of(navContext).pop();
+            _openLevel(navContext, index);
           },
         ),
       ),
     );
   }
 
-  void _openRandom() {
+  void _openRandom(BuildContext navContext) {
     final first = _generateRandomPuzzle();
-    Navigator.of(context).push(
+    Navigator.of(navContext).push(
       MaterialPageRoute<void>(
         builder: (_) => GameScreen(
           initialPuzzle: first,
@@ -127,29 +128,45 @@ class _MeowdokuShellState extends State<MeowdokuShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.iconPrimary),
-        ),
-      );
-    }
-
-    if (_directLaunchActive) {
-      return GameScreen(
-        levels: _levels,
-        initialIndex: _lastLevelIndex(),
-        settings: _settings,
-        onOpenMenu: () => setState(() => _directLaunchActive = false),
-      );
-    }
-
-    return HomeScreen(
-      settings: _settings,
-      totalLevels: _levels.length,
-      onContinue: _openContinue,
-      onOpenLevels: _openLevels,
-      onPlayRandom: _openRandom,
+    return ListenableBuilder(
+      listenable: _settings,
+      builder: (context, _) {
+        final theme = _settings.activeTheme;
+        return MaterialApp(
+          title: 'Meowdoku',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.build(theme),
+          home: Builder(
+            builder: (navContext) {
+              if (_loading) {
+                return const Scaffold(
+                  body: Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.iconPrimary,
+                    ),
+                  ),
+                );
+              }
+              if (_directLaunchActive) {
+                return GameScreen(
+                  levels: _levels,
+                  initialIndex: _lastLevelIndex(),
+                  settings: _settings,
+                  onOpenMenu: () =>
+                      setState(() => _directLaunchActive = false),
+                );
+              }
+              return HomeScreen(
+                settings: _settings,
+                totalLevels: _levels.length,
+                onContinue: () => _openContinue(navContext),
+                onOpenLevels: () => _openLevels(navContext),
+                onPlayRandom: () => _openRandom(navContext),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

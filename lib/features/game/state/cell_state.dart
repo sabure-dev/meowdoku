@@ -6,27 +6,36 @@ class CellState {
   const CellState({
     this.hasPet = false,
     this.manualCross = false,
+    this.wrongCross = false,
     this.autoCrossCount = 0,
   });
 
   final bool hasPet;
   final bool manualCross;
+
+  /// True when a player tried placing a pet here incorrectly; renders a red X.
+  final bool wrongCross;
+
   final int autoCrossCount;
 
   bool get hasAutoCross => autoCrossCount > 0;
 
-  bool get showsCross => !hasPet && (manualCross || autoCrossCount > 0);
+  bool get showsCross =>
+      !hasPet && (manualCross || wrongCross || autoCrossCount > 0);
 
-  bool get isEmpty => !hasPet && !manualCross && autoCrossCount == 0;
+  bool get isEmpty =>
+      !hasPet && !manualCross && !wrongCross && autoCrossCount == 0;
 
   CellState copyWith({
     bool? hasPet,
     bool? manualCross,
+    bool? wrongCross,
     int? autoCrossCount,
   }) {
     return CellState(
       hasPet: hasPet ?? this.hasPet,
       manualCross: manualCross ?? this.manualCross,
+      wrongCross: wrongCross ?? this.wrongCross,
       autoCrossCount: autoCrossCount ?? this.autoCrossCount,
     );
   }

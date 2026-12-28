@@ -36,6 +36,23 @@ void main() {
       expect(hint, isNull);
     });
 
+    test('detects mistaken manual X dead-end without revealing pet answer', () {
+      // Cross out ALL cells in region 0: (0,0) and (0,1) — where (0,1) is true.
+      final hint = HintEngine.nextHint(
+        puzzle: puzzle,
+        placedPets: const <CellCoord>{},
+        crossedCells: <CellCoord>{
+          const CellCoord(0, 0),
+          const CellCoord(0, 1),
+        },
+      );
+
+      expect(hint, isNotNull);
+      expect(hint!.kind, HintKind.wrongCross);
+      expect(hint.target, const CellCoord(0, 1));
+      expect(hint.messageRu, contains('лишний X'));
+    });
+
     test('always returns real logical proof (never lazy guess) on 5..9 boards',
         () {
       final generator = PuzzleGenerator();

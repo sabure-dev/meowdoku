@@ -46,6 +46,7 @@ class GameController extends ChangeNotifier {
   GameStatus _status = GameStatus.playing;
   CellCoord? _errorCell;
   int _errorPulseId = 0;
+  int _boardEpoch = 0;
   HintSuggestion? _activeHint;
   int _hintsUsed = 0;
   Set<CellCoord> _conflictCells = const <CellCoord>{};
@@ -69,6 +70,7 @@ class GameController extends ChangeNotifier {
   GameStatus get status => _status;
   CellCoord? get errorCell => _errorCell;
   int get errorPulseId => _errorPulseId;
+  int get boardEpoch => _boardEpoch;
   HintSuggestion? get activeHint => _activeHint;
   int get hintsUsed => _hintsUsed;
   Set<CellCoord> get conflictCells => _conflictCells;
@@ -92,6 +94,30 @@ class GameController extends ChangeNotifier {
     for (var r = 0; r < _puzzle.size; r++) {
       for (var c = 0; c < _puzzle.size; c++) {
         if (_grid[r][c].showsCross) result.add(CellCoord(r, c));
+      }
+    }
+    return result;
+  }
+
+  Set<CellCoord> get wrongCrosses {
+    final result = <CellCoord>{};
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].wrongCross && !_grid[r][c].hasPet) {
+          result.add(CellCoord(r, c));
+        }
+      }
+    }
+    return result;
+  }
+
+  Set<CellCoord> get manualCrosses {
+    final result = <CellCoord>{};
+    for (var r = 0; r < _puzzle.size; r++) {
+      for (var c = 0; c < _puzzle.size; c++) {
+        if (_grid[r][c].manualCross && !_grid[r][c].hasPet) {
+          result.add(CellCoord(r, c));
+        }
       }
     }
     return result;
@@ -131,6 +157,7 @@ class GameController extends ChangeNotifier {
     _streak = 0;
     _status = GameStatus.playing;
     _errorCell = null;
+    _boardEpoch++;
     _activeHint = null;
     _hintsUsed = 0;
     _conflictCells = const <CellCoord>{};
@@ -161,9 +188,20 @@ class GameController extends ChangeNotifier {
     if (!_puzzle.isInBounds(coord.row, coord.col)) return false;
     final cell = _grid[coord.row][coord.col];
     if (cell.hasPet) return false;
-    if (cell.hasAutoCross && !cell.manualCross) return false;
+    if (cell.hasAutoCross && !cell.manualCross && !cell.wrongCross) {
+      return false;
+    }
 
     _pushUndo(_takeSnapshot());
+    if (cell.wrongCross) {
+      _grid[coord.row][coord.col] = cell.copyWith(
+        wrongCross: false,
+        manualCross: false,
+      );
+      _errorCell = null;
+      notifyListeners();
+      return true;
+    }
     final nextManualCross = !cell.manualCross;
     _grid[coord.row][coord.col] = cell.copyWith(
       manualCross: nextManualCross,
@@ -171,6 +209,10 @@ class GameController extends ChangeNotifier {
     _errorCell = null;
     if (nextManualCross &&
         _activeHint?.kind == HintKind.eliminateCross &&
+        _activeHint?.target == coord) {
+      _activeHint = null;
+    } else if (!nextManualCross &&
+        _activeHint?.kind == HintKind.wrongCross &&
         _activeHint?.target == coord) {
       _activeHint = null;
     }
@@ -216,6 +258,12 @@ class GameController extends ChangeNotifier {
       if (!_softMode) {
         _lives = (_lives - 1).clamp(0, maxLives);
       }
+      // Leave a red X on the mistaken cell so the player sees where it failed.
+      _grid[coord.row][coord.col] = cell.copyWith(
+        hasPet: false,
+        wrongCross: true,
+        manualCross: false,
+      );
       _errorCell = coord;
       _errorPulseId++;
       if (!_softMode && _lives == 0) _status = GameStatus.lost;
@@ -359,7 +407,7 @@ class GameController extends ChangeNotifier {
     final hint = HintEngine.nextHint(
       puzzle: _puzzle,
       placedPets: pets,
-      crossedCells: crosses,
+      crossedCells: manualCrosses,
     );
     if (hint != null) {
       _activeHint = hint;

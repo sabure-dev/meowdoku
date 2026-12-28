@@ -1,12 +1,13 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/pets/pet_media_widgets.dart';
 import '../../core/pets/pet_skin.dart';
 import '../settings/app_settings_controller.dart';
+import 'custom_pet_editor.dart';
 
-/// Modal sheet letting players choose their active pet skin from the catalog.
+/// Modal sheet letting players choose a built-in pet or upload their own photo.
 class PetCollectionSheet extends StatelessWidget {
   const PetCollectionSheet({
     super.key,
@@ -21,7 +22,8 @@ class PetCollectionSheet extends StatelessWidget {
   ) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      backgroundColor: settings.activeTheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -35,6 +37,12 @@ class PetCollectionSheet extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         final activeId = settings.selectedSkinId;
+        final custom = settings.customSkin;
+        final skins = <PetSkin>[
+          ...PetSkins.all,
+          ?custom,
+        ];
+
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
@@ -63,7 +71,7 @@ class PetCollectionSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Выберите, кто будет жить на доске и в жизнях',
+                  'Выберите готового питомца или загрузите своё фото',
                   style: TextStyle(
                     fontSize: 12.5,
                     color: AppColors.textSecondary,
@@ -73,7 +81,7 @@ class PetCollectionSheet extends StatelessWidget {
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: PetSkins.all.length,
+                  itemCount: skins.length,
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     mainAxisSpacing: 12,
@@ -81,13 +89,38 @@ class PetCollectionSheet extends StatelessWidget {
                     mainAxisExtent: 108,
                   ),
                   itemBuilder: (context, index) {
-                    final skin = PetSkins.all[index];
+                    final skin = skins[index];
                     return _PetCard(
                       skin: skin,
                       selected: skin.id == activeId,
                       onTap: () => settings.setSelectedSkinId(skin.id),
                     );
                   },
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: Color(0xFFDE9537)),
+                      foregroundColor: const Color(0xFFDE9537),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      CustomPetEditorSheet.show(context, settings);
+                    },
+                    icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                    label: Text(
+                      custom == null
+                          ? 'Загрузить своего питомца (фото)'
+                          : 'Изменить своего питомца',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -136,13 +169,9 @@ class _PetCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        SvgPicture.asset(skin.headAsset, width: 46, height: 46),
+                        PetHeadWidget(skin: skin, size: 46),
                         const SizedBox(width: 6),
-                        SvgPicture.asset(
-                          skin.lifeActiveAsset,
-                          width: 22,
-                          height: 22,
-                        ),
+                        LifeIconWidget(skin: skin, active: true, size: 22),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -153,6 +182,8 @@ class _PetCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
