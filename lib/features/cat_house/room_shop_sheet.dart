@@ -181,26 +181,7 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                                   color: Colors.black.withValues(alpha: 0.08),
                                 ),
                               ),
-                              child: item.previewAsset != null
-                                  ? Padding(
-                                      padding: item.slot == RoomSlot.window
-                                          ? EdgeInsets.zero
-                                          : const EdgeInsets.all(4),
-                                      child: Image.asset(
-                                        item.previewAsset!,
-                                        fit: item.slot == RoomSlot.window
-                                            ? BoxFit.cover
-                                            : BoxFit.contain,
-                                        gaplessPlayback: true,
-                                      ),
-                                    )
-                                  : Icon(
-                                      _slot.icon,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.92,
-                                      ),
-                                      size: 22,
-                                    ),
+                              child: _buildItemPreview(item),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -288,4 +269,143 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
       },
     );
   }
+
+  Widget _buildItemPreview(RoomItem item) {
+    if (item.previewAsset != null) {
+      return Padding(
+        padding: item.slot == RoomSlot.window
+            ? EdgeInsets.zero
+            : const EdgeInsets.all(4),
+        child: Image.asset(
+          item.previewAsset!,
+          fit: item.slot == RoomSlot.window ? BoxFit.cover : BoxFit.contain,
+          gaplessPlayback: true,
+        ),
+      );
+    }
+    if (item.id == 'rug_cream' ||
+        item.id == 'rug_cloud' ||
+        item.id == 'toy_yarn' ||
+        item.id == 'toy_butterfly' ||
+        item.id == 'toy_mouse' ||
+        item.id == 'plant_lights') {
+      return CustomPaint(
+        size: const Size(50, 50),
+        painter: _ShopItemMiniPainter(item.id),
+      );
+    }
+    return Icon(
+      item.slot.icon,
+      color: Colors.white.withValues(alpha: 0.92),
+      size: 22,
+    );
+  }
+}
+
+/// Crisp miniature painted previews for procedural room items so every single
+/// visual item in the shop shows its real look!
+class _ShopItemMiniPainter extends CustomPainter {
+  const _ShopItemMiniPainter(this.itemId);
+
+  final String itemId;
+
+  static const Color _ink = Color(0xFF5A4035);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final stroke = Paint()
+      ..color = _ink.withValues(alpha: 0.72)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+
+    if (itemId == 'rug_cream' || itemId == 'rug_cloud') {
+      final oval = Rect.fromCenter(center: c, width: 38, height: 18);
+      canvas.drawOval(
+        oval,
+        Paint()
+          ..color = itemId == 'rug_cloud'
+              ? const Color(0xFFF6FAFF)
+              : const Color(0xFFF3E4D2),
+      );
+      if (itemId == 'rug_cream') {
+        canvas.drawOval(
+          oval.deflate(4),
+          Paint()
+            ..color = const Color(0xFFDDBB94)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.0,
+        );
+      }
+      canvas.drawOval(oval, stroke);
+    } else if (itemId == 'toy_yarn') {
+      canvas.drawCircle(c, 13, Paint()..color = const Color(0xFFE47B96));
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: 10),
+        0.3,
+        2.1,
+        false,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.65)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8,
+      );
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: 7),
+        -1.2,
+        2.2,
+        false,
+        Paint()
+          ..color = const Color(0xFFBA4B6E)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+      canvas.drawCircle(c, 13, stroke);
+    } else if (itemId == 'toy_butterfly') {
+      canvas.drawOval(
+        Rect.fromCenter(center: c.translate(-7, -2), width: 14, height: 11),
+        Paint()..color = const Color(0xFFB5A4EB),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: c.translate(7, -2), width: 14, height: 11),
+        Paint()..color = const Color(0xFFF6B7C9),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: c, width: 3.4, height: 12),
+        Paint()..color = _ink,
+      );
+    } else if (itemId == 'toy_mouse') {
+      canvas.drawLine(
+        c.translate(-9, 1),
+        c.translate(-17, -4),
+        Paint()
+          ..color = const Color(0xFFE89EB2)
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round,
+      );
+      final body = Rect.fromCenter(center: c.translate(2, 1), width: 22, height: 13);
+      canvas.drawOval(body, Paint()..color = const Color(0xFFB9AFA9));
+      canvas.drawOval(body, stroke);
+      canvas.drawCircle(c.translate(7, -5), 3.6, Paint()..color = const Color(0xFFE2C3C7));
+      canvas.drawCircle(c.translate(12, 0), 2.0, Paint()..color = const Color(0xFFE87E9C));
+    } else if (itemId == 'plant_lights') {
+      final path = Path()
+        ..moveTo(5, 16)
+        ..quadraticBezierTo(size.width * 0.5, 32, size.width - 5, 16);
+      canvas.drawPath(path, stroke);
+      for (final x in <double>[13, 25, 37]) {
+        final y = x == 25 ? 25.0 : 21.0;
+        canvas.drawCircle(
+          Offset(x, y),
+          7,
+          Paint()..color = const Color(0xFFFFD86B).withValues(alpha: 0.45),
+        );
+        canvas.drawCircle(Offset(x, y), 3.2, Paint()..color = const Color(0xFFFFF4B8));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ShopItemMiniPainter old) =>
+      old.itemId != itemId;
 }

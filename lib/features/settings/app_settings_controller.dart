@@ -223,6 +223,67 @@ class AppSettingsController extends ChangeNotifier {
       ? equippedPlants.isEmpty
       : equippedPlants.contains(plantId);
 
+  Map<String, String> get catNames {
+    final raw = _equippedRoomItems['cat_names_json'];
+    if (raw == null || raw.isEmpty) return const <String, String>{};
+    try {
+      final dec = jsonDecode(raw) as Map<String, Object?>;
+      return <String, String>{
+        for (final e in dec.entries)
+          if (e.value is String && (e.value as String).trim().isNotEmpty)
+            e.key: (e.value as String).trim(),
+      };
+    } catch (_) {
+      return const <String, String>{};
+    }
+  }
+
+  String catNameFor(PetSkin skin) => catNames[skin.id] ?? skin.displayName;
+
+  Map<String, String> get catAccessories {
+    final raw = _equippedRoomItems['cat_acc_json'];
+    if (raw == null || raw.isEmpty) return const <String, String>{};
+    try {
+      final dec = jsonDecode(raw) as Map<String, Object?>;
+      return <String, String>{
+        for (final e in dec.entries)
+          if (e.value is String && e.value != 'acc_scarf')
+            e.key: e.value as String,
+      };
+    } catch (_) {
+      return const <String, String>{};
+    }
+  }
+
+  String catAccessoryFor(String skinId) {
+    final custom = catAccessories[skinId];
+    if (custom != null) return custom == 'acc_scarf' ? 'acc_none' : custom;
+    final global = equippedItemFor(RoomSlot.accessory);
+    return global == 'acc_scarf' ? 'acc_none' : global;
+  }
+
+  Future<void> setCatProfile({
+    required String skinId,
+    required String name,
+    required String accessoryId,
+  }) async {
+    final names = Map<String, String>.of(catNames);
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      names.remove(skinId);
+    } else {
+      names[skinId] = trimmed;
+    }
+    _equippedRoomItems['cat_names_json'] = jsonEncode(names);
+
+    final accs = Map<String, String>.of(catAccessories);
+    accs[skinId] = accessoryId == 'acc_scarf' ? 'acc_none' : accessoryId;
+    _equippedRoomItems['cat_acc_json'] = jsonEncode(accs);
+
+    notifyListeners();
+    await _persistCatHouse();
+  }
+
   bool ownsRoomItem(String id) => _ownedRoomItems.contains(id);
   Map<int, int> get bestTimeSecondsBySize =>
       Map<int, int>.unmodifiable(_bestTimeSecondsBySize);

@@ -192,6 +192,20 @@ class FeedbackService {
     _vibrate(durationMs: 12);
   }
 
+  /// Gentle cozy furniture sound effect (`aquarium`, `fireplace`, `fountain`).
+  void playRoomFx(String kind) {
+    final file = switch (kind) {
+      'aquarium' => 'sfx_aquarium.wav',
+      'fireplace' => 'sfx_fireplace.wav',
+      'fountain' => 'sfx_fountain.wav',
+      _ => null,
+    };
+    if (file == null) return;
+    ensureMusicPlaying();
+    _playSfx(file, gain: 0.68);
+    _vibrate(durationMs: 16);
+  }
+
   void tapCross() {
     ensureMusicPlaying();
     // 55ms cooldown so fast 10x10 swipes feel crisp & velvety instead of rattling!

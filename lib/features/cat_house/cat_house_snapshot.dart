@@ -2,7 +2,7 @@ import '../settings/app_settings_controller.dart';
 import 'cat_house_catalog.dart';
 
 /// Compact serializable snapshot of a player's **Кото-дом** shared with
-/// friends via Supabase `profiles.room_snapshot` (~220 bytes).
+/// friends via Supabase `profiles.room_snapshot` (~300 bytes).
 class CatHouseSnapshot {
   const CatHouseSnapshot({
     this.windowId = 'win_sunny',
@@ -12,6 +12,8 @@ class CatHouseSnapshot {
     this.accessoryId = 'acc_none',
     this.toys = const <String>{'toy_yarn'},
     this.plants = const <String>{},
+    this.catNames = const <String, String>{},
+    this.catAccessories = const <String, String>{},
     this.likes = 0,
   });
 
@@ -22,6 +24,8 @@ class CatHouseSnapshot {
   final String accessoryId;
   final Set<String> toys;
   final Set<String> plants;
+  final Map<String, String> catNames;
+  final Map<String, String> catAccessories;
   final int likes;
 
   factory CatHouseSnapshot.fromSettings(AppSettingsController s) {
@@ -33,10 +37,15 @@ class CatHouseSnapshot {
       accessoryId: s.equippedItemFor(RoomSlot.accessory),
       toys: Set<String>.of(s.equippedToys),
       plants: Set<String>.of(s.equippedPlants),
+      catNames: Map<String, String>.of(s.catNames),
+      catAccessories: Map<String, String>.of(s.catAccessories),
     );
   }
 
-  factory CatHouseSnapshot.fromJson(Map<String, Object?> json, {int likes = 0}) {
+  factory CatHouseSnapshot.fromJson(
+    Map<String, Object?> json, {
+    int likes = 0,
+  }) {
     Set<String> parseSet(Object? raw, Set<String> fallback) {
       if (raw is List) {
         return raw.whereType<String>().where((e) => e.isNotEmpty).toSet();
@@ -44,14 +53,30 @@ class CatHouseSnapshot {
       return fallback;
     }
 
+    Map<String, String> parseMap(Object? raw) {
+      if (raw is Map) {
+        final out = <String, String>{};
+        for (final e in raw.entries) {
+          if (e.value is String && (e.value as String).isNotEmpty) {
+            out['${e.key}'] = e.value as String;
+          }
+        }
+        return out;
+      }
+      return const <String, String>{};
+    }
+
+    final acc = json['accessory'] as String? ?? 'acc_none';
     return CatHouseSnapshot(
       windowId: json['window'] as String? ?? 'win_sunny',
       rugId: json['rug'] as String? ?? 'rug_cream',
       bedId: json['bed'] as String? ?? 'bed_box',
       bowlId: json['bowl'] as String? ?? 'bowl_basic',
-      accessoryId: json['accessory'] as String? ?? 'acc_none',
+      accessoryId: acc == 'acc_scarf' ? 'acc_none' : acc,
       toys: parseSet(json['toys'], const <String>{'toy_yarn'}),
       plants: parseSet(json['plants'], const <String>{}),
+      catNames: parseMap(json['catNames']),
+      catAccessories: parseMap(json['catAccessories']),
       likes: likes,
     );
   }
@@ -61,8 +86,10 @@ class CatHouseSnapshot {
     'rug': rugId,
     'bed': bedId,
     'bowl': bowlId,
-    'accessory': accessoryId,
+    'accessory': accessoryId == 'acc_scarf' ? 'acc_none' : accessoryId,
     'toys': toys.toList(growable: false),
     'plants': plants.toList(growable: false),
+    'catNames': catNames,
+    'catAccessories': catAccessories,
   };
 }

@@ -224,15 +224,6 @@ class CatHouseCatalog {
       previewAsset: 'assets/icons/acc_bow.png',
     ),
     RoomItem(
-      id: 'acc_scarf',
-      slot: RoomSlot.accessory,
-      name: 'Вязаный шарфик',
-      subtitle: 'Тёплый мятный узор',
-      price: 75,
-      swatch: Color(0xFF9EB99A),
-      previewAsset: 'assets/icons/acc_scarf.png',
-    ),
-    RoomItem(
       id: 'acc_crown',
       slot: RoomSlot.accessory,
       name: 'Золотая корона',
