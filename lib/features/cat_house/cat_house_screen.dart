@@ -693,12 +693,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   final h = _roomHeight;
                                   final windowId = widget.settings
                                       .equippedItemFor(RoomSlot.window);
+                                  final rugId = widget.settings
+                                      .equippedItemFor(RoomSlot.rug);
                                   final bedId = widget.settings
                                       .equippedItemFor(RoomSlot.bed);
                                   final activeToys =
                                       widget.settings.equippedToys;
                                   final plantId = widget.settings
                                       .equippedItemFor(RoomSlot.plant);
+                                  final bowlId = widget.settings
+                                      .equippedItemFor(RoomSlot.bowl);
                                   final showNightRoom =
                                       _sleepMode ||
                                       windowId == 'win_night' ||
@@ -754,7 +758,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                   .withValues(alpha: 0.16),
                                             ),
                                           ),
-                                        // 2. Live weather, lights, fireplace, butterfly, mouse & yarn!
+                                        // 2. Live weather, rugs, beds, bowls, plants, lights, fireplace, aquarium, butterfly, mouse & yarn!
                                         AnimatedBuilder(
                                           animation: _ambient,
                                           builder: (_, _) => CustomPaint(
@@ -762,13 +766,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             painter: RoomAmbientOverlayPainter(
                                               t: _ambient.value,
                                               windowId: windowId,
+                                              rugId: rugId,
+                                              bedId: bedId,
                                               plantId: plantId,
+                                              bowlId: bowlId,
                                               activeToys: activeToys,
                                               yarnOffsetX: _yarnOffsetX,
                                             ),
                                           ),
                                         ),
-                                        // 3. Hand-drawn watercolor furniture!
+                                        // 3. Hand-drawn watercolor furniture (matching exact catalog slots!)
                                         if (activeToys.contains('toy_tower'))
                                           Positioned(
                                             left: w * 0.01,
@@ -795,7 +802,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               ),
                                             ),
                                           )
-                                        else
+                                        else if (bedId == 'bed_basket')
                                           Positioned(
                                             right: w * 0.03,
                                             top: h * 0.56,
@@ -808,18 +815,20 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               ),
                                             ),
                                           ),
-                                        Positioned(
-                                          left: w * 0.14,
-                                          top: h * 0.635,
-                                          width: w * 0.23,
-                                          child: IgnorePointer(
-                                            child: Image.asset(
-                                              'assets/icons/furn_bowls.png',
-                                              fit: BoxFit.contain,
-                                              gaplessPlayback: true,
+                                        if (bowlId == 'bowl_basic' ||
+                                            bowlId == 'bowl_fish')
+                                          Positioned(
+                                            left: w * 0.14,
+                                            top: h * 0.635,
+                                            width: w * 0.23,
+                                            child: IgnorePointer(
+                                              child: Image.asset(
+                                                'assets/icons/furn_bowls.png',
+                                                fit: BoxFit.contain,
+                                                gaplessPlayback: true,
+                                              ),
                                             ),
                                           ),
-                                        ),
                                         if (_callMarker != null)
                                           Positioned(
                                             left: _callMarker!.dx - 16,
