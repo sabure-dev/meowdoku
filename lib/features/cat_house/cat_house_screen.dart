@@ -343,6 +343,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/acc_daisy.png',
       'assets/icons/room_garden.jpg',
       'assets/icons/furn_gift_parcel.png',
+      'assets/icons/furn_moss_base.png',
       'assets/icons/tree_stage_1.png',
       'assets/icons/tree_stage_2.png',
       'assets/icons/tree_stage_3.png',
@@ -489,32 +490,91 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     setState(() => _pendingGifts = gifts);
   }
 
+  /// Resolves the live `(leftN, bottomN)` anchor of a draggable furniture item
+  /// so cats, FX bursts, and glows ALWAYS follow moved furniture!
+  Offset _furnPos(String key, double defLeft, double defBottom) {
+    final saved = widget.isVisiting
+        ? (_visitSnapshot?.furnitureOffsets ?? const <String, Offset>{})
+        : widget.settings.furnitureLayout;
+    return _dragOverrides[key] ?? saved[key] ?? Offset(defLeft, defBottom);
+  }
+
   Future<void> _claimParcel(RoomGiftEntry gift) async {
     widget.feedback?.levelWon();
+    final isLetter = gift.giftKind == 'letter';
     setState(() {
       _pendingGifts = _pendingGifts.where((g) => g.id != gift.id).toList();
       _showConfetti = true;
-      _statusToast =
-          'Посылка от ${gift.senderName}: ${gift.message} (+${gift.pawsAmount} 🐾)';
+      _statusToast = isLetter
+          ? 'Письмо от ${gift.senderName}! (+${gift.pawsAmount} 🐾)'
+          : 'Посылка от ${gift.senderName}: ${gift.message} (+${gift.pawsAmount} 🐾)';
       _diary.insert(
         0,
-        'Пришла посылка от ${gift.senderName}: ${gift.message}',
+        isLetter
+            ? 'Письмо от ${gift.senderName}: «${gift.message}»'
+            : 'Пришла посылка от ${gift.senderName}: ${gift.message}',
       );
       for (final p in _pets) {
         p.wantsSleep = false;
         p.sleeping = false;
         p.hopVel = 0.20;
-        p.bubble = '🎁';
+        p.bubble = isLetter ? '💌' : '🎁';
       }
     });
     await widget.settings.addPaws(gift.pawsAmount);
     await CatHouseSocialService.claimGiftParcel(gift.id);
+    if (isLetter && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (dCtx) => AlertDialog(
+          backgroundColor: const Color(0xFFFFFAF0),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: Row(
+            children: <Widget>[
+              const Icon(Icons.mail_rounded, color: Color(0xFF4FA29A)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Письмо от ${gift.senderName}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF4E362C),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            gift.message,
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: Color(0xFF4E362C),
+            ),
+          ),
+          actions: <Widget>[
+            FilledButton(
+              onPressed: () => Navigator.of(dCtx).pop(),
+              child: Text('Спасибо! (+${gift.pawsAmount} 🐾)'),
+            ),
+          ],
+        ),
+      );
+    }
     Future<void>.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _showConfetti = false);
     });
   }
 
   void _spawnRareVisitor() {
+    // Only ~28% chance per room visit so rare guests feel truly special!
+    if (_rng.nextDouble() > 0.28) {
+      _activeVisitor = null;
+      return;
+    }
     final treeStage = catTreeStageForLevels(
       widget.settings.completedLevels.length,
     );
@@ -531,9 +591,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
         )
         .toList();
     if (matches.isEmpty) return;
-    // Prefer rare seasonal/special visitors over Postman when available!
     final rares = matches.where((v) => v.id != 'postman').toList();
-    final pool = rares.isNotEmpty && _rng.nextDouble() < 0.78 ? rares : matches;
+    final pool = rares.isNotEmpty && _rng.nextDouble() < 0.72 ? rares : matches;
     _activeVisitor = pool[_rng.nextInt(pool.length)];
     _visitorGreeted = false;
   }
@@ -549,9 +608,10 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       toys: _curToys,
       plants: _curPlants,
       treeStage: catTreeStageForLevels(widget.settings.completedLevels.length),
+      recentLines: _diary,
     );
     _diary.insert(0, line);
-    if (_diary.length > 30) _diary.removeLast();
+    if (_diary.length > 40) _diary.removeLast();
     return line;
   }
 
@@ -671,27 +731,36 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     final p = _pets[_rng.nextInt(_pets.length)];
     final roll = _rng.nextDouble();
     final hasTower = _curToys.contains('toy_tower');
+    final bedDefL = _curBedId == 'bed_tent' ? 0.720 : 0.722;
+    final bedDefB = _curBedId == 'bed_tent' ? 0.742 : 0.736;
+    final bedPos = _furnPos('bed', bedDefL, bedDefB);
+    final towerPos = _furnPos('tower', 0.012, 0.718);
+    final aqDefL = hasTower ? 0.232 : 0.055;
+    final aqPos = _furnPos('aquarium', aqDefL, 0.706);
+
     setState(() {
       if (roll < 0.25) {
-        // Trot to the cozy bed FIRST; only curl up to sleep upon arrival!
+        // Trot to the ACTUAL (possibly moved!) bed position first!
         p.wantsSleep = true;
         p.sleeping = false;
-        p.targetX = 0.80 + (_rng.nextDouble() - 0.5) * 0.08;
-        p.targetY = 0.725;
+        p.targetX = (bedPos.dx + 0.11 + (_rng.nextDouble() - 0.5) * 0.06)
+            .clamp(0.12, 0.88);
+        p.targetY = (bedPos.dy + 0.01).clamp(0.64, 0.90);
         p.bubble = '🥱';
       } else if (roll < 0.40 && hasTower) {
-        // Hop happily right up onto the cat tower perch!
+        // Hop happily right up onto the ACTUAL moved cat tower perch!
         p.wantsSleep = false;
         p.sleeping = false;
-        p.targetX = 0.115;
-        p.targetY = 0.470;
+        p.targetX = (towerPos.dx + 0.105).clamp(0.10, 0.90);
+        p.targetY = (towerPos.dy - 0.248).clamp(0.36, 0.74);
         p.hopVel = 0.16;
         p.bubble = '😸';
       } else if (roll < 0.55 && _curToys.contains('toy_aquarium')) {
         p.wantsSleep = false;
         p.sleeping = false;
-        p.targetX = (hasTower ? 0.33 : 0.16) + (_rng.nextDouble() - 0.5) * 0.06;
-        p.targetY = 0.735;
+        p.targetX = (aqPos.dx + 0.10 + (_rng.nextDouble() - 0.5) * 0.05)
+            .clamp(0.12, 0.88);
+        p.targetY = (aqPos.dy + 0.035).clamp(0.66, 0.90);
         p.bubble = '🐟';
       } else {
         p.wantsSleep = false;
@@ -741,11 +810,15 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       if (_sleepMode) {
         _nightLampOn = true;
         _statusToast = 'Тихий час… Котики идут спать 🌙';
-        const napSpots = <Offset>[
-          Offset(0.81, 0.73), // right by the cozy bed
-          Offset(0.64, 0.77), // warm rug near fireplace
-          Offset(0.45, 0.80), // center of soft rug
-          Offset(0.28, 0.78), // left side of rug
+        final bedDefL = _curBedId == 'bed_tent' ? 0.720 : 0.722;
+        final bedDefB = _curBedId == 'bed_tent' ? 0.742 : 0.736;
+        final bedPos = _furnPos('bed', bedDefL, bedDefB);
+        final fpPos = _furnPos('fireplace', 0.505, 0.706);
+        final napSpots = <Offset>[
+          Offset((bedPos.dx + 0.11).clamp(0.12, 0.88), bedPos.dy.clamp(0.66, 0.88)),
+          Offset((fpPos.dx + 0.10).clamp(0.16, 0.84), (fpPos.dy + 0.07).clamp(0.70, 0.88)),
+          const Offset(0.45, 0.80),
+          const Offset(0.28, 0.78),
         ];
         for (var i = 0; i < _pets.length; i++) {
           final spot = napSpots[i % napSpots.length];
@@ -782,6 +855,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       skinId: widget.settings.activeSkin.id,
     );
     widget.settings.boostPetMood(10);
+    final bowlPos = _furnPos('bowl', 0.028, 0.785);
     setState(() {
       _sleepMode = false;
       _laserMode = false;
@@ -791,8 +865,10 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       for (var i = 0; i < _pets.length; i++) {
         _pets[i].wantsSleep = false;
         _pets[i].sleeping = false;
-        _pets[i].targetX = 0.26 + (i % 2) * 0.11;
-        _pets[i].targetY = 0.75 + (i ~/ 2) * 0.06;
+        _pets[i].targetX =
+            (bowlPos.dx + 0.10 + (i % 2) * 0.10).clamp(0.12, 0.88);
+        _pets[i].targetY =
+            (bowlPos.dy - 0.01 + (i ~/ 2) * 0.06).clamp(0.66, 0.89);
         _pets[i].hopVel = 0.17;
         _pets[i].bubble = i.isEven ? '♥' : 'Ням!';
       }
@@ -827,26 +903,31 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     Offset imgPt(double nx, double ny) =>
         Offset(imgRect.left + nx * imgRect.width, imgRect.top + ny * imgRect.height);
 
-    // 1. Interactive furniture taps!
+    // 1. Interactive furniture taps using LIVE moved positions!
     if (_curToys.contains('toy_aquarium')) {
-      final leftN = _curToys.contains('toy_tower') ? 0.232 : 0.055;
+      final defL = _curToys.contains('toy_tower') ? 0.232 : 0.055;
+      final aqPos = _furnPos('aquarium', defL, 0.706);
       final aqRect = Rect.fromLTWH(
-        imgRect.left + leftN * imgRect.width,
-        imgRect.top + 0.47 * imgRect.height,
+        imgRect.left + aqPos.dx * imgRect.width,
+        imgRect.top + (aqPos.dy - 0.23) * imgRect.height,
         0.198 * imgRect.width,
         0.23 * imgRect.height,
       );
       if (aqRect.contains(local)) {
         widget.feedback?.playRoomFx('aquarium');
         setState(() {
-          _spawnBurst(imgPt(leftN + 0.10, 0.55), RoomFxKind.bubble, 9);
+          _spawnBurst(
+            imgPt(aqPos.dx + 0.10, aqPos.dy - 0.15),
+            RoomFxKind.bubble,
+            9,
+          );
           _statusToast = 'Буль-буль! Рыбки поплыли к стеклу 🫧';
           if (_pets.isNotEmpty) {
             final p = _pets.last;
             p.wantsSleep = false;
             p.sleeping = false;
-            p.targetX = (leftN + 0.10).clamp(0.14, 0.86);
-            p.targetY = 0.735;
+            p.targetX = (aqPos.dx + 0.10).clamp(0.14, 0.86);
+            p.targetY = (aqPos.dy + 0.03).clamp(0.66, 0.88);
             p.bubble = '🐟';
           }
         });
@@ -854,32 +935,42 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       }
     }
     if (_curPlants.contains('plant_fireplace')) {
+      final fpPos = _furnPos('fireplace', 0.505, 0.706);
       final fpRect = Rect.fromLTWH(
-        imgRect.left + 0.505 * imgRect.width,
-        imgRect.top + 0.46 * imgRect.height,
+        imgRect.left + fpPos.dx * imgRect.width,
+        imgRect.top + (fpPos.dy - 0.24) * imgRect.height,
         0.205 * imgRect.width,
         0.24 * imgRect.height,
       );
       if (fpRect.contains(local)) {
         widget.feedback?.playRoomFx('fireplace');
         setState(() {
-          _spawnBurst(imgPt(0.605, 0.62), RoomFxKind.spark, 11);
+          _spawnBurst(
+            imgPt(fpPos.dx + 0.10, fpPos.dy - 0.08),
+            RoomFxKind.spark,
+            11,
+          );
           _statusToast = 'Тепло и уютно! Камин потрескивает ✨';
         });
         return;
       }
     }
     if (_curBowlId == 'bowl_fountain') {
+      final fnPos = _furnPos('bowl', 0.028, 0.785);
       final fnRect = Rect.fromLTWH(
-        imgRect.left + 0.028 * imgRect.width,
-        imgRect.top + 0.66 * imgRect.height,
+        imgRect.left + fnPos.dx * imgRect.width,
+        imgRect.top + (fnPos.dy - 0.13) * imgRect.height,
         0.155 * imgRect.width,
         0.14 * imgRect.height,
       );
       if (fnRect.contains(local)) {
         widget.feedback?.playRoomFx('fountain');
         setState(() {
-          _spawnBurst(imgPt(0.10, 0.72), RoomFxKind.droplet, 9);
+          _spawnBurst(
+            imgPt(fnPos.dx + 0.075, fnPos.dy - 0.065),
+            RoomFxKind.droplet,
+            9,
+          );
           _statusToast = 'Свежая водичка зажурчала 💧';
         });
         return;
@@ -1056,7 +1147,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                               ),
                               if (!widget.isVisiting) ...<Widget>[
                                 IconButton(
-                                  tooltip: 'Альбом гостей и дневник',
+                                  tooltip: 'Коллекция встреч и дневник',
                                   onPressed: () {
                                     widget.feedback?.uiPop();
                                     VisitorAlbumSheet.show(
@@ -1072,7 +1163,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     minimumSize: const Size(36, 36),
                                   ),
                                   icon: const Icon(
-                                    Icons.auto_stories_rounded,
+                                    Icons.menu_book_rounded,
                                     size: 18,
                                   ),
                                 ),
@@ -1098,7 +1189,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                 ),
                                 const SizedBox(width: 4),
                                 IconButton(
-                                  tooltip: 'Гостевая книга',
+                                  tooltip: 'Почта и визиты',
                                   onPressed: () {
                                     widget.feedback?.uiPop();
                                     GuestbookSheet.show(
@@ -1112,7 +1203,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     minimumSize: const Size(36, 36),
                                   ),
                                   icon: const Icon(
-                                    Icons.menu_book_rounded,
+                                    Icons.mail_rounded,
                                     size: 17,
                                   ),
                                 ),
@@ -1334,16 +1425,28 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           ),
                                         AnimatedBuilder(
                                           animation: _ambient,
-                                          builder: (_, _) => CustomPaint(
-                                            size: Size(w, h),
-                                            painter: RoomAmbientOverlayPainter(
-                                              t: _ambient.value,
-                                              rugId: rugId,
-                                              activePlants: activePlants,
-                                              activeToys: activeToys,
-                                              yarnOffsetX: _yarnOffsetX,
-                                            ),
-                                          ),
+                                          builder: (_, _) {
+                                            final fpPos = _furnPos(
+                                              'fireplace',
+                                              0.505,
+                                              0.706,
+                                            );
+                                            return CustomPaint(
+                                              size: Size(w, h),
+                                              painter:
+                                                  RoomAmbientOverlayPainter(
+                                                t: _ambient.value,
+                                                rugId: rugId,
+                                                activePlants: activePlants,
+                                                activeToys: activeToys,
+                                                yarnOffsetX: _yarnOffsetX,
+                                                fireplaceAnchorN: Offset(
+                                                  fpPos.dx + 0.085,
+                                                  fpPos.dy - 0.01,
+                                                ),
+                                              ),
+                                            );
+                                          },
                                         ),
                                         // 3. Hand-drawn watercolor decor & furniture PNGs (bottom-anchored with soft shadows!)
                                         if (activePlants.contains('plant_arch'))
@@ -1550,7 +1653,9 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                         ),
                                                       ),
                                                       child: Text(
-                                                        '🎁 ${_pendingGifts.length}',
+                                                        _pendingGifts.first.giftKind == 'letter'
+                                                            ? '💌 ${_pendingGifts.length}'
+                                                            : '🎁 ${_pendingGifts.length}',
                                                         style: const TextStyle(
                                                           fontSize: 10,
                                                           fontWeight:

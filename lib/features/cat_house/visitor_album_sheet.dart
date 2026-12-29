@@ -76,7 +76,7 @@ class _VisitorAlbumSheetState extends State<VisitorAlbumSheet> {
                     value: 0,
                     icon: const Icon(Icons.auto_stories_rounded, size: 17),
                     label: Text(
-                      'Гости (${met.length}/${RareVisitorsCatalog.all.length})',
+                      'Встречи (${met.length}/${RareVisitorsCatalog.all.length})',
                     ),
                   ),
                   const ButtonSegment<int>(

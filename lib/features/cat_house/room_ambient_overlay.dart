@@ -30,6 +30,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
     required this.activePlants,
     required this.activeToys,
     required this.yarnOffsetX,
+    this.fireplaceAnchorN = const Offset(0.59, 0.695),
   });
 
   final double t;
@@ -37,6 +38,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
   final Set<String> activePlants;
   final Set<String> activeToys;
   final double yarnOffsetX;
+  final Offset fireplaceAnchorN;
 
   static const Color _ink = Color(0xFF5A4035);
   static const Size _imageSize = Size(768, 1024);
@@ -135,7 +137,7 @@ class RoomAmbientOverlayPainter extends CustomPainter {
 
     // Subtle warm fireplace glow on the floor directly beneath `furn_fireplace.png`.
     if (activePlants.contains('plant_fireplace')) {
-      final center = _pt(imgRect, 0.59, 0.695);
+      final center = _pt(imgRect, fireplaceAnchorN.dx, fireplaceAnchorN.dy);
       final flicker = 0.88 + 0.12 * sin(t * 2 * pi * 5);
       canvas.drawOval(
         Rect.fromCenter(
@@ -243,7 +245,8 @@ class RoomAmbientOverlayPainter extends CustomPainter {
       old.rugId != rugId ||
       old.activePlants != activePlants ||
       old.activeToys != activeToys ||
-      old.yarnOffsetX != yarnOffsetX;
+      old.yarnOffsetX != yarnOffsetX ||
+      old.fireplaceAnchorN != fireplaceAnchorN;
 }
 
 /// Foreground flying accents & interactive furniture bursts rendered ABOVE

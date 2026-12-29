@@ -7,8 +7,9 @@ import 'cat_house_snapshot.dart';
 import 'room_ambient_overlay.dart';
 
 /// Second room inside the **Кото-дом**: the sunlit **Оранжерея / Садик** with
-/// a magical cat-tree that grows with completed Meowdoku levels — and lets our
-/// cats literally perch & nap on its wide branches once grown!
+/// an **8-stage** magical cat-tree powered by completed Meowdoku levels!
+/// Perched cats are nested INSIDE the swaying tree layer so they move cleanly
+/// with the branches when you tap it.
 class GardenRoomView extends StatefulWidget {
   const GardenRoomView({
     super.key,
@@ -33,18 +34,33 @@ class _GardenRoomViewState extends State<GardenRoomView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _sway = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 500),
+    duration: const Duration(milliseconds: 620),
   );
 
   static const List<String> _stageNames = <String>[
+    'Зёрнышко',
     'Росточек',
-    'Саженец',
+    'Молодой побег',
+    'Саженец с бутонами',
+    'Пышный кустик',
     'Цветущее деревце',
-    'Большое кото-дерево',
+    'Раскидистое дерево',
+    'Великое кото-дерево',
   ];
 
-  static const List<double> _stageWidths = <double>[0.24, 0.34, 0.56, 0.78];
-  static const List<double> _stageAspects = <double>[
+  // Maps 8 stages (0..7) smoothly to our 4 watercolor tree sprites & growing sizes!
+  static const List<int> _spriteForStage = <int>[1, 1, 2, 2, 3, 3, 4, 4];
+  static const List<double> _stageWidths = <double>[
+    0.19,
+    0.25,
+    0.31,
+    0.38,
+    0.48,
+    0.58,
+    0.69,
+    0.80,
+  ];
+  static const List<double> _spriteAspects = <double>[
     166 / 200,
     193 / 337,
     298 / 394,
@@ -65,24 +81,29 @@ class _GardenRoomViewState extends State<GardenRoomView>
 
   @override
   Widget build(BuildContext context) {
-    final stage = widget.visitTreeStage ??
-        catTreeStageForLevels(widget.completedLevels);
+    final stage = (widget.visitTreeStage ??
+            catTreeStageForLevels(widget.completedLevels))
+        .clamp(0, 7);
+    final spriteIdx = _spriteForStage[stage];
     final (curMin, nextTarget) = catTreeProgressBounds(widget.completedLevels);
     final progress = nextTarget == null
         ? 1.0
         : ((widget.completedLevels - curMin) / max(1, nextTarget - curMin))
               .clamp(0.0, 1.0);
-    final treeAsset = 'assets/icons/tree_stage_${stage + 1}.png';
+    final treeAsset = 'assets/icons/tree_stage_$spriteIdx.png';
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
         final imgRect = RoomAmbientOverlayPainter.coverRect(size);
         final treeW = imgRect.width * _stageWidths[stage];
-        final treeH = treeW / _stageAspects[stage];
+        final treeH = treeW / _spriteAspects[spriteIdx - 1];
         final treeLeft = imgRect.left + (imgRect.width - treeW) * 0.5;
         final treeBottom = imgRect.top + imgRect.height * 0.805;
         final treeTop = treeBottom - treeH;
+
+        final mossW = max(treeW * 0.82, imgRect.width * 0.44);
+        final mossH = mossW * (117 / 380);
 
         return Stack(
           fit: StackFit.expand,
@@ -94,9 +115,9 @@ class _GardenRoomViewState extends State<GardenRoomView>
             ),
             // Soft contact shadow directly on the woven mat.
             Positioned(
-              left: treeLeft + treeW * 0.22,
-              top: treeBottom - 12,
-              width: treeW * 0.56,
+              left: imgRect.left + (imgRect.width - mossW) * 0.5 + 8,
+              top: treeBottom - 10,
+              width: mossW - 16,
               height: 18,
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -107,7 +128,8 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 ),
               ),
             ),
-            // The growing magical cat-tree!
+            // Tree + perched cats grouped inside the SAME rotating Stack so
+            // cats sway naturally right along with the branches!
             Positioned(
               left: treeLeft,
               top: treeTop,
@@ -116,82 +138,97 @@ class _GardenRoomViewState extends State<GardenRoomView>
               child: GestureDetector(
                 onTap: _rustleTree,
                 child: AnimatedBuilder(
-                  animation: _sway,
-                  builder: (_, child) {
+                  animation: Listenable.merge(<Listenable>[
+                    _sway,
+                    widget.ambient,
+                  ]),
+                  builder: (_, _) {
                     final v = _sway.value;
-                    final angle = sin(v * pi * 4) * 0.032 * (1 - v);
+                    final angle = sin(v * pi * 4) * 0.028 * (1 - v);
+                    final bob = sin(widget.ambient.value * 2 * pi) * 1.4;
                     return Transform.rotate(
                       alignment: Alignment.bottomCenter,
                       angle: angle,
-                      child: child,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          Image.asset(
+                            treeAsset,
+                            width: treeW,
+                            height: treeH,
+                            fit: BoxFit.contain,
+                            gaplessPlayback: true,
+                          ),
+                          // Stage 5+ (1 cat on left branch)
+                          if (stage >= 4)
+                            Positioned(
+                              left: treeW * (spriteIdx == 4 ? 0.11 : 0.14),
+                              top: treeH * (spriteIdx == 4 ? 0.30 : 0.22) + bob,
+                              width: treeW * 0.23,
+                              child: IgnorePointer(
+                                child: Image.asset(
+                                  'assets/icons/house_calico_sleep.png',
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                          // Stage 6+ (2nd cat on right branch!)
+                          if (stage >= 5)
+                            Positioned(
+                              left: treeW * (spriteIdx == 4 ? 0.67 : 0.63),
+                              top: treeH * (spriteIdx == 4 ? 0.22 : 0.18) -
+                                  bob * 0.7,
+                              width: treeW * 0.22,
+                              child: IgnorePointer(
+                                child: Image.asset(
+                                  'assets/icons/house_tuxedo_sit.png',
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                          // Stage 8 (3rd cat napping in the glowing crown!)
+                          if (stage >= 7)
+                            Positioned(
+                              left: treeW * 0.39,
+                              top: treeH * 0.005 + bob * 0.5,
+                              width: treeW * 0.24,
+                              child: IgnorePointer(
+                                child: Image.asset(
+                                  'assets/icons/house_apricot_sleep.png',
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     );
                   },
-                  child: Image.asset(
-                    treeAsset,
-                    width: treeW,
-                    height: treeH,
-                    fit: BoxFit.contain,
-                    gaplessPlayback: true,
-                  ),
                 ),
               ),
             ),
-            // Perched cats sitting/napping right on the branches at stage 3–4!
-            if (stage >= 2)
-              AnimatedBuilder(
-                animation: widget.ambient,
-                builder: (_, _) {
-                  final bob = sin(widget.ambient.value * 2 * pi) * 2.2;
-                  return Stack(
-                    children: <Widget>[
-                      // Left cozy branch perch (Calico sleeping!)
-                      Positioned(
-                        left: treeLeft + treeW * 0.10,
-                        top: treeTop + treeH * (stage == 3 ? 0.30 : 0.22) + bob,
-                        width: 68,
-                        child: IgnorePointer(
-                          child: Image.asset(
-                            'assets/icons/house_calico_sleep.png',
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
-                      // Right branch perch (Tuxedo sitting proudly!)
-                      Positioned(
-                        left: treeLeft + treeW * 0.69,
-                        top: treeTop + treeH * (stage == 3 ? 0.22 : 0.18) - bob * 0.8,
-                        width: 66,
-                        child: IgnorePointer(
-                          child: Image.asset(
-                            'assets/icons/house_tuxedo_sit.png',
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
-                      if (stage == 3)
-                        // Top crown throne (Apricot napping in the blossoms!)
-                        Positioned(
-                          left: treeLeft + treeW * 0.39,
-                          top: treeTop + treeH * 0.01 + bob * 0.6,
-                          width: 72,
-                          child: IgnorePointer(
-                            child: Image.asset(
-                              'assets/icons/house_apricot_sleep.png',
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
+            // Lush watercolor mossy daisy border tucked softly across the lower
+            // edge of the pot so the pot feels petite & nestled in the garden!
+            Positioned(
+              left: imgRect.left + (imgRect.width - mossW) * 0.5,
+              top: treeBottom - mossH * 0.90,
+              width: mossW,
+              height: mossH,
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/icons/furn_moss_base.png',
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                ),
               ),
+            ),
             // Ground floor cat admiring the garden!
             AnimatedBuilder(
               animation: widget.ambient,
               builder: (_, _) {
-                final breath = 1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.025;
+                final breath =
+                    1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.025;
                 return Positioned(
-                  left: imgRect.left + imgRect.width * 0.12,
+                  left: imgRect.left + imgRect.width * 0.08,
                   top: imgRect.top + imgRect.height * 0.72,
                   width: 78,
                   child: IgnorePointer(
@@ -213,7 +250,10 @@ class _GardenRoomViewState extends State<GardenRoomView>
               right: 14,
               top: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.88),
                   borderRadius: BorderRadius.circular(18),
@@ -236,20 +276,23 @@ class _GardenRoomViewState extends State<GardenRoomView>
                           color: Color(0xFF40916C),
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          '${_stageNames[stage]}  (${stage + 1}/4)',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF4E362C),
+                        Expanded(
+                          child: Text(
+                            '${_stageNames[stage]} (${stage + 1}/8)',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF4E362C),
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 6),
                         Text(
                           widget.visitTreeStage != null
                               ? 'Садик друга'
                               : (nextTarget == null
-                                    ? 'Макс! Котики на ветках'
+                                    ? 'Макс! 3 котика'
                                     : '${widget.completedLevels}/$nextTarget ур.'),
                           style: const TextStyle(
                             fontSize: 11.5,

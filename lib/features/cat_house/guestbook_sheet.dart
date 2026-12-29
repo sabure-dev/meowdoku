@@ -67,13 +67,13 @@ class _GuestbookSheetState extends State<GuestbookSheet> {
               Row(
                 children: <Widget>[
                   const Icon(
-                    Icons.menu_book_rounded,
+                    Icons.mail_rounded,
                     color: Color(0xFFB36E18),
                     size: 22,
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Гостевая книга',
+                    'Почта и визиты',
                     style: TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w800,

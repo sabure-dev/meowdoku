@@ -3,21 +3,28 @@ import 'dart:ui' show Offset;
 import '../settings/app_settings_controller.dart';
 import 'cat_house_catalog.dart';
 
-/// Growth stage (`0..3`) of the magical cat-tree in the **Оранжерея / Садик**,
-/// powered directly by total completed Meowdoku levels!
+/// Growth stage (`0..7` — 8 satisfying milestones!) of the magical cat-tree
+/// in the **Оранжерея / Садик**, powered directly by completed Meowdoku levels!
 int catTreeStageForLevels(int completedCount) {
-  if (completedCount >= 30) return 3; // Grand cat-tree (cats sit on branches!)
-  if (completedCount >= 15) return 2; // Blooming tree
-  if (completedCount >= 5) return 1; // Young sapling
-  return 0; // Cute two-leaf sprout
+  if (completedCount >= 50) return 7; // Grand glowing cat-tree (3 cats!)
+  if (completedCount >= 36) return 6; // Tall spreading tree (2 cats!)
+  if (completedCount >= 26) return 5; // Blooming tree (2 cats!)
+  if (completedCount >= 18) return 4; // Lush flowering bush (1 cat!)
+  if (completedCount >= 12) return 3; // Tall budding sapling
+  if (completedCount >= 7) return 2; // Young sapling
+  if (completedCount >= 3) return 1; // Growing sprout
+  return 0; // Tiny seedling
 }
 
 /// Returns `(currentThreshold, nextThreshold)` for tree growth progress bar.
 (int, int?) catTreeProgressBounds(int completedCount) {
-  if (completedCount >= 30) return (30, null);
-  if (completedCount >= 15) return (15, 30);
-  if (completedCount >= 5) return (5, 15);
-  return (0, 5);
+  const steps = <int>[0, 3, 7, 12, 18, 26, 36, 50];
+  for (var i = steps.length - 1; i >= 0; i--) {
+    if (completedCount >= steps[i]) {
+      return (steps[i], i + 1 < steps.length ? steps[i + 1] : null);
+    }
+  }
+  return (0, 3);
 }
 
 /// Compact serializable snapshot of a player's **Кото-дом** shared with
@@ -120,7 +127,7 @@ class CatHouseSnapshot {
       catNames: parseMap(json['catNames']),
       catAccessories: parseMap(json['catAccessories']),
       furnitureOffsets: parseOffsets(json['layout']),
-      treeStage: (json['treeStage'] as num?)?.toInt().clamp(0, 3) ?? 0,
+      treeStage: (json['treeStage'] as num?)?.toInt().clamp(0, 7) ?? 0,
       likes: likes,
     );
   }
