@@ -193,56 +193,88 @@ class PostcardsSheet extends StatelessWidget {
                         Expanded(
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: <Widget>[
-                                ColorFiltered(
-                                  colorFilter: isOpen
-                                      ? const ColorFilter.mode(
-                                          Colors.transparent,
-                                          BlendMode.dst,
-                                        )
-                                      : ColorFilter.mode(
-                                          Colors.grey.shade400,
-                                          BlendMode.saturation,
-                                        ),
-                                  child: Opacity(
-                                    opacity: isOpen ? 1.0 : 0.25,
-                                    child: Image.asset(
-                                      card.asset,
-                                      fit: BoxFit.cover,
+                            child: isOpen
+                                ? Image.asset(
+                                    card.asset,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                  )
+                                : Container(
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: <Color>[
+                                          Color(0xFFEBE1D6),
+                                          Color(0xFFDCCFC2),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: const Color(0xFFC8B7A6),
+                                        width: 1.5,
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                if (!isOpen)
-                                  Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        const Icon(
-                                          Icons.lock_rounded,
-                                          size: 24,
-                                          color: Color(0xFF7D6357),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '${card.requiredLevels} ур.',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF7D6357),
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          Container(
+                                            width: 48,
+                                            height: 48,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF8C6D5E)
+                                                  .withValues(alpha: 0.16),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: const Color(0xFF8C6D5E)
+                                                    .withValues(alpha: 0.30),
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: const Center(
+                                              child: Text(
+                                                '?',
+                                                style: TextStyle(
+                                                  fontSize: 24,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Color(0xFF6B5044),
+                                                ),
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              const Icon(
+                                                Icons.lock_rounded,
+                                                size: 13,
+                                                color: Color(0xFF7D6357),
+                                              ),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                '$doneCount / ${card.requiredLevels} ур.',
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Color(0xFF6B5044),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                              ],
-                            ),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          isOpen ? card.title : 'Закрыто',
+                          isOpen ? card.title : 'Секретная открытка',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
