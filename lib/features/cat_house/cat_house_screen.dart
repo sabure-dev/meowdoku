@@ -362,6 +362,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/tree_v2_8.png',
       'assets/icons/garden_watering_can.png',
       'assets/icons/garden_bench.png',
+      'assets/icons/attic_moon_lamp.png',
+      'assets/icons/attic_cushion.png',
+      'assets/icons/attic_globe.png',
+      'assets/icons/attic_books.png',
+      'assets/icons/kitchen_cake.png',
+      'assets/icons/kitchen_breadbox.png',
+      'assets/icons/kitchen_kettle.png',
+      'assets/icons/kitchen_stool.png',
     ]) {
       precacheImage(AssetImage(bg), context);
     }
@@ -1304,11 +1312,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                               ),
                               if (!widget.isVisiting) ...<Widget>[
                                 const SizedBox(width: 8),
-                                IgnorePointer(
-                                  ignoring: _roomTab >= 2,
-                                  child: Opacity(
-                                    opacity: _roomTab >= 2 ? 0.30 : 1.0,
-                                    child: IconButton.filledTonal(
+                                IconButton.filledTonal(
                                     tooltip: _designMode
                                         ? 'Готово'
                                         : 'Переставить мебель',
@@ -1345,9 +1349,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       size: 19,
                                     ),
                                   ),
-                                ),
-                                ),
-                              ],
+                                ],
                             ],
                           ),
                         ),
@@ -1361,6 +1363,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       ambient: _ambient,
                                       showNight: _sleepMode || !_nightLampOn,
                                       windowId: _curWindowId,
+                                      kitchenItems: widget.isVisiting
+                                          ? (_visitSnapshot?.kitchenItems ??
+                                                const <String>{})
+                                          : widget
+                                                .settings
+                                                .equippedKitchenItems,
                                       catAccessories: <String, String>{
                                         for (final id in const <String>[
                                           'cat',
@@ -1369,6 +1377,32 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           'british',
                                         ])
                                           id: _curCatAccessory(id),
+                                      },
+                                      designMode:
+                                          _designMode && !widget.isVisiting,
+                                      furnitureLayout: widget.isVisiting
+                                          ? (_visitSnapshot?.furnitureOffsets ??
+                                                const <String, Offset>{})
+                                          : widget.settings.furnitureLayout,
+                                      furnitureFlips: widget.isVisiting
+                                          ? (_visitSnapshot?.furnitureFlips ??
+                                                const <String>{})
+                                          : widget.settings.furnitureFlips,
+                                      onMoveItem: (k, p) => widget.settings
+                                          .saveFurnitureOffset(k, p),
+                                      onFlipItem: (k) {
+                                        widget.feedback?.uiPop();
+                                        widget.settings.toggleFurnitureFlip(k);
+                                      },
+                                      onResetLayout: () async {
+                                        await widget.settings
+                                            .resetFurnitureLayout();
+                                        if (mounted) {
+                                          setState(
+                                            () => _statusToast =
+                                                'Расстановка сброшена',
+                                          );
+                                        }
                                       },
                                       canBrewTea:
                                           widget.settings.canBrewTeaToday,
@@ -1392,6 +1426,10 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       settings: widget.settings,
                                       ambient: _ambient,
                                       showNight: _sleepMode || !_nightLampOn,
+                                      atticItems: widget.isVisiting
+                                          ? (_visitSnapshot?.atticItems ??
+                                                const <String>{})
+                                          : widget.settings.equippedAtticItems,
                                       catAccessories: <String, String>{
                                         for (final id in const <String>[
                                           'cat',
@@ -1400,6 +1438,32 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           'british',
                                         ])
                                           id: _curCatAccessory(id),
+                                      },
+                                      designMode:
+                                          _designMode && !widget.isVisiting,
+                                      furnitureLayout: widget.isVisiting
+                                          ? (_visitSnapshot?.furnitureOffsets ??
+                                                const <String, Offset>{})
+                                          : widget.settings.furnitureLayout,
+                                      furnitureFlips: widget.isVisiting
+                                          ? (_visitSnapshot?.furnitureFlips ??
+                                                const <String>{})
+                                          : widget.settings.furnitureFlips,
+                                      onMoveItem: (k, p) => widget.settings
+                                          .saveFurnitureOffset(k, p),
+                                      onFlipItem: (k) {
+                                        widget.feedback?.uiPop();
+                                        widget.settings.toggleFurnitureFlip(k);
+                                      },
+                                      onResetLayout: () async {
+                                        await widget.settings
+                                            .resetFurnitureLayout();
+                                        if (mounted) {
+                                          setState(
+                                            () => _statusToast =
+                                                'Расстановка сброшена',
+                                          );
+                                        }
                                       },
                                       feedback: widget.feedback,
                                       visitFlawlessWins: widget.isVisiting
@@ -2241,6 +2305,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       context,
                                       widget.settings,
                                       feedback: widget.feedback,
+                                      initialSlot: switch (_roomTab) {
+                                        1 => RoomSlot.garden,
+                                        2 => RoomSlot.attic,
+                                        3 => RoomSlot.kitchen,
+                                        _ => RoomSlot.window,
+                                      },
                                     );
                                     if (!mounted) return;
                                     // Always sync our shared room snapshot after closing shop!

@@ -42,6 +42,8 @@ class CatHouseSnapshot {
     this.toys = const <String>{'toy_yarn'},
     this.plants = const <String>{},
     this.gardenItems = const <String>{},
+    this.atticItems = const <String>{},
+    this.kitchenItems = const <String>{},
     this.catNames = const <String, String>{},
     this.catAccessories = const <String, String>{},
     this.furnitureOffsets = const <String, Offset>{},
@@ -60,6 +62,8 @@ class CatHouseSnapshot {
   final Set<String> toys;
   final Set<String> plants;
   final Set<String> gardenItems;
+  final Set<String> atticItems;
+  final Set<String> kitchenItems;
   final Map<String, String> catNames;
   final Map<String, String> catAccessories;
   final Map<String, Offset> furnitureOffsets;
@@ -79,6 +83,8 @@ class CatHouseSnapshot {
       toys: Set<String>.of(s.equippedToys),
       plants: Set<String>.of(s.equippedPlants),
       gardenItems: Set<String>.of(s.equippedGardenItems),
+      atticItems: Set<String>.of(s.equippedAtticItems),
+      kitchenItems: Set<String>.of(s.equippedKitchenItems),
       catNames: Map<String, String>.of(s.catNames),
       catAccessories: Map<String, String>.of(s.catAccessories),
       furnitureOffsets: Map<String, Offset>.of(s.furnitureLayout),
@@ -140,6 +146,8 @@ class CatHouseSnapshot {
       toys: parseSet(json['toys'], const <String>{'toy_yarn'}),
       plants: parseSet(json['plants'], const <String>{}),
       gardenItems: parseSet(json['gardenItems'], const <String>{}),
+      atticItems: parseSet(json['atticItems'], const <String>{}),
+      kitchenItems: parseSet(json['kitchenItems'], const <String>{}),
       catNames: parseMap(json['catNames']),
       catAccessories: parseMap(json['catAccessories']),
       furnitureOffsets: parseOffsets(json['layout']),
@@ -162,6 +170,8 @@ class CatHouseSnapshot {
     'toys': toys.toList(growable: false),
     'plants': plants.toList(growable: false),
     'gardenItems': gardenItems.toList(growable: false),
+    'atticItems': atticItems.toList(growable: false),
+    'kitchenItems': kitchenItems.toList(growable: false),
     'catNames': catNames,
     'catAccessories': catAccessories,
     'layout': <String, List<double>>{

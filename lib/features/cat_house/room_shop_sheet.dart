@@ -11,15 +11,18 @@ class RoomShopSheet extends StatefulWidget {
     super.key,
     required this.settings,
     this.feedback,
+    this.initialSlot = RoomSlot.window,
   });
 
   final AppSettingsController settings;
   final FeedbackService? feedback;
+  final RoomSlot initialSlot;
 
   static Future<void> show(
     BuildContext context,
     AppSettingsController settings, {
     FeedbackService? feedback,
+    RoomSlot initialSlot = RoomSlot.window,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -28,7 +31,11 @@ class RoomShopSheet extends StatefulWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => RoomShopSheet(settings: settings, feedback: feedback),
+      builder: (_) => RoomShopSheet(
+        settings: settings,
+        feedback: feedback,
+        initialSlot: initialSlot,
+      ),
     );
   }
 
@@ -37,7 +44,7 @@ class RoomShopSheet extends StatefulWidget {
 }
 
 class _RoomShopSheetState extends State<RoomShopSheet> {
-  RoomSlot _slot = RoomSlot.window;
+  late RoomSlot _slot = widget.initialSlot;
 
   @override
   Widget build(BuildContext context) {
@@ -144,15 +151,29 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                       final owned = widget.settings.ownsRoomItem(item.id);
                       final isMultiSlot = item.slot == RoomSlot.toy ||
                           item.slot == RoomSlot.garden ||
+                          item.slot == RoomSlot.attic ||
+                          item.slot == RoomSlot.kitchen ||
                           (item.slot == RoomSlot.plant &&
                               item.id != 'plant_none');
                       final equipped = item.slot == RoomSlot.toy
                           ? widget.settings.isToyEquipped(item.id)
                           : (item.slot == RoomSlot.garden
                                 ? widget.settings.isGardenItemEquipped(item.id)
-                                : (item.slot == RoomSlot.plant
-                                      ? widget.settings.isPlantEquipped(item.id)
-                                      : item.id == equippedId));
+                                : (item.slot == RoomSlot.attic
+                                      ? widget.settings.isAtticItemEquipped(
+                                          item.id,
+                                        )
+                                      : (item.slot == RoomSlot.kitchen
+                                            ? widget.settings
+                                                  .isKitchenItemEquipped(
+                                                    item.id,
+                                                  )
+                                            : (item.slot == RoomSlot.plant
+                                                  ? widget.settings
+                                                        .isPlantEquipped(
+                                                          item.id,
+                                                        )
+                                                  : item.id == equippedId))));
                       final canAfford = widget.settings.paws >= item.price;
 
                       return Container(

@@ -6,23 +6,31 @@ import '../../core/feedback/feedback_service.dart';
 import '../profile/postcards_sheet.dart';
 import '../settings/app_settings_controller.dart';
 import 'cat_accessory_placement.dart';
+import 'draggable_room_prop.dart';
 import 'room_ambient_overlay.dart';
 
 /// Third room inside the **Кото-дом**: the dreamy **Звёздный чердак**.
 /// Features:
 /// - **4 twinkling constellations** inside the arched skylight glass,
 ///   unlocked by flawless (no-mistake) puzzle wins!
-/// - **Live cork pinboard** on the left wall displaying miniature unlocked
-///   postcards — tap it to open your Postcards collection!
-/// - **Warm lantern & string-light pulse** on the right rafters!
+/// - **Live cork pinboard** displaying up to 4 miniature unlocked postcards!
+/// - Buyable, draggable & flippable (`⇄`) watercolor attic decor:
+///   `attic_moon_lamp` (glows softly!), `attic_cushion`, `attic_globe`, `attic_books`!
 /// - Cozy cats admiring the moonlit attic wearing their personal accessories!
-class AtticRoomView extends StatelessWidget {
+class AtticRoomView extends StatefulWidget {
   const AtticRoomView({
     super.key,
     required this.settings,
     required this.ambient,
     this.showNight = false,
+    this.atticItems = const <String>{},
     this.catAccessories = const <String, String>{},
+    this.designMode = false,
+    this.furnitureLayout = const <String, Offset>{},
+    this.furnitureFlips = const <String>{},
+    this.onMoveItem,
+    this.onFlipItem,
+    this.onResetLayout,
     this.feedback,
     this.onTapStatus,
     this.visitFlawlessWins,
@@ -32,11 +40,25 @@ class AtticRoomView extends StatelessWidget {
   final AppSettingsController settings;
   final Animation<double> ambient;
   final bool showNight;
+  final Set<String> atticItems;
   final Map<String, String> catAccessories;
+  final bool designMode;
+  final Map<String, Offset> furnitureLayout;
+  final Set<String> furnitureFlips;
+  final void Function(String key, Offset pos)? onMoveItem;
+  final ValueChanged<String>? onFlipItem;
+  final VoidCallback? onResetLayout;
   final FeedbackService? feedback;
   final ValueChanged<String>? onTapStatus;
   final int? visitFlawlessWins;
   final List<String>? visitPostcards;
+
+  @override
+  State<AtticRoomView> createState() => _AtticRoomViewState();
+}
+
+class _AtticRoomViewState extends State<AtticRoomView> {
+  final Map<String, Offset> _localDrag = <String, Offset>{};
 
   static const Color _nightSpriteTint = Color(0xFFB4BBD8);
 
@@ -48,10 +70,46 @@ class AtticRoomView extends StatelessWidget {
         (name: 'Корона', requiredFlawless: 30),
       ];
 
+  Widget _prop({
+    required Rect imgRect,
+    required String keyId,
+    required String asset,
+    required Offset defPos,
+    required double widthN,
+    required double aspect,
+    required ColorFilter tintFilter,
+    Color? glowColor,
+    VoidCallback? onTap,
+  }) {
+    final pos =
+        _localDrag[keyId] ?? widget.furnitureLayout[keyId] ?? defPos;
+    return DraggableRoomProp(
+      imgRect: imgRect,
+      layoutKey: keyId,
+      asset: asset,
+      pos: pos,
+      widthN: widthN,
+      aspect: aspect,
+      flipped: widget.furnitureFlips.contains(keyId),
+      designMode: widget.designMode,
+      tintFilter: tintFilter,
+      glowColor: glowColor,
+      minY: 0.56,
+      maxY: 0.96,
+      onDragDelta: (p) => setState(() => _localDrag[keyId] = p),
+      onDragEnd: () {
+        final p = _localDrag.remove(keyId);
+        if (p != null) widget.onMoveItem?.call(keyId, p);
+      },
+      onFlip: () => widget.onFlipItem?.call(keyId),
+      onTap: onTap,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isVisiting = visitFlawlessWins != null;
-    final flawless = visitFlawlessWins ?? settings.flawlessWins;
+    final isVisiting = widget.visitFlawlessWins != null;
+    final flawless = widget.visitFlawlessWins ?? widget.settings.flawlessWins;
     final unlocked = _constellations
         .where((c) => flawless >= c.requiredFlawless)
         .length;
@@ -59,7 +117,12 @@ class AtticRoomView extends StatelessWidget {
         ? _constellations[unlocked].requiredFlawless
         : null;
     final unlockedPostcards =
-        visitPostcards ?? PostcardsSheet.unlockedAssets(settings);
+        widget.visitPostcards ?? PostcardsSheet.unlockedAssets(widget.settings);
+
+    final hasLamp = widget.atticItems.contains('attic_moon_lamp');
+    final hasCushion = widget.atticItems.contains('attic_cushion');
+    final hasGlobe = widget.atticItems.contains('attic_globe');
+    final hasBooks = widget.atticItems.contains('attic_books');
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -69,7 +132,7 @@ class AtticRoomView extends StatelessWidget {
 
         return TweenAnimationBuilder<Color?>(
           tween: ColorTween(
-            end: showNight ? _nightSpriteTint : Colors.white,
+            end: widget.showNight ? _nightSpriteTint : Colors.white,
           ),
           duration: const Duration(milliseconds: 420),
           builder: (context, spriteTint, _) {
@@ -86,7 +149,7 @@ class AtticRoomView extends StatelessWidget {
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
                 ),
-                if (showNight)
+                if (widget.showNight)
                   IgnorePointer(
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 480),
@@ -96,19 +159,19 @@ class AtticRoomView extends StatelessWidget {
                 // 2. Twinkling golden constellations inside the skylight glass + lantern glow!
                 IgnorePointer(
                   child: AnimatedBuilder(
-                    animation: ambient,
+                    animation: widget.ambient,
                     builder: (_, _) => CustomPaint(
                       size: size,
                       painter: _AtticAtmospherePainter(
-                        t: ambient.value,
+                        t: widget.ambient.value,
                         imgRect: imgRect,
                         unlockedCount: unlocked,
-                        showNight: showNight,
+                        showNight: widget.showNight,
                       ),
                     ),
                   ),
                 ),
-                // 3. Cork pinboard displaying miniature unlocked postcards!
+                // 3. Cork pinboard displaying up to 4 unlocked mini-postcards!
                 Positioned(
                   left: imgRect.left + imgRect.width * 0.125,
                   top: imgRect.top + imgRect.height * 0.422,
@@ -116,29 +179,36 @@ class AtticRoomView extends StatelessWidget {
                   height: imgRect.height * 0.118,
                   child: GestureDetector(
                     onTap: isVisiting
-                        ? () => onTapStatus?.call(
+                        ? () => widget.onTapStatus?.call(
                             'Открыток у друга: ${unlockedPostcards.length}/8',
                           )
                         : () {
-                            feedback?.uiPop();
-                            PostcardsSheet.show(context, settings);
+                            widget.feedback?.uiPop();
+                            PostcardsSheet.show(context, widget.settings);
                           },
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: <Widget>[
-                        if (unlockedPostcards.isNotEmpty)
+                        for (
+                          var i = 0;
+                          i < min(4, unlockedPostcards.length);
+                          i++
+                        )
                           Positioned(
-                            left: 2,
-                            top: 4,
-                            width: imgRect.width * 0.068,
-                            height: imgRect.height * 0.056,
+                            left: (i.isEven ? 1.0 : null),
+                            right: (i.isOdd ? 1.0 : null),
+                            top: (i < 2 ? 3.0 : null),
+                            bottom: (i >= 2 ? 3.0 : null),
+                            width: imgRect.width * 0.056,
+                            height: imgRect.height * 0.048,
                             child: Transform.rotate(
-                              angle: -0.09,
+                              angle: (i.isEven ? -0.08 : 0.09) *
+                                  (i < 2 ? 1.0 : -0.7),
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   border: Border.all(
                                     color: Colors.white,
-                                    width: 1.5,
+                                    width: 1.3,
                                   ),
                                   boxShadow: <BoxShadow>[
                                     BoxShadow(
@@ -150,37 +220,7 @@ class AtticRoomView extends StatelessWidget {
                                   ],
                                 ),
                                 child: Image.asset(
-                                  unlockedPostcards.first,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (unlockedPostcards.length > 1)
-                          Positioned(
-                            right: 1,
-                            bottom: 4,
-                            width: imgRect.width * 0.066,
-                            height: imgRect.height * 0.054,
-                            child: Transform.rotate(
-                              angle: 0.11,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 1.5,
-                                  ),
-                                  boxShadow: <BoxShadow>[
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.18,
-                                      ),
-                                      blurRadius: 3,
-                                    ),
-                                  ],
-                                ),
-                                child: Image.asset(
-                                  unlockedPostcards[1],
+                                  unlockedPostcards[i],
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -190,12 +230,62 @@ class AtticRoomView extends StatelessWidget {
                     ),
                   ),
                 ),
-                // 4. Two cozy attic cats enjoying the stars (with personal accessories!).
+                // 4. Buyable, draggable & flippable Attic decor!
+                if (hasCushion)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'a_cushion',
+                    asset: 'assets/icons/attic_cushion.png',
+                    defPos: const Offset(0.14, 0.87),
+                    widthN: 0.24,
+                    aspect: 1.3429,
+                    tintFilter: tintFilter,
+                  ),
+                if (hasBooks)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'a_books',
+                    asset: 'assets/icons/attic_books.png',
+                    defPos: const Offset(0.76, 0.83),
+                    widthN: 0.18,
+                    aspect: 0.8725,
+                    tintFilter: tintFilter,
+                  ),
+                if (hasGlobe)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'a_globe',
+                    asset: 'assets/icons/attic_globe.png',
+                    defPos: const Offset(0.68, 0.74),
+                    widthN: 0.15,
+                    aspect: 0.6888,
+                    tintFilter: tintFilter,
+                    onTap: () {
+                      widget.feedback?.uiPop();
+                      widget.onTapStatus?.call(
+                        'Созвездия открываются за победы без ошибок ✨',
+                      );
+                    },
+                  ),
+                if (hasLamp)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'a_lamp',
+                    asset: 'assets/icons/attic_moon_lamp.png',
+                    defPos: const Offset(0.10, 0.72),
+                    widthN: 0.15,
+                    aspect: 0.7091,
+                    tintFilter: tintFilter,
+                    glowColor: widget.showNight
+                        ? const Color(0xFFFFE58A)
+                        : const Color(0xFFFFE58A).withValues(alpha: 0.45),
+                  ),
+                // 5. Two cozy attic cats enjoying the stars (with personal accessories!).
                 AnimatedBuilder(
-                  animation: ambient,
+                  animation: widget.ambient,
                   builder: (_, _) {
                     final breath =
-                        1.0 + sin(ambient.value * 2 * pi * 1.2) * 0.022;
+                        1.0 + sin(widget.ambient.value * 2 * pi * 1.2) * 0.022;
                     return Positioned(
                       left: imgRect.left + imgRect.width * 0.34,
                       top:
@@ -204,8 +294,10 @@ class AtticRoomView extends StatelessWidget {
                       height: catSize,
                       child: GestureDetector(
                         onTap: () {
-                          feedback?.uiPop();
-                          onTapStatus?.call('Трёхцветная считает звёздочки ✨');
+                          widget.feedback?.uiPop();
+                          widget.onTapStatus?.call(
+                            'Трёхцветная считает звёздочки ✨',
+                          );
                         },
                         child: ColorFiltered(
                           colorFilter: tintFilter,
@@ -216,7 +308,7 @@ class AtticRoomView extends StatelessWidget {
                               asset: 'assets/icons/house_calico_sleep.png',
                               pose: 'sleep',
                               accessoryId:
-                                  catAccessories['calico'] ?? 'acc_none',
+                                  widget.catAccessories['calico'] ?? 'acc_none',
                               boxSize: catSize,
                             ),
                           ),
@@ -226,10 +318,11 @@ class AtticRoomView extends StatelessWidget {
                   },
                 ),
                 AnimatedBuilder(
-                  animation: ambient,
+                  animation: widget.ambient,
                   builder: (_, _) {
                     final breath =
-                        1.0 + sin(ambient.value * 2 * pi * 1.4 + 1.2) * 0.02;
+                        1.0 +
+                        sin(widget.ambient.value * 2 * pi * 1.4 + 1.2) * 0.02;
                     return Positioned(
                       left: imgRect.left + imgRect.width * 0.56,
                       top:
@@ -238,8 +331,10 @@ class AtticRoomView extends StatelessWidget {
                       height: catSize,
                       child: GestureDetector(
                         onTap: () {
-                          feedback?.uiPop();
-                          onTapStatus?.call('Котик смотрит в телескоп на луну 🌙');
+                          widget.feedback?.uiPop();
+                          widget.onTapStatus?.call(
+                            'Котик смотрит в телескоп на луну 🌙',
+                          );
                         },
                         child: ColorFiltered(
                           colorFilter: tintFilter,
@@ -249,7 +344,8 @@ class AtticRoomView extends StatelessWidget {
                             child: buildCatWithAccessory(
                               asset: 'assets/icons/house_tuxedo_sit.png',
                               pose: 'sit',
-                              accessoryId: catAccessories['cat'] ?? 'acc_none',
+                              accessoryId:
+                                  widget.catAccessories['cat'] ?? 'acc_none',
                               boxSize: catSize,
                             ),
                           ),
@@ -258,7 +354,17 @@ class AtticRoomView extends StatelessWidget {
                     );
                   },
                 ),
-                // 5. Compact top pill showing constellation mastery & postcards shortcut.
+                if (widget.designMode && widget.onResetLayout != null)
+                  Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: FilledButton.tonalIcon(
+                      onPressed: widget.onResetLayout,
+                      icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                      label: const Text('Сброс'),
+                    ),
+                  ),
+                // 6. Compact top pill showing constellation mastery & postcards shortcut.
                 Positioned(
                   left: 14,
                   right: 14,
@@ -291,7 +397,7 @@ class AtticRoomView extends StatelessWidget {
                           child: Text(
                             nextGoal == null
                                 ? 'Все 4 созвездия открыты! ✨'
-                                : 'Созвездия: $unlocked/4  •  чистых побед $flawless/$nextGoal',
+                                : 'Созвездия: $unlocked/4  •  чисто $flawless/$nextGoal',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -306,8 +412,11 @@ class AtticRoomView extends StatelessWidget {
                           onTap: isVisiting
                               ? null
                               : () {
-                                  feedback?.uiPop();
-                                  PostcardsSheet.show(context, settings);
+                                  widget.feedback?.uiPop();
+                                  PostcardsSheet.show(
+                                    context,
+                                    widget.settings,
+                                  );
                                 },
                           borderRadius: BorderRadius.circular(999),
                           child: Container(
@@ -357,7 +466,6 @@ class _AtticAtmospherePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Twinkling constellations strictly inside the arched skylight window!
     final win = Rect.fromLTWH(
       imgRect.left + imgRect.width * 0.34,
       imgRect.top + imgRect.height * 0.26,
@@ -369,32 +477,28 @@ class _AtticAtmospherePainter extends CustomPainter {
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
 
-    final constellations = <List<Offset>>[
-      // 1. Клубок (diamond loop)
-      const <Offset>[
+    const constellations = <List<Offset>>[
+      <Offset>[
         Offset(0.18, 0.22),
         Offset(0.32, 0.14),
         Offset(0.38, 0.28),
         Offset(0.24, 0.35),
         Offset(0.18, 0.22),
       ],
-      // 2. Лапка (cute paw arc)
-      const <Offset>[
+      <Offset>[
         Offset(0.55, 0.25),
         Offset(0.62, 0.13),
         Offset(0.71, 0.18),
         Offset(0.66, 0.31),
         Offset(0.55, 0.25),
       ],
-      // 3. Полумесяц (lower-left arc)
-      const <Offset>[
+      <Offset>[
         Offset(0.16, 0.56),
         Offset(0.22, 0.68),
         Offset(0.34, 0.72),
         Offset(0.29, 0.59),
       ],
-      // 4. Корона (crown zig-zag)
-      const <Offset>[
+      <Offset>[
         Offset(0.54, 0.52),
         Offset(0.60, 0.43),
         Offset(0.68, 0.50),
@@ -405,7 +509,9 @@ class _AtticAtmospherePainter extends CustomPainter {
 
     for (var i = 0; i < unlockedCount && i < constellations.length; i++) {
       final pts = constellations[i]
-          .map((p) => Offset(win.left + win.width * p.dx, win.top + win.height * p.dy))
+          .map(
+            (p) => Offset(win.left + win.width * p.dx, win.top + win.height * p.dy),
+          )
           .toList();
       final path = Path()..moveTo(pts.first.dx, pts.first.dy);
       for (var k = 1; k < pts.length; k++) {
@@ -428,7 +534,6 @@ class _AtticAtmospherePainter extends CustomPainter {
       }
     }
 
-    // Soft warm pulse on the right wall lantern!
     final lantern = Offset(
       imgRect.left + imgRect.width * 0.808,
       imgRect.top + imgRect.height * 0.456,

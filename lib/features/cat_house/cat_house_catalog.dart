@@ -9,6 +9,8 @@ enum RoomSlot {
   toy('Игрушка', Icons.toys_rounded),
   plant('Уют', Icons.local_florist_rounded),
   garden('Садик', Icons.park_rounded),
+  attic('Чердак', Icons.nights_stay_rounded),
+  kitchen('Кухня', Icons.local_cafe_rounded),
   bowl('Мисочка', Icons.rice_bowl_rounded);
 
   const RoomSlot(this.labelRu, this.icon);
@@ -360,6 +362,82 @@ class CatHouseCatalog {
       price: 125,
       swatch: Color(0xFFD9B28C),
       previewAsset: 'assets/icons/garden_bench.png',
+    ),
+
+    // --- ATTIC ---
+    RoomItem(
+      id: 'attic_moon_lamp',
+      slot: RoomSlot.attic,
+      name: 'Лунный ночник',
+      subtitle: 'Мягко сияет ночью на чердаке',
+      price: 90,
+      swatch: Color(0xFFFFE599),
+      previewAsset: 'assets/icons/attic_moon_lamp.png',
+    ),
+    RoomItem(
+      id: 'attic_cushion',
+      slot: RoomSlot.attic,
+      name: 'Пуф со звёздами',
+      subtitle: 'Лавандовая подушка для снов',
+      price: 75,
+      swatch: Color(0xFF9F96BD),
+      previewAsset: 'assets/icons/attic_cushion.png',
+    ),
+    RoomItem(
+      id: 'attic_globe',
+      slot: RoomSlot.attic,
+      name: 'Звёздный глобус',
+      subtitle: 'Карта созвездий на подставке',
+      price: 110,
+      swatch: Color(0xFF6F8EB2),
+      previewAsset: 'assets/icons/attic_globe.png',
+    ),
+    RoomItem(
+      id: 'attic_books',
+      slot: RoomSlot.attic,
+      name: 'Стопка сказок',
+      subtitle: 'Книжки с букетиком лаванды',
+      price: 65,
+      swatch: Color(0xFFA9BFA3),
+      previewAsset: 'assets/icons/attic_books.png',
+    ),
+
+    // --- KITCHEN ---
+    RoomItem(
+      id: 'kitchen_cake',
+      slot: RoomSlot.kitchen,
+      name: 'Клубничный торт',
+      subtitle: 'На ажурной фарфоровой подставке',
+      price: 95,
+      swatch: Color(0xFFF3B2C2),
+      previewAsset: 'assets/icons/kitchen_cake.png',
+    ),
+    RoomItem(
+      id: 'kitchen_breadbox',
+      slot: RoomSlot.kitchen,
+      name: 'Хлебница с круассанами',
+      subtitle: 'Тёплая выпечка к чаю',
+      price: 85,
+      swatch: Color(0xFFD9A66E),
+      previewAsset: 'assets/icons/kitchen_breadbox.png',
+    ),
+    RoomItem(
+      id: 'kitchen_kettle',
+      slot: RoomSlot.kitchen,
+      name: 'Мятный чайник',
+      subtitle: 'Пускает живой пар на столешнице',
+      price: 75,
+      swatch: Color(0xFF9EC5AC),
+      previewAsset: 'assets/icons/kitchen_kettle.png',
+    ),
+    RoomItem(
+      id: 'kitchen_stool',
+      slot: RoomSlot.kitchen,
+      name: 'Табурет с подушкой',
+      subtitle: 'Клетчатое сиденье у стола',
+      price: 115,
+      swatch: Color(0xFFE7B6BA),
+      previewAsset: 'assets/icons/kitchen_stool.png',
     ),
 
     // --- BOWL ---

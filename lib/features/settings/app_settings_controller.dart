@@ -234,6 +234,24 @@ class AppSettingsController extends ChangeNotifier {
 
   bool isGardenItemEquipped(String id) => equippedGardenItems.contains(id);
 
+  /// Returns ALL currently placed attic decor items (multi-equip).
+  Set<String> get equippedAtticItems {
+    final raw = _equippedRoomItems['attic_items'];
+    if (raw == null || raw.isEmpty) return const <String>{};
+    return raw.split(',').where((s) => s.isNotEmpty).toSet();
+  }
+
+  bool isAtticItemEquipped(String id) => equippedAtticItems.contains(id);
+
+  /// Returns ALL currently placed kitchen decor items (multi-equip).
+  Set<String> get equippedKitchenItems {
+    final raw = _equippedRoomItems['kitchen_items'];
+    if (raw == null || raw.isEmpty) return const <String>{};
+    return raw.split(',').where((s) => s.isNotEmpty).toSet();
+  }
+
+  bool isKitchenItemEquipped(String id) => equippedKitchenItems.contains(id);
+
   Map<String, String> get catNames {
     final raw = _equippedRoomItems['cat_names_json'];
     if (raw == null || raw.isEmpty) return const <String, String>{};
@@ -849,6 +867,22 @@ class AppSettingsController extends ChangeNotifier {
         g.add(item.id);
       }
       _equippedRoomItems['garden_items'] = g.join(',');
+    } else if (item.slot == RoomSlot.attic) {
+      final a = Set<String>.from(equippedAtticItems);
+      if (justBought) {
+        a.add(item.id);
+      } else if (!a.remove(item.id)) {
+        a.add(item.id);
+      }
+      _equippedRoomItems['attic_items'] = a.join(',');
+    } else if (item.slot == RoomSlot.kitchen) {
+      final k = Set<String>.from(equippedKitchenItems);
+      if (justBought) {
+        k.add(item.id);
+      } else if (!k.remove(item.id)) {
+        k.add(item.id);
+      }
+      _equippedRoomItems['kitchen_items'] = k.join(',');
     } else if (item.slot == RoomSlot.plant) {
       if (item.id == 'plant_none') {
         _equippedRoomItems['plants'] = '';

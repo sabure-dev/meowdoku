@@ -4,23 +4,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/feedback_service.dart';
 import 'cat_accessory_placement.dart';
+import 'draggable_room_prop.dart';
 import 'room_ambient_overlay.dart';
 
 /// Fourth room inside the **Кото-дом**: the sunlit **Кухня / Чайный уголок**.
 /// Features:
 /// - Hand-painted watercolor kitchen (`room_kitchen.jpg`) with warm pendant
 ///   lamp glow & smooth night/weather tinting!
-/// - Delicate animated **steam curls** rising from the cream ceramic teapot!
-/// - Daily **«Заварить чай»** ritual (`+15 🐾` & `+10` cat mood, tap teapot or button)!
-/// - **Рыжик** & **Британец** relaxing on the pastel runner rug in their
-///   personal accessories!
+/// - Delicate animated **steam curls** rising from the cream teapot (and
+///   the optional sage-green **Мятный чайник**)!
+/// - Daily **«Заварить чай»** ritual (`+15 🐾` & `+10` cat mood)!
+/// - Buyable, draggable & flippable (`⇄`) watercolor kitchen decor:
+///   `kitchen_cake`, `kitchen_breadbox`, `kitchen_kettle`, `kitchen_stool`!
 class KitchenRoomView extends StatefulWidget {
   const KitchenRoomView({
     super.key,
     required this.ambient,
     this.showNight = false,
     this.windowId = 'win_sunny',
+    this.kitchenItems = const <String>{},
     this.catAccessories = const <String, String>{},
+    this.designMode = false,
+    this.furnitureLayout = const <String, Offset>{},
+    this.furnitureFlips = const <String>{},
+    this.onMoveItem,
+    this.onFlipItem,
+    this.onResetLayout,
     this.canBrewTea = false,
     this.isVisiting = false,
     this.onBrewTea,
@@ -31,7 +40,14 @@ class KitchenRoomView extends StatefulWidget {
   final Animation<double> ambient;
   final bool showNight;
   final String windowId;
+  final Set<String> kitchenItems;
   final Map<String, String> catAccessories;
+  final bool designMode;
+  final Map<String, Offset> furnitureLayout;
+  final Set<String> furnitureFlips;
+  final void Function(String key, Offset pos)? onMoveItem;
+  final ValueChanged<String>? onFlipItem;
+  final VoidCallback? onResetLayout;
   final bool canBrewTea;
   final bool isVisiting;
   final VoidCallback? onBrewTea;
@@ -48,6 +64,7 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
     vsync: this,
     duration: const Duration(milliseconds: 1100),
   );
+  final Map<String, Offset> _localDrag = <String, Offset>{};
 
   static const Color _nightSpriteTint = Color(0xFFB4BBD8);
 
@@ -75,6 +92,41 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
     }
   }
 
+  Widget _prop({
+    required Rect imgRect,
+    required String keyId,
+    required String asset,
+    required Offset defPos,
+    required double widthN,
+    required double aspect,
+    required ColorFilter tintFilter,
+    double minY = 0.50,
+    double maxY = 0.96,
+    VoidCallback? onTap,
+  }) {
+    final pos = _localDrag[keyId] ?? widget.furnitureLayout[keyId] ?? defPos;
+    return DraggableRoomProp(
+      imgRect: imgRect,
+      layoutKey: keyId,
+      asset: asset,
+      pos: pos,
+      widthN: widthN,
+      aspect: aspect,
+      flipped: widget.furnitureFlips.contains(keyId),
+      designMode: widget.designMode,
+      tintFilter: tintFilter,
+      minY: minY,
+      maxY: maxY,
+      onDragDelta: (p) => setState(() => _localDrag[keyId] = p),
+      onDragEnd: () {
+        final p = _localDrag.remove(keyId);
+        if (p != null) widget.onMoveItem?.call(keyId, p);
+      },
+      onFlip: () => widget.onFlipItem?.call(keyId),
+      onTap: onTap,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final weatherTint = widget.showNight
@@ -86,6 +138,16 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
             'win_sakura' => const Color(0xFFF6B4CA).withValues(alpha: 0.12),
             _ => Colors.transparent,
           };
+
+    final hasCake = widget.kitchenItems.contains('kitchen_cake');
+    final hasBread = widget.kitchenItems.contains('kitchen_breadbox');
+    final hasKettle = widget.kitchenItems.contains('kitchen_kettle');
+    final hasStool = widget.kitchenItems.contains('kitchen_stool');
+
+    final kettlePos =
+        _localDrag['k_kettle'] ??
+        widget.furnitureLayout['k_kettle'] ??
+        const Offset(0.32, 0.56);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -119,7 +181,7 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                       color: weatherTint,
                     ),
                   ),
-                // 2. Soft pendant lamp glow & rising teapot steam curls!
+                // 2. Soft pendant lamp glow & rising teapot/kettle steam curls!
                 IgnorePointer(
                   child: AnimatedBuilder(
                     animation: Listenable.merge(<Listenable>[
@@ -133,30 +195,92 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                         burst: _steamBurst.value,
                         imgRect: imgRect,
                         showNight: widget.showNight,
+                        extraKettleSpout: hasKettle
+                            ? Offset(
+                                kettlePos.dx + 0.04,
+                                kettlePos.dy - 0.09,
+                              )
+                            : null,
                       ),
                     ),
                   ),
                 ),
                 // 3. Tappable ceramic teapot on the left counter!
-                Positioned(
-                  left: imgRect.left + imgRect.width * 0.08,
-                  top: imgRect.top + imgRect.height * 0.43,
-                  width: imgRect.width * 0.19,
-                  height: imgRect.height * 0.13,
-                  child: GestureDetector(
-                    onTap: _tapTeapot,
-                    behavior: HitTestBehavior.translucent,
-                    child: const SizedBox.expand(),
+                if (!widget.designMode)
+                  Positioned(
+                    left: imgRect.left + imgRect.width * 0.08,
+                    top: imgRect.top + imgRect.height * 0.43,
+                    width: imgRect.width * 0.19,
+                    height: imgRect.height * 0.13,
+                    child: GestureDetector(
+                      onTap: _tapTeapot,
+                      behavior: HitTestBehavior.translucent,
+                      child: const SizedBox.expand(),
+                    ),
                   ),
-                ),
-                // 4. Two cozy kitchen cats (wearing personal accessories!).
+                // 4. Buyable, draggable & flippable Kitchen decor!
+                if (hasCake)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'k_cake',
+                    asset: 'assets/icons/kitchen_cake.png',
+                    defPos: const Offset(0.45, 0.56),
+                    widthN: 0.16,
+                    aspect: 1.0206,
+                    tintFilter: tintFilter,
+                    onTap: () {
+                      widget.feedback?.uiPop();
+                      widget.onTapStatus?.call(
+                        'Свежий клубничный тортик 🍰',
+                      );
+                    },
+                  ),
+                if (hasBread)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'k_bread',
+                    asset: 'assets/icons/kitchen_breadbox.png',
+                    defPos: const Offset(0.63, 0.56),
+                    widthN: 0.18,
+                    aspect: 1.1968,
+                    tintFilter: tintFilter,
+                    onTap: () {
+                      widget.feedback?.uiPop();
+                      widget.onTapStatus?.call(
+                        'Хрустящие круассаны к утреннему чаю 🥐',
+                      );
+                    },
+                  ),
+                if (hasKettle)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'k_kettle',
+                    asset: 'assets/icons/kitchen_kettle.png',
+                    defPos: const Offset(0.32, 0.56),
+                    widthN: 0.145,
+                    aspect: 0.9075,
+                    tintFilter: tintFilter,
+                    onTap: _tapTeapot,
+                  ),
+                if (hasStool)
+                  _prop(
+                    imgRect: imgRect,
+                    keyId: 'k_stool',
+                    asset: 'assets/icons/kitchen_stool.png',
+                    defPos: const Offset(0.06, 0.85),
+                    widthN: 0.18,
+                    aspect: 0.8017,
+                    tintFilter: tintFilter,
+                    minY: 0.65,
+                  ),
+                // 5. Two cozy kitchen cats (wearing personal accessories!).
                 AnimatedBuilder(
                   animation: widget.ambient,
                   builder: (_, _) {
                     final breath =
                         1.0 + sin(widget.ambient.value * 2 * pi * 1.3) * 0.022;
                     return Positioned(
-                      left: imgRect.left + imgRect.width * 0.25,
+                      left: imgRect.left + imgRect.width * 0.27,
                       top:
                           imgRect.top + imgRect.height * 0.855 - 0.953 * catSize,
                       width: catSize,
@@ -191,9 +315,10 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                   animation: widget.ambient,
                   builder: (_, _) {
                     final breath =
-                        1.0 + sin(widget.ambient.value * 2 * pi * 1.1 + 1) * 0.022;
+                        1.0 +
+                        sin(widget.ambient.value * 2 * pi * 1.1 + 1) * 0.022;
                     return Positioned(
-                      left: imgRect.left + imgRect.width * 0.54,
+                      left: imgRect.left + imgRect.width * 0.56,
                       top:
                           imgRect.top + imgRect.height * 0.865 - 0.953 * catSize,
                       width: catSize,
@@ -224,7 +349,17 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                     );
                   },
                 ),
-                // 5. Compact top pill with daily tea ritual button!
+                if (widget.designMode && widget.onResetLayout != null)
+                  Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: FilledButton.tonalIcon(
+                      onPressed: widget.onResetLayout,
+                      icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                      label: const Text('Сброс'),
+                    ),
+                  ),
+                // 6. Compact top pill with daily tea ritual button!
                 Positioned(
                   left: 14,
                   right: 14,
@@ -313,16 +448,31 @@ class _KitchenAtmospherePainter extends CustomPainter {
     required this.burst,
     required this.imgRect,
     required this.showNight,
+    this.extraKettleSpout,
   });
 
   final double t;
   final double burst;
   final Rect imgRect;
   final bool showNight;
+  final Offset? extraKettleSpout;
+
+  void _paintSteam(Canvas canvas, Offset spout) {
+    for (var i = 0; i < 3; i++) {
+      final p = ((t * 1.4 + i * 0.33) % 1.0);
+      final alpha = sin(p * pi) * (0.48 + (burst > 0 ? 0.28 : 0.0));
+      final dx = sin(p * pi * 2.5 + i) * 7.0;
+      final dy = -p * 38.0;
+      canvas.drawCircle(
+        spout + Offset(dx, dy),
+        4.5 + p * 6.5,
+        Paint()..color = Colors.white.withValues(alpha: alpha.clamp(0.0, 0.72)),
+      );
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Warm hanging pendant lamp glow!
     final bulb = Offset(
       imgRect.left + imgRect.width * 0.50,
       imgRect.top + imgRect.height * 0.175,
@@ -341,24 +491,22 @@ class _KitchenAtmospherePainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: bulb, radius: rad)),
     );
 
-    // 2. Soft curling steam wisps above the ceramic teapot spout!
     final spout = Offset(
       imgRect.left + imgRect.width * 0.145,
       imgRect.top + imgRect.height * 0.478,
     );
-    for (var i = 0; i < 3; i++) {
-      final p = ((t * 1.4 + i * 0.33) % 1.0);
-      final alpha = sin(p * pi) * (0.48 + (burst > 0 ? 0.28 : 0.0));
-      final dx = sin(p * pi * 2.5 + i) * 7.0;
-      final dy = -p * 38.0;
-      canvas.drawCircle(
-        spout + Offset(dx, dy),
-        4.5 + p * 6.5,
-        Paint()..color = Colors.white.withValues(alpha: alpha.clamp(0.0, 0.72)),
+    _paintSteam(canvas, spout);
+
+    if (extraKettleSpout != null) {
+      _paintSteam(
+        canvas,
+        Offset(
+          imgRect.left + imgRect.width * extraKettleSpout!.dx,
+          imgRect.top + imgRect.height * extraKettleSpout!.dy,
+        ),
       );
     }
 
-    // 3. Extra warm heart/sparkle burst when brewing tea!
     if (burst > 0.01) {
       final bAlpha = (1.0 - burst).clamp(0.0, 1.0);
       for (var i = 0; i < 7; i++) {
@@ -377,5 +525,8 @@ class _KitchenAtmospherePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _KitchenAtmospherePainter old) =>
-      old.t != t || old.burst != burst || old.showNight != showNight;
+      old.t != t ||
+      old.burst != burst ||
+      old.showNight != showNight ||
+      old.extraKettleSpout != extraKettleSpout;
 }
