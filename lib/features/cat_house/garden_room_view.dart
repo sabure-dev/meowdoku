@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/feedback_service.dart';
+import 'alive_room_cat.dart';
 import 'cat_accessory_placement.dart';
 import 'cat_house_snapshot.dart';
 import 'room_ambient_overlay.dart';
@@ -570,14 +571,11 @@ class _GardenRoomViewState extends State<GardenRoomView>
                       label: const Text('Сброс'),
                     ),
                   ),
-                // 7. British cat: sits on the tufted bench cushion if owned
+                // 7. Living British cat: sits on the tufted bench cushion if owned
                 // (following drag & flip!), otherwise admires from the floor.
-                // Uses the EXACT same `catSize` as all tree cats!
-                AnimatedBuilder(
-                  animation: widget.ambient,
-                  builder: (_, _) {
-                    final breath =
-                        1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.022;
+                // Tapping makes him hop with a cozy reaction bubble!
+                Builder(
+                  builder: (_) {
                     final seatCx = benchFlipped ? (1.0 - 0.59) : 0.59;
                     final britishLeft = hasBench
                         ? benchLeft + benchW * seatCx - catSize * 0.5
@@ -592,25 +590,17 @@ class _GardenRoomViewState extends State<GardenRoomView>
                       top: britishTop,
                       width: catSize,
                       height: catSize,
-                      child: IgnorePointer(
-                        child: ColorFiltered(
-                          colorFilter: tintFilter,
-                          child: Transform.flip(
-                            flipX: hasBench && benchFlipped,
-                            child: Transform.scale(
-                              alignment: Alignment.bottomCenter,
-                              scaleY: breath,
-                              child: buildCatWithAccessory(
-                                asset: 'assets/icons/house_british_sit.png',
-                                pose: 'sit',
-                                accessoryId:
-                                    widget.catAccessories['british'] ??
-                                    'acc_none',
-                                boxSize: catSize,
-                              ),
-                            ),
-                          ),
-                        ),
+                      child: AliveRoomCat(
+                        asset: 'assets/icons/house_british_sit.png',
+                        pose: 'sit',
+                        accessoryId:
+                            widget.catAccessories['british'] ?? 'acc_none',
+                        boxSize: catSize,
+                        ambient: widget.ambient,
+                        tintFilter: tintFilter,
+                        flipX: hasBench && benchFlipped,
+                        bubbles: const <String>['🌿', 'Мрр…', '♥', '✨'],
+                        onTap: () => widget.feedback?.uiPop(),
                       ),
                     );
                   },

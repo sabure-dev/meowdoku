@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/feedback/feedback_service.dart';
 import '../profile/postcards_sheet.dart';
 import '../settings/app_settings_controller.dart';
-import 'cat_accessory_placement.dart';
+import 'alive_room_cat.dart';
 import 'draggable_room_prop.dart';
 import 'room_ambient_overlay.dart';
 
@@ -125,6 +125,11 @@ class _AtticRoomViewState extends State<AtticRoomView> {
     final hasCushion = widget.atticItems.contains('attic_cushion');
     final hasGlobe = widget.atticItems.contains('attic_globe');
     final hasBooks = widget.atticItems.contains('attic_books');
+    final cushionPos =
+        _localDrag['a_cushion'] ??
+        widget.furnitureLayout['a_cushion'] ??
+        const Offset(0.14, 0.87);
+    final cushionFlipped = widget.furnitureFlips.contains('a_cushion');
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -284,79 +289,69 @@ class _AtticRoomViewState extends State<AtticRoomView> {
                         ? const Color(0xFFFFE58A)
                         : const Color(0xFFFFE58A).withValues(alpha: 0.45),
                   ),
-                // 5. Two cozy attic cats enjoying the stars (with personal accessories!).
-                AnimatedBuilder(
-                  animation: widget.ambient,
-                  builder: (_, _) {
-                    final breath =
-                        1.0 + sin(widget.ambient.value * 2 * pi * 1.2) * 0.022;
+                // 5. Two living attic cats: Calico curls up right on the starry
+                // pouf when placed (following drag & flip live!)!
+                Builder(
+                  builder: (_) {
+                    final cw = imgRect.width * 0.24;
+                    final ch = cw / 1.3429;
+                    final cLeft = imgRect.left + imgRect.width * cushionPos.dx;
+                    final cTop =
+                        imgRect.top + imgRect.height * cushionPos.dy - ch;
+                    final left = hasCushion
+                        ? cLeft + cw * 0.50 - catSize * 0.5
+                        : imgRect.left + imgRect.width * 0.34;
+                    final top = hasCushion
+                        ? cTop + ch * 0.50 - 0.953 * catSize
+                        : imgRect.top + imgRect.height * 0.865 - 0.953 * catSize;
                     return Positioned(
-                      left: imgRect.left + imgRect.width * 0.34,
-                      top:
-                          imgRect.top + imgRect.height * 0.865 - 0.953 * catSize,
+                      left: left,
+                      top: top,
                       width: catSize,
                       height: catSize,
-                      child: GestureDetector(
+                      child: AliveRoomCat(
+                        asset: 'assets/icons/house_calico_sleep.png',
+                        pose: 'sleep',
+                        accessoryId:
+                            widget.catAccessories['calico'] ?? 'acc_none',
+                        boxSize: catSize,
+                        ambient: widget.ambient,
+                        tintFilter: tintFilter,
+                        flipX: hasCushion && cushionFlipped,
+                        bubbles: const <String>['zZz', '✨', 'Мрр…', '♥'],
                         onTap: () {
                           widget.feedback?.uiPop();
                           widget.onTapStatus?.call(
-                            'Трёхцветная считает звёздочки ✨',
+                            hasCushion
+                                ? 'Трёхцветная сладко спит на звёздном пуфе ✨'
+                                : 'Трёхцветная считает звёздочки ✨',
                           );
                         },
-                        child: ColorFiltered(
-                          colorFilter: tintFilter,
-                          child: Transform.scale(
-                            alignment: Alignment.bottomCenter,
-                            scaleY: breath,
-                            child: buildCatWithAccessory(
-                              asset: 'assets/icons/house_calico_sleep.png',
-                              pose: 'sleep',
-                              accessoryId:
-                                  widget.catAccessories['calico'] ?? 'acc_none',
-                              boxSize: catSize,
-                            ),
-                          ),
-                        ),
                       ),
                     );
                   },
                 ),
-                AnimatedBuilder(
-                  animation: widget.ambient,
-                  builder: (_, _) {
-                    final breath =
-                        1.0 +
-                        sin(widget.ambient.value * 2 * pi * 1.4 + 1.2) * 0.02;
-                    return Positioned(
-                      left: imgRect.left + imgRect.width * 0.56,
-                      top:
-                          imgRect.top + imgRect.height * 0.855 - 0.953 * catSize,
-                      width: catSize,
-                      height: catSize,
-                      child: GestureDetector(
-                        onTap: () {
-                          widget.feedback?.uiPop();
-                          widget.onTapStatus?.call(
-                            'Котик смотрит в телескоп на луну 🌙',
-                          );
-                        },
-                        child: ColorFiltered(
-                          colorFilter: tintFilter,
-                          child: Transform.scale(
-                            alignment: Alignment.bottomCenter,
-                            scaleY: breath,
-                            child: buildCatWithAccessory(
-                              asset: 'assets/icons/house_tuxedo_sit.png',
-                              pose: 'sit',
-                              accessoryId:
-                                  widget.catAccessories['cat'] ?? 'acc_none',
-                              boxSize: catSize,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                Positioned(
+                  left: imgRect.left + imgRect.width * 0.56,
+                  top: imgRect.top + imgRect.height * 0.855 - 0.953 * catSize,
+                  width: catSize,
+                  height: catSize,
+                  child: AliveRoomCat(
+                    asset: 'assets/icons/house_tuxedo_sit.png',
+                    pose: 'sit',
+                    accessoryId: widget.catAccessories['cat'] ?? 'acc_none',
+                    boxSize: catSize,
+                    ambient: widget.ambient,
+                    tintFilter: tintFilter,
+                    phaseOffset: 1.2,
+                    bubbles: const <String>['🌙', 'Мяу!', '♥', '✨'],
+                    onTap: () {
+                      widget.feedback?.uiPop();
+                      widget.onTapStatus?.call(
+                        'Котик смотрит в телескоп на луну 🌙',
+                      );
+                    },
+                  ),
                 ),
                 if (widget.designMode && widget.onResetLayout != null)
                   Positioned(

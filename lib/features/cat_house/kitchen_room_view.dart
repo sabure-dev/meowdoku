@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/feedback_service.dart';
-import 'cat_accessory_placement.dart';
+import 'alive_room_cat.dart';
 import 'draggable_room_prop.dart';
 import 'room_ambient_overlay.dart';
 
@@ -134,6 +134,11 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
     final hasCroissants = widget.kitchenItems.contains('kitchen_breadbox');
     final hasToaster = widget.kitchenItems.contains('kitchen_toaster');
     final hasStool = widget.kitchenItems.contains('kitchen_stool');
+    final stoolPos =
+        _localDrag['k_stool'] ??
+        widget.furnitureLayout['k_stool'] ??
+        const Offset(0.06, 0.85);
+    final stoolFlipped = widget.furnitureFlips.contains('k_stool');
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -259,81 +264,79 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                     tintFilter: tintFilter,
                     minY: 0.65,
                   ),
-                // 5. Two cozy kitchen cats (wearing personal accessories!).
-                AnimatedBuilder(
-                  animation: widget.ambient,
-                  builder: (_, _) {
-                    final breath =
-                        1.0 + sin(widget.ambient.value * 2 * pi * 1.3) * 0.022;
+                // 5. Two living kitchen cats: Apricot sits happily on the gingham
+                // stool when placed (following drag & flip live!) and reacts to treats!
+                Builder(
+                  builder: (_) {
+                    final sw = imgRect.width * 0.18;
+                    final sh = sw / 0.8017;
+                    final sLeft = imgRect.left + imgRect.width * stoolPos.dx;
+                    final sTop =
+                        imgRect.top + imgRect.height * stoolPos.dy - sh;
+                    final left = hasStool
+                        ? sLeft + sw * 0.50 - catSize * 0.5
+                        : imgRect.left + imgRect.width * 0.27;
+                    final top = hasStool
+                        ? sTop + sh * 0.34 - 0.953 * catSize
+                        : imgRect.top + imgRect.height * 0.855 - 0.953 * catSize;
+                    final apricotBubbles = <String>[
+                      if (hasCake) '🍰',
+                      if (hasCroissants) '🥐',
+                      if (hasToaster) '🍞',
+                      'Мрр…',
+                      '♥',
+                    ];
                     return Positioned(
-                      left: imgRect.left + imgRect.width * 0.27,
-                      top:
-                          imgRect.top + imgRect.height * 0.855 - 0.953 * catSize,
+                      left: left,
+                      top: top,
                       width: catSize,
                       height: catSize,
-                      child: GestureDetector(
+                      child: AliveRoomCat(
+                        asset: 'assets/icons/house_apricot_sit.png',
+                        pose: 'sit',
+                        accessoryId:
+                            widget.catAccessories['ginger_cat'] ?? 'acc_none',
+                        boxSize: catSize,
+                        ambient: widget.ambient,
+                        tintFilter: tintFilter,
+                        flipX: hasStool && stoolFlipped,
+                        bubbles: apricotBubbles,
                         onTap: () {
                           widget.feedback?.uiPop();
                           widget.onTapStatus?.call(
-                            'Рыжик ждёт свежий круассан 🥐',
+                            hasCake
+                                ? 'Рыжик присматривает кусочек торта 🍰'
+                                : (hasCroissants
+                                      ? 'Рыжик ждёт свежий круассан 🥐'
+                                      : 'Рыжик греется у чайника ☕'),
                           );
                         },
-                        child: ColorFiltered(
-                          colorFilter: tintFilter,
-                          child: Transform.scale(
-                            alignment: Alignment.bottomCenter,
-                            scaleY: breath,
-                            child: buildCatWithAccessory(
-                              asset: 'assets/icons/house_apricot_sit.png',
-                              pose: 'sit',
-                              accessoryId:
-                                  widget.catAccessories['ginger_cat'] ??
-                                  'acc_none',
-                              boxSize: catSize,
-                            ),
-                          ),
-                        ),
                       ),
                     );
                   },
                 ),
-                AnimatedBuilder(
-                  animation: widget.ambient,
-                  builder: (_, _) {
-                    final breath =
-                        1.0 +
-                        sin(widget.ambient.value * 2 * pi * 1.1 + 1) * 0.022;
-                    return Positioned(
-                      left: imgRect.left + imgRect.width * 0.56,
-                      top:
-                          imgRect.top + imgRect.height * 0.865 - 0.953 * catSize,
-                      width: catSize,
-                      height: catSize,
-                      child: GestureDetector(
-                        onTap: () {
-                          widget.feedback?.uiPop();
-                          widget.onTapStatus?.call(
-                            'Британец греется у тёплой кружки ☕',
-                          );
-                        },
-                        child: ColorFiltered(
-                          colorFilter: tintFilter,
-                          child: Transform.scale(
-                            alignment: Alignment.bottomCenter,
-                            scaleY: breath,
-                            child: buildCatWithAccessory(
-                              asset: 'assets/icons/house_british_sleep.png',
-                              pose: 'sleep',
-                              accessoryId:
-                                  widget.catAccessories['british'] ??
-                                  'acc_none',
-                              boxSize: catSize,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                Positioned(
+                  left: imgRect.left + imgRect.width * 0.56,
+                  top: imgRect.top + imgRect.height * 0.865 - 0.953 * catSize,
+                  width: catSize,
+                  height: catSize,
+                  child: AliveRoomCat(
+                    asset: 'assets/icons/house_british_sleep.png',
+                    pose: 'sleep',
+                    accessoryId:
+                        widget.catAccessories['british'] ?? 'acc_none',
+                    boxSize: catSize,
+                    ambient: widget.ambient,
+                    tintFilter: tintFilter,
+                    phaseOffset: 1.0,
+                    bubbles: const <String>['zZz', '☕', 'Мрр…', '♥'],
+                    onTap: () {
+                      widget.feedback?.uiPop();
+                      widget.onTapStatus?.call(
+                        'Британец греется у тёплой кружки ☕',
+                      );
+                    },
+                  ),
                 ),
                 if (widget.designMode && widget.onResetLayout != null)
                   Positioned(
