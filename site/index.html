@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meowdoku — Уютная логическая головоломка с котиками</title>
+  <meta name="description" content="Уютная логическая головоломка с акварельными котиками, живым Кото-домом из 4 комнат, 1000+ уровней и онлайн-коопом с друзьями. Скачайте актуальную версию APK для Android." />
+  <meta name="theme-color" content="#fbf3ea" />
+  <link rel="icon" type="image/png" href="assets/app_icon.png" />
+  <link rel="apple-touch-icon" href="assets/app_icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="paper-bg" aria-hidden="true"></div>
+
+  <header class="hero container">
+    <div class="hero-card">
+      <div class="brand-badge">
+        <span class="dot" id="status-dot"></span>
+        <span id="version-chip">Проверяем актуальную версию…</span>
+      </div>
+
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="title-row">
+            <img class="app-icon" src="assets/app_icon.png" alt="Иконка Meowdoku" width="96" height="96" />
+            <div>
+              <h1>Meowdoku</h1>
+              <p class="subtitle">Уютная логическая головоломка с котиками</p>
+            </div>
+          </div>
+
+          <p class="lead">
+            Расставляй котиков по правилам Queens, выращивай Кото-дерево до 200 уровней,
+            обустраивай 4 акварельные комнаты и играй онлайн вместе с друзьями.
+          </p>
+
+          <div class="cta-row">
+            <a id="download-btn" class="btn-primary" href="#" rel="noopener" aria-disabled="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 20h14" />
+              </svg>
+              <span id="download-label">Загружаем ссылку…</span>
+            </a>
+            <a class="btn-secondary" href="#house">Смотреть комнаты</a>
+          </div>
+
+          <p class="meta-note" id="release-meta">
+            Android 8.0+ · Без рекламы и доната · Обновляется прямо внутри игры
+          </p>
+        </div>
+
+        <div class="hero-art">
+          <div class="postcard-frame">
+            <img src="assets/postcard_friends.jpg" alt="Акварельные котики Meowdoku спят вместе на одеяле" />
+          </div>
+          <div class="floating-cats" aria-hidden="true">
+            <img src="assets/cat_tuxedo.png" alt="" />
+            <img src="assets/cat_apricot.png" alt="" />
+            <img src="assets/cat_calico.png" alt="" />
+            <img src="assets/cat_british.png" alt="" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card changelog-card" id="whats-new">
+      <div class="section-head">
+        <h2>Что нового в <span id="changelog-version">последнем обновлении</span></h2>
+        <span class="pill" id="changelog-date">Актуальный релиз</span>
+      </div>
+      <p id="changelog-text" class="changelog-text">
+        Подключаемся к серверу обновлений, чтобы показать свежий список изменений…
+      </p>
+    </section>
+
+    <section class="section" id="features">
+      <h2 class="section-title">Почему в Meowdoku уютно возвращаться</h2>
+      <div class="features-grid">
+        <article class="card feature-card">
+          <div class="feature-icon" style="--tint:#e8f3e4;">🧩</div>
+          <h3>1000+ честных уровней</h3>
+          <p>
+            Поля от 5×5 до 10×10 с уникальным логическим решением, пошаговыми подсказками,
+            мягким режимом и «Испытаниями 2×».
+          </p>
+        </article>
+        <article class="card feature-card">
+          <div class="feature-icon" style="--tint:#fcebe1;">🏡</div>
+          <h3>Живой Кото-дом</h3>
+          <p>
+            4 акварельные комнаты с перестановкой и зеркалированием мебели, единой погодой
+            за окном, редкими гостями и 8 секретными открытками.
+          </p>
+        </article>
+        <article class="card feature-card">
+          <div class="feature-icon" style="--tint:#eee9fa;">🤝</div>
+          <h3>Онлайн с друзьями</h3>
+          <p>
+            Проходите кампанию в коопе, заглядывайте друг к другу в гости, поливайте
+            дерево, пишите письма и отправляйте посылки с лапками.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="house">
+      <h2 class="section-title">4 акварельные комнаты Кото-дома</h2>
+      <div class="rooms-grid">
+        <figure class="room-card">
+          <img src="assets/room_day.jpg" alt="Гостиная в Meowdoku" loading="lazy" />
+          <figcaption><strong>Зал</strong> — камин, аквариум, коврики и лазерная указка</figcaption>
+        </figure>
+        <figure class="room-card">
+          <img src="assets/room_garden.jpg" alt="Садик в Meowdoku" loading="lazy" />
+          <figcaption><strong>Садик</strong> — Кото-дерево (8 стадий), полив и цветочки</figcaption>
+        </figure>
+        <figure class="room-card">
+          <img src="assets/room_attic.jpg" alt="Звёздный чердак в Meowdoku" loading="lazy" />
+          <figcaption><strong>Чердак</strong> — созвездия, доска открыток и лунный ночник</figcaption>
+        </figure>
+        <figure class="room-card">
+          <img src="assets/room_kitchen.jpg" alt="Кухня в Meowdoku" loading="lazy" />
+          <figcaption><strong>Кухня</strong> — чай с паром, тортик, круассаны и тостер</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="card install-card" id="install">
+      <h2>Как установить на Android</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-num">1</span>
+          <div>
+            <strong>Скачайте APK</strong>
+            <p>Нажмите кнопку «Скачать APK» выше — файл всегда самый свежий.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">2</span>
+          <div>
+            <strong>Откройте файл и разрешите установку</strong>
+            <p>На Android это стандартный запрос для приложений вне Google Play.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">3</span>
+          <div>
+            <strong>Дальше обновляется само</strong>
+            <p>Когда выйдет новая версия, игра сама предложит обновиться в один тап.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <p>Meowdoku — сделано с любовью к логике и пушистым лапкам 🐾</p>
+    <p class="footer-sub">Страница автоматически подтягивает последний релиз из Supabase.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
