@@ -349,7 +349,6 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/tree_crown_2.png',
       'assets/icons/tree_crown_3.png',
       'assets/icons/tree_crown_4.png',
-      'assets/icons/house_cuddle_pair.png',
       'assets/icons/garden_birdhouse.png',
       'assets/icons/garden_watering_can.png',
       'assets/icons/garden_bench.png',

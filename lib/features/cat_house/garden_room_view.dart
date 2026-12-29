@@ -331,35 +331,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                   ),
                 ),
               ),
-            // 9. Adorable cuddling tuxedo & ginger pair hugging cheek-to-cheek!
-            AnimatedBuilder(
-              animation: widget.ambient,
-              builder: (_, _) {
-                final purr =
-                    1.0 + sin(widget.ambient.value * 2 * pi * 1.1) * 0.022;
-                return Positioned(
-                  left: hasBench
-                      ? imgRect.left + imgRect.width * 0.10
-                      : imgRect.left + imgRect.width * 0.12,
-                  top: hasBench
-                      ? imgRect.top + imgRect.height * 0.635
-                      : imgRect.top + imgRect.height * 0.77,
-                  width: 78,
-                  child: IgnorePointer(
-                    child: Transform.scale(
-                      alignment: Alignment.bottomCenter,
-                      scaleX: 1.0 + (purr - 1.0) * 0.5,
-                      scaleY: purr,
-                      child: Image.asset(
-                        'assets/icons/house_cuddle_pair.png',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            // 10. Ground floor cat admiring the garden on the right side.
+            // 9. Ground floor cat admiring the garden on the right side.
             AnimatedBuilder(
               animation: widget.ambient,
               builder: (_, _) {

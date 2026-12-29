@@ -186,7 +186,8 @@ class AppSettingsController extends ChangeNotifier {
 
   String equippedItemFor(RoomSlot slot) =>
       _equippedRoomItems[slot.name] ??
-      CatHouseCatalog.defaultEquipped[slot.name]!;
+      CatHouseCatalog.defaultEquipped[slot.name] ??
+      '';
 
   /// Returns ALL currently placed toys (multi-equip supported for [RoomSlot.toy]).
   Set<String> get equippedToys {

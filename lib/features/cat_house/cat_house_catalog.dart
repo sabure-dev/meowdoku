@@ -365,7 +365,7 @@ class CatHouseCatalog {
       id: 'garden_bench',
       slot: RoomSlot.garden,
       name: 'Скамейка с пледом',
-      subtitle: 'Место для обнимашек котиков',
+      subtitle: 'Уютная лавочка с подушкой',
       price: 125,
       swatch: Color(0xFFD9B28C),
       previewAsset: 'assets/icons/garden_bench.png',
