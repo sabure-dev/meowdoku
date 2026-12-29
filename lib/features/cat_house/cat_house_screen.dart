@@ -576,8 +576,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   }
 
   void _spawnRareVisitor() {
-    // Only ~28% chance per room visit so rare guests feel truly special!
-    if (_rng.nextDouble() > 0.28) {
+    // Only ~10% chance per room visit so rare guests feel truly special!
+    if (_rng.nextDouble() > 0.10) {
       _activeVisitor = null;
       return;
     }
