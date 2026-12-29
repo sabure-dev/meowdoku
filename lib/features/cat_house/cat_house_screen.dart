@@ -368,7 +368,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/attic_books.png',
       'assets/icons/kitchen_cake.png',
       'assets/icons/kitchen_breadbox.png',
-      'assets/icons/kitchen_kettle.png',
+      'assets/icons/kitchen_toaster.png',
       'assets/icons/kitchen_stool.png',
     ]) {
       precacheImage(AssetImage(bg), context);

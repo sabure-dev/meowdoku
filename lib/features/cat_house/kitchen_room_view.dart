@@ -11,11 +11,10 @@ import 'room_ambient_overlay.dart';
 /// Features:
 /// - Hand-painted watercolor kitchen (`room_kitchen.jpg`) with warm pendant
 ///   lamp glow & smooth night/weather tinting!
-/// - Delicate animated **steam curls** rising from the cream teapot (and
-///   the optional sage-green **Мятный чайник**)!
+/// - Delicate animated **steam curls** rising from the cream teapot!
 /// - Daily **«Заварить чай»** ritual (`+15 🐾` & `+10` cat mood)!
-/// - Buyable, draggable & flippable (`⇄`) watercolor kitchen decor:
-///   `kitchen_cake`, `kitchen_breadbox`, `kitchen_kettle`, `kitchen_stool`!
+/// - Buyable, draggable & flippable (`⇄`) straight-on watercolor kitchen decor:
+///   `kitchen_cake`, `kitchen_breadbox` (croissant plate), `kitchen_toaster`, `kitchen_stool`!
 class KitchenRoomView extends StatefulWidget {
   const KitchenRoomView({
     super.key,
@@ -140,14 +139,9 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
           };
 
     final hasCake = widget.kitchenItems.contains('kitchen_cake');
-    final hasBread = widget.kitchenItems.contains('kitchen_breadbox');
-    final hasKettle = widget.kitchenItems.contains('kitchen_kettle');
+    final hasCroissants = widget.kitchenItems.contains('kitchen_breadbox');
+    final hasToaster = widget.kitchenItems.contains('kitchen_toaster');
     final hasStool = widget.kitchenItems.contains('kitchen_stool');
-
-    final kettlePos =
-        _localDrag['k_kettle'] ??
-        widget.furnitureLayout['k_kettle'] ??
-        const Offset(0.32, 0.56);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -181,7 +175,7 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                       color: weatherTint,
                     ),
                   ),
-                // 2. Soft pendant lamp glow & rising teapot/kettle steam curls!
+                // 2. Soft pendant lamp glow & rising teapot steam curls!
                 IgnorePointer(
                   child: AnimatedBuilder(
                     animation: Listenable.merge(<Listenable>[
@@ -195,12 +189,6 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                         burst: _steamBurst.value,
                         imgRect: imgRect,
                         showNight: widget.showNight,
-                        extraKettleSpout: hasKettle
-                            ? Offset(
-                                kettlePos.dx + 0.04,
-                                kettlePos.dy - 0.09,
-                              )
-                            : null,
                       ),
                     ),
                   ),
@@ -235,14 +223,14 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                       );
                     },
                   ),
-                if (hasBread)
+                if (hasCroissants)
                   _prop(
                     imgRect: imgRect,
                     keyId: 'k_bread',
                     asset: 'assets/icons/kitchen_breadbox.png',
-                    defPos: const Offset(0.63, 0.56),
-                    widthN: 0.18,
-                    aspect: 1.1968,
+                    defPos: const Offset(0.41, 0.556),
+                    widthN: 0.175,
+                    aspect: 1.7888,
                     tintFilter: tintFilter,
                     onTap: () {
                       widget.feedback?.uiPop();
@@ -251,16 +239,21 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                       );
                     },
                   ),
-                if (hasKettle)
+                if (hasToaster)
                   _prop(
                     imgRect: imgRect,
-                    keyId: 'k_kettle',
-                    asset: 'assets/icons/kitchen_kettle.png',
-                    defPos: const Offset(0.32, 0.56),
-                    widthN: 0.145,
-                    aspect: 0.9075,
+                    keyId: 'k_toaster',
+                    asset: 'assets/icons/kitchen_toaster.png',
+                    defPos: const Offset(0.26, 0.556),
+                    widthN: 0.135,
+                    aspect: 0.9827,
                     tintFilter: tintFilter,
-                    onTap: _tapTeapot,
+                    onTap: () {
+                      widget.feedback?.uiPop();
+                      widget.onTapStatus?.call(
+                        'Щёлк! Тосты с маслом готовы 🍞',
+                      );
+                    },
                   ),
                 if (hasStool)
                   _prop(
@@ -448,14 +441,12 @@ class _KitchenAtmospherePainter extends CustomPainter {
     required this.burst,
     required this.imgRect,
     required this.showNight,
-    this.extraKettleSpout,
   });
 
   final double t;
   final double burst;
   final Rect imgRect;
   final bool showNight;
-  final Offset? extraKettleSpout;
 
   void _paintSteam(Canvas canvas, Offset spout) {
     for (var i = 0; i < 3; i++) {
@@ -497,16 +488,6 @@ class _KitchenAtmospherePainter extends CustomPainter {
     );
     _paintSteam(canvas, spout);
 
-    if (extraKettleSpout != null) {
-      _paintSteam(
-        canvas,
-        Offset(
-          imgRect.left + imgRect.width * extraKettleSpout!.dx,
-          imgRect.top + imgRect.height * extraKettleSpout!.dy,
-        ),
-      );
-    }
-
     if (burst > 0.01) {
       final bAlpha = (1.0 - burst).clamp(0.0, 1.0);
       for (var i = 0; i < 7; i++) {
@@ -525,8 +506,5 @@ class _KitchenAtmospherePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _KitchenAtmospherePainter old) =>
-      old.t != t ||
-      old.burst != burst ||
-      old.showNight != showNight ||
-      old.extraKettleSpout != extraKettleSpout;
+      old.t != t || old.burst != burst || old.showNight != showNight;
 }
