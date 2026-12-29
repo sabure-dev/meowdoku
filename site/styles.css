@@ -270,6 +270,126 @@ h1 {
   white-space: pre-line;
 }
 
+.gameplay-card {
+  margin-top: 22px;
+}
+
+.gameplay-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.gameplay-card h2 {
+  margin: 0 0 8px;
+  font-size: 23px;
+  font-weight: 900;
+}
+
+.gameplay-intro {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.rules-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.rule-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: #9e5a16;
+  font-size: 13px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.modes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.mode-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.mini-board-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.mini-board {
+  width: 236px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 8px;
+  border-radius: 20px;
+  background: #f2e6d8;
+  box-shadow: inset 0 2px 6px rgba(78, 54, 44, 0.08);
+}
+
+.cell {
+  aspect-ratio: 1;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: rgba(78, 54, 44, 0.42);
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 2px 0 rgba(78, 54, 44, 0.12);
+}
+
+.cell img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+.c1 { background: #f8d8de; }
+.c2 { background: #d8ebd6; }
+.c3 { background: #fae4c3; }
+.c4 { background: #dce5f7; }
+
+.mini-board-cap {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-align: center;
+  max-width: 236px;
+}
+
 .section {
   margin-top: 38px;
 }
@@ -409,7 +529,8 @@ h1 {
 }
 
 @media (max-width: 900px) {
-  .hero-grid {
+  .hero-grid,
+  .gameplay-grid {
     grid-template-columns: 1fr;
   }
   .rooms-grid {
