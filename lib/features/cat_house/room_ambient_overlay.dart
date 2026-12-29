@@ -374,6 +374,8 @@ void paintWindowWeather(
   required String windowId,
   required bool showNight,
   bool archedTop = false,
+  bool isTwilightWindow = false,
+  List<Rect>? paneClips,
   int count = 18,
 }) {
   if (windowId != 'win_snow' &&
@@ -383,7 +385,13 @@ void paintWindowWeather(
     return;
   }
   canvas.save();
-  if (archedTop) {
+  if (paneClips != null && paneClips.isNotEmpty) {
+    final p = Path();
+    for (final r in paneClips) {
+      p.addRect(r);
+    }
+    canvas.clipPath(p);
+  } else if (archedTop) {
     canvas.clipRRect(
       RRect.fromRectAndCorners(
         glassRect,
@@ -396,24 +404,37 @@ void paintWindowWeather(
   }
 
   if (windowId == 'win_sunset' && !showNight) {
-    final sunPt = Offset(
-      glassRect.center.dx,
-      glassRect.top + glassRect.height * 0.72,
-    );
-    canvas.drawCircle(
-      sunPt,
-      glassRect.width * 0.42,
-      Paint()
-        ..shader = RadialGradient(
-          colors: <Color>[
-            const Color(0xFFFFE599).withValues(alpha: 0.55),
-            const Color(0xFFFF964D).withValues(alpha: 0.22),
-            const Color(0xFFFF964D).withValues(alpha: 0.0),
-          ],
-        ).createShader(
-          Rect.fromCircle(center: sunPt, radius: glassRect.width * 0.42),
-        ),
-    );
+    if (isTwilightWindow) {
+      // Soft dusk horizon gradient for the moonlit Attic skylight (no fake sun over the moon!).
+      canvas.drawRect(
+        glassRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              const Color(0xFF7B5EA7).withValues(alpha: 0.14),
+              const Color(0xFFF29E7E).withValues(alpha: 0.28),
+              const Color(0xFFFFC58A).withValues(alpha: 0.36),
+            ],
+            stops: const <double>[0.0, 0.58, 1.0],
+          ).createShader(glassRect),
+      );
+    } else {
+      // Warm golden sunset horizon glaze (no jarring floating sun circle!).
+      canvas.drawRect(
+        glassRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              const Color(0xFFFFB48A).withValues(alpha: 0.18),
+              const Color(0xFFFFD085).withValues(alpha: 0.34),
+            ],
+          ).createShader(glassRect),
+      );
+    }
   } else {
     for (var i = 0; i < count; i++) {
       final seed = i * 37.3;
@@ -427,16 +448,16 @@ void paintWindowWeather(
       if (windowId == 'win_snow') {
         canvas.drawCircle(
           Offset(x, y),
-          2.1 + (i % 3) * 0.9,
+          1.9 + (i % 3) * 0.8,
           Paint()..color = Colors.white.withValues(alpha: 0.78),
         );
       } else if (windowId == 'win_rain') {
         canvas.drawLine(
           Offset(x, y),
-          Offset(x - 3.5, y + 12),
+          Offset(x - 3.0, y + 10.5),
           Paint()
             ..color = const Color(0xFFD6EAF8).withValues(alpha: 0.58)
-            ..strokeWidth = 1.3
+            ..strokeWidth = 1.25
             ..strokeCap = StrokeCap.round,
         );
       } else if (windowId == 'win_sakura') {
@@ -444,7 +465,7 @@ void paintWindowWeather(
         canvas.translate(x, y);
         canvas.rotate(t * 2 * pi + i);
         canvas.drawOval(
-          Rect.fromCenter(center: Offset.zero, width: 6.5, height: 4.0),
+          Rect.fromCenter(center: Offset.zero, width: 6.0, height: 3.6),
           Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.86),
         );
         canvas.restore();

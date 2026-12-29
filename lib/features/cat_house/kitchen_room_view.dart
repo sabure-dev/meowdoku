@@ -459,18 +459,29 @@ class _KitchenAtmospherePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Synced outside weather strictly inside the 4-pane kitchen window!
+    // Synced outside weather strictly inside the 4 individual glass panes of the kitchen window!
+    final kGlass = Rect.fromLTWH(
+      imgRect.left + imgRect.width * 0.362,
+      imgRect.top + imgRect.height * 0.233,
+      imgRect.width * 0.276,
+      imgRect.height * 0.233,
+    );
+    final midX = kGlass.left + kGlass.width * 0.50;
+    final midY = kGlass.top + kGlass.height * 0.50;
+    final barX = imgRect.width * 0.011;
+    final barY = imgRect.height * 0.008;
     paintWindowWeather(
       canvas,
-      glassRect: Rect.fromLTWH(
-        imgRect.left + imgRect.width * 0.355,
-        imgRect.top + imgRect.height * 0.225,
-        imgRect.width * 0.290,
-        imgRect.height * 0.245,
-      ),
+      glassRect: kGlass,
       t: t,
       windowId: windowId,
       showNight: showNight,
+      paneClips: <Rect>[
+        Rect.fromLTRB(kGlass.left, kGlass.top, midX - barX, midY - barY),
+        Rect.fromLTRB(midX + barX, kGlass.top, kGlass.right, midY - barY),
+        Rect.fromLTRB(kGlass.left, midY + barY, midX - barX, kGlass.bottom),
+        Rect.fromLTRB(midX + barX, midY + barY, kGlass.right, kGlass.bottom),
+      ],
       count: 14,
     );
 

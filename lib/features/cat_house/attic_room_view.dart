@@ -472,19 +472,21 @@ class _AtticAtmospherePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Synced outside weather strictly inside the arched attic skylight!
+    // Synced outside weather strictly inside the pixel-verified arched attic glass!
+    // Uses soft dusk gradient for `win_sunset` so no fake sun covers the crescent moon!
     paintWindowWeather(
       canvas,
       glassRect: Rect.fromLTWH(
-        imgRect.left + imgRect.width * 0.33,
-        imgRect.top + imgRect.height * 0.25,
-        imgRect.width * 0.34,
-        imgRect.height * 0.36,
+        imgRect.left + imgRect.width * 0.343,
+        imgRect.top + imgRect.height * 0.257,
+        imgRect.width * 0.314,
+        imgRect.height * 0.355,
       ),
       t: t,
       windowId: windowId,
       showNight: showNight,
       archedTop: true,
+      isTwilightWindow: true,
       count: 14,
     );
 

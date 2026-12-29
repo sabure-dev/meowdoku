@@ -9,8 +9,8 @@ import 'app_update_downloader_stub.dart'
 class AppVersion {
   const AppVersion._();
 
-  static const String name = '2.7.2';
-  static const int buildNumber = 43;
+  static const String name = '2.7.3';
+  static const int buildNumber = 44;
 }
 
 /// Metadata describing an active remote release from Supabase `app_releases`.
