@@ -10,6 +10,7 @@ import '../../core/pets/animated_pet_head.dart';
 import '../../core/pets/pet_skin.dart';
 import '../game/presentation/widgets/confetti_overlay.dart';
 import '../settings/app_settings_controller.dart';
+import 'attic_room_view.dart';
 import 'cat_accessory_placement.dart';
 import 'cat_house_catalog.dart';
 import 'cat_house_snapshot.dart';
@@ -343,6 +344,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/acc_crown.png',
       'assets/icons/acc_daisy.png',
       'assets/icons/room_garden.jpg',
+      'assets/icons/room_attic.jpg',
+      'assets/icons/postcard_attic.jpg',
+      'assets/icons/postcard_tea.jpg',
+      'assets/icons/postcard_garden.jpg',
+      'assets/icons/postcard_friends.jpg',
       'assets/icons/furn_gift_parcel.png',
       'assets/icons/tree_v2_1.png',
       'assets/icons/tree_v2_2.png',
@@ -1255,17 +1261,37 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       value: 0,
                                       icon: Icon(
                                         Icons.chair_rounded,
-                                        size: 16,
+                                        size: 15,
                                       ),
-                                      label: Text('Гостиная'),
+                                      label: Text(
+                                        'Гостиная',
+                                        maxLines: 1,
+                                        style: TextStyle(fontSize: 12),
+                                      ),
                                     ),
                                     ButtonSegment<int>(
                                       value: 1,
                                       icon: Icon(
                                         Icons.park_rounded,
-                                        size: 16,
+                                        size: 15,
                                       ),
-                                      label: Text('Садик'),
+                                      label: Text(
+                                        'Садик',
+                                        maxLines: 1,
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                    ButtonSegment<int>(
+                                      value: 2,
+                                      icon: Icon(
+                                        Icons.nights_stay_rounded,
+                                        size: 15,
+                                      ),
+                                      label: Text(
+                                        'Чердак',
+                                        maxLines: 1,
+                                        style: TextStyle(fontSize: 12),
+                                      ),
                                     ),
                                   ],
                                   selected: <int>{_roomTab},
@@ -1280,9 +1306,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                               ),
                               if (!widget.isVisiting) ...<Widget>[
                                 const SizedBox(width: 8),
-                                Opacity(
-                                  opacity: 1.0,
-                                  child: IconButton.filledTonal(
+                                IgnorePointer(
+                                  ignoring: _roomTab == 2,
+                                  child: Opacity(
+                                    opacity: _roomTab == 2 ? 0.30 : 1.0,
+                                    child: IconButton.filledTonal(
                                     tooltip: _designMode
                                         ? 'Готово'
                                         : 'Переставить мебель',
@@ -1320,6 +1348,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     ),
                                   ),
                                 ),
+                                ),
                               ],
                             ],
                           ),
@@ -1329,7 +1358,25 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(24),
-                              child: _roomTab == 1
+                              child: _roomTab == 2
+                                  ? AtticRoomView(
+                                      settings: widget.settings,
+                                      ambient: _ambient,
+                                      showNight: _sleepMode || !_nightLampOn,
+                                      catAccessories: <String, String>{
+                                        for (final id in const <String>[
+                                          'cat',
+                                          'ginger_cat',
+                                          'calico',
+                                          'british',
+                                        ])
+                                          id: _curCatAccessory(id),
+                                      },
+                                      feedback: widget.feedback,
+                                      onTapStatus: (msg) =>
+                                          setState(() => _statusToast = msg),
+                                    )
+                                  : _roomTab == 1
                                   ? GardenRoomView(
                                       completedLevels: widget
                                           .settings
