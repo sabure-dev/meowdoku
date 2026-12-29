@@ -47,7 +47,7 @@
               </svg>
               <span id="download-label">Загружаем ссылку…</span>
             </a>
-            <a class="btn-secondary" href="#house">Смотреть комнаты</a>
+            <a class="btn-secondary" href="#how-to-play">Попробовать в браузере</a>
           </div>
 
           <p class="meta-note" id="release-meta">
@@ -119,29 +119,32 @@
           </div>
         </div>
 
-        <div class="mini-board-wrap" aria-hidden="true">
-          <div class="mini-board">
-            <div class="cell c1">×</div>
-            <div class="cell c1"><img src="assets/cat_tuxedo.png" alt="" /></div>
-            <div class="cell c3">×</div>
-            <div class="cell c3">×</div>
-
-            <div class="cell c1">×</div>
-            <div class="cell c4">×</div>
-            <div class="cell c3">×</div>
-            <div class="cell c3"><img src="assets/cat_apricot.png" alt="" /></div>
-
-            <div class="cell c4"><img src="assets/cat_calico.png" alt="" /></div>
-            <div class="cell c4">×</div>
-            <div class="cell c2">×</div>
-            <div class="cell c2">×</div>
-
-            <div class="cell c4">×</div>
-            <div class="cell c4">×</div>
-            <div class="cell c2"><img src="assets/cat_british.png" alt="" /></div>
-            <div class="cell c2">×</div>
+        <div class="demo-wrap">
+          <div class="demo-topbar">
+            <span id="demo-level-title" class="demo-pill">Уровень 1 из 3</span>
+            <span id="demo-cats-count" class="demo-pill demo-cats">0/5</span>
+            <span id="demo-lives" class="demo-lives" aria-label="Жизни">🐟🐟🐟</span>
           </div>
-          <p class="mini-board-cap">Пример решения 4×4: по одному котику в ряду, столбце и цвете</p>
+
+          <div class="demo-board-shell">
+            <div id="demo-board" class="demo-board" role="grid" aria-label="Интерактивное демо Meowdoku 5 на 5"></div>
+            <div id="demo-win-banner" class="demo-win" hidden>
+              <strong id="demo-win-title">Уровень пройден!</strong>
+              <p>В полной версии — 1000+ уровней, 4 комнаты Кото-дома и онлайн-кооп!</p>
+              <button id="demo-next" type="button" class="demo-next-btn">Следующий уровень →</button>
+            </div>
+          </div>
+
+          <div class="demo-toolbar">
+            <div class="demo-toggle" role="group" aria-label="Режим касания">
+              <button id="demo-mode-cross" type="button" class="demo-tool active">×</button>
+              <button id="demo-mode-cat" type="button" class="demo-tool">🐾</button>
+            </div>
+            <button id="demo-undo" type="button" class="demo-tool" title="Отмена">↶</button>
+            <button id="demo-hint" type="button" class="demo-tool" title="Подсказка">💡</button>
+            <button id="demo-reset" type="button" class="demo-tool" title="Заново">↻</button>
+          </div>
+          <p id="demo-status" class="demo-status">Тап = × · двойной тап = котик · свайп рисует ×</p>
         </div>
       </div>
     </section>
@@ -232,5 +235,6 @@
   </footer>
 
   <script src="app.js"></script>
+  <script src="demo.js"></script>
 </body>
 </html>
