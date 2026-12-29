@@ -343,12 +343,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/acc_daisy.png',
       'assets/icons/room_garden.jpg',
       'assets/icons/furn_gift_parcel.png',
-      'assets/icons/tree_pot_petite.png',
-      'assets/icons/tree_pot_front_lip.png',
-      'assets/icons/tree_crown_1.png',
-      'assets/icons/tree_crown_2.png',
-      'assets/icons/tree_crown_3.png',
-      'assets/icons/tree_crown_4.png',
+      'assets/icons/tree_v2_1.png',
+      'assets/icons/tree_v2_2.png',
+      'assets/icons/tree_v2_3.png',
+      'assets/icons/tree_v2_4.png',
+      'assets/icons/tree_v2_5.png',
+      'assets/icons/tree_v2_6.png',
+      'assets/icons/tree_v2_7.png',
+      'assets/icons/tree_v2_8.png',
       'assets/icons/garden_watering_can.png',
       'assets/icons/garden_bench.png',
     ]) {
@@ -1402,67 +1404,99 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         Size(w, h),
                                       );
 
-                                  return GestureDetector(
-                                    onTapUp: _laserMode
-                                        ? null
-                                        : (d) =>
-                                              _handleRoomTapUp(d.localPosition),
-                                    onPanStart: _laserMode
-                                        ? (d) => _updateLaser(d.localPosition)
-                                        : null,
-                                    onPanUpdate: _laserMode
-                                        ? (d) => _updateLaser(d.localPosition)
-                                        : null,
-                                    onPanEnd: _laserMode
-                                        ? (_) => setState(() {
-                                            _laserPos = null;
-                                            for (final p in _pets) {
-                                              if (p.bubble == '✨') {
-                                                p.bubble = '♥';
-                                              }
-                                            }
-                                            widget.settings.boostPetMood(6);
-                                          })
-                                        : null,
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: <Widget>[
-                                        // 1. Hand-painted watercolor room with smooth crossfade across all seasons & night!
-                                        AnimatedSwitcher(
-                                          duration: const Duration(
-                                            milliseconds: 480,
-                                          ),
-                                          child: SizedBox.expand(
-                                            key: ValueKey<String>(
-                                              activeRoomAsset,
-                                            ),
-                                            child: Image.asset(
-                                              activeRoomAsset,
-                                              fit: BoxFit.cover,
-                                              gaplessPlayback: true,
-                                            ),
-                                          ),
-                                        ),
-                                        // 2. Live rugs, fairy lights, fireplace glow, mouse & yarn!
-                                        if (rugId == 'rug_pink' ||
-                                            rugId == 'rug_meadow' ||
-                                            rugId == 'rug_patchwork' ||
-                                            rugId == 'rug_tartan')
-                                          Positioned(
-                                            left: imgRect.left +
-                                                imgRect.width * 0.036,
-                                            top: imgRect.top +
-                                                imgRect.height * 0.728,
-                                            width: imgRect.width * 0.928,
-                                            height: imgRect.height * 0.186,
-                                            child: IgnorePointer(
-                                              child: Image.asset(
-                                                'assets/icons/$rugId.png',
-                                                fit: BoxFit.fill,
-                                                gaplessPlayback: true,
+                                  return TweenAnimationBuilder<Color?>(
+                                    tween: ColorTween(
+                                      end: showNightRoom
+                                          ? const Color(0xFFB4BBD8)
+                                          : Colors.white,
+                                    ),
+                                    duration: const Duration(milliseconds: 420),
+                                    builder: (context, nightTint, _) {
+                                      final tintColor =
+                                          nightTint ?? Colors.white;
+                                      final spriteTintFilter = ColorFilter.mode(
+                                        tintColor,
+                                        BlendMode.modulate,
+                                      );
+                                      // Fireplace stays slightly warmer so the hearth fire glows!
+                                      final fireTintColor = Color.lerp(
+                                        Colors.white,
+                                        const Color(0xFFD9CBC9),
+                                        showNightRoom ? 1.0 : 0.0,
+                                      )!;
+                                      final fireplaceTintFilter =
+                                          ColorFilter.mode(
+                                            fireTintColor,
+                                            BlendMode.modulate,
+                                          );
+                                      return GestureDetector(
+                                        onTapUp: _laserMode
+                                            ? null
+                                            : (d) => _handleRoomTapUp(
+                                                d.localPosition,
+                                              ),
+                                        onPanStart: _laserMode
+                                            ? (d) =>
+                                                  _updateLaser(d.localPosition)
+                                            : null,
+                                        onPanUpdate: _laserMode
+                                            ? (d) =>
+                                                  _updateLaser(d.localPosition)
+                                            : null,
+                                        onPanEnd: _laserMode
+                                            ? (_) => setState(() {
+                                                _laserPos = null;
+                                                for (final p in _pets) {
+                                                  if (p.bubble == '✨') {
+                                                    p.bubble = '♥';
+                                                  }
+                                                }
+                                                widget.settings.boostPetMood(6);
+                                              })
+                                            : null,
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: <Widget>[
+                                            // 1. Hand-painted watercolor room with smooth crossfade across all seasons & night!
+                                            AnimatedSwitcher(
+                                              duration: const Duration(
+                                                milliseconds: 480,
+                                              ),
+                                              child: SizedBox.expand(
+                                                key: ValueKey<String>(
+                                                  activeRoomAsset,
+                                                ),
+                                                child: Image.asset(
+                                                  activeRoomAsset,
+                                                  fit: BoxFit.cover,
+                                                  gaplessPlayback: true,
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                            // 2. Live rugs, fairy lights, fireplace glow, mouse & yarn!
+                                            if (rugId == 'rug_pink' ||
+                                                rugId == 'rug_meadow' ||
+                                                rugId == 'rug_patchwork' ||
+                                                rugId == 'rug_tartan')
+                                              Positioned(
+                                                left: imgRect.left +
+                                                    imgRect.width * 0.036,
+                                                top: imgRect.top +
+                                                    imgRect.height * 0.728,
+                                                width: imgRect.width * 0.928,
+                                                height: imgRect.height * 0.186,
+                                                child: IgnorePointer(
+                                                  child: ColorFiltered(
+                                                    colorFilter:
+                                                        spriteTintFilter,
+                                                    child: Image.asset(
+                                                      'assets/icons/$rugId.png',
+                                                      fit: BoxFit.fill,
+                                                      gaplessPlayback: true,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
                                         AnimatedBuilder(
                                           animation: _ambient,
                                           builder: (_, _) {
@@ -1498,6 +1532,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             widthN: 0.285,
                                             aspect: 360 / 230,
                                             shadow: false,
+                                            tintFilter: spriteTintFilter,
                                           ),
                                         if (activeToys.contains('toy_tower'))
                                           _groundedFurniture(
@@ -1508,6 +1543,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             bottomN: 0.718,
                                             widthN: 0.215,
                                             aspect: 232 / 360,
+                                            tintFilter: spriteTintFilter,
                                           ),
                                         if (activeToys.contains('toy_aquarium'))
                                           _groundedFurniture(
@@ -1520,6 +1556,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             bottomN: 0.706,
                                             widthN: 0.198,
                                             aspect: 309 / 360,
+                                            tintFilter: spriteTintFilter,
                                           ),
                                         if (activePlants.contains('plant_fireplace'))
                                           _groundedFurniture(
@@ -1530,6 +1567,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             bottomN: 0.706,
                                             widthN: 0.205,
                                             aspect: 290 / 360,
+                                            tintFilter: fireplaceTintFilter,
                                           ),
                                         if (activePlants.contains('plant_cactus'))
                                           _groundedFurniture(
@@ -1540,6 +1578,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             bottomN: 0.716,
                                             widthN: 0.072,
                                             aspect: 171 / 280,
+                                            tintFilter: spriteTintFilter,
                                           ),
                                         _groundedFurniture(
                                           imgRect: imgRect,
@@ -1571,6 +1610,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             'bed_royal' => 360 / 237,
                                             _ => 360 / 268,
                                           },
+                                          tintFilter: spriteTintFilter,
                                         ),
                                         _groundedFurniture(
                                           imgRect: imgRect,
@@ -1592,6 +1632,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             'bowl_sakura' => 317 / 215,
                                             _ => 360 / 150,
                                           },
+                                          tintFilter: spriteTintFilter,
                                         ),
                                         if (activePlants.contains('plant_monstera'))
                                           _groundedFurniture(
@@ -1602,6 +1643,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                             bottomN: 0.905,
                                             widthN: 0.165,
                                             aspect: 324 / 360,
+                                            tintFilter: spriteTintFilter,
                                           ),
                                         if (_callMarker != null)
                                           Positioned(
@@ -1669,10 +1711,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                               child: Stack(
                                                 clipBehavior: Clip.none,
                                                 children: <Widget>[
-                                                  Image.asset(
-                                                    'assets/icons/furn_gift_parcel.png',
-                                                    width: 64,
-                                                    fit: BoxFit.contain,
+                                                  ColorFiltered(
+                                                    colorFilter:
+                                                        spriteTintFilter,
+                                                    child: Image.asset(
+                                                      'assets/icons/furn_gift_parcel.png',
+                                                      width: 64,
+                                                      fit: BoxFit.contain,
+                                                    ),
                                                   ),
                                                   Positioned(
                                                     right: -4,
@@ -1726,10 +1772,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                 clipBehavior: Clip.none,
                                                 alignment: Alignment.topCenter,
                                                 children: <Widget>[
-                                                  Image.asset(
-                                                    _activeVisitor!.asset,
-                                                    width: 74,
-                                                    fit: BoxFit.contain,
+                                                  ColorFiltered(
+                                                    colorFilter:
+                                                        spriteTintFilter,
+                                                    child: Image.asset(
+                                                      _activeVisitor!.asset,
+                                                      width: 74,
+                                                      fit: BoxFit.contain,
+                                                    ),
                                                   ),
                                                   if (!_visitorGreeted)
                                                     Positioned(
@@ -1818,7 +1868,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         // primitive bodies!).
                                         for (final p in List<_RoamingPet>.of(_pets)
                                           ..sort((a, b) => a.y.compareTo(b.y)))
-                                          _buildRoomPet(p, w, h),
+                                          _buildRoomPet(
+                                            p,
+                                            w,
+                                            h,
+                                            tintFilter: spriteTintFilter,
+                                          ),
                                         // Foreground butterfly & interactive furniture bursts!
                                         if (activeToys.contains('toy_butterfly') ||
                                             _fxParticles.isNotEmpty)
@@ -1849,6 +1904,8 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           ),
                                       ],
                                     ),
+                                  );
+                                    },
                                   );
                                 },
                               ),
@@ -2107,6 +2164,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     required double aspect,
     String? layoutKey,
     bool shadow = true,
+    ColorFilter? tintFilter,
   }) {
     final savedLayout = widget.isVisiting
         ? (_visitSnapshot?.furnitureOffsets ?? const <String, Offset>{})
@@ -2156,13 +2214,24 @@ class _CatHouseScreenState extends State<CatHouseScreen>
               : const BoxDecoration(),
           child: Transform.flip(
             flipX: flipped,
-            child: Image.asset(
-              asset,
-              width: fw,
-              height: fh,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-            ),
+            child: tintFilter != null
+                ? ColorFiltered(
+                    colorFilter: tintFilter,
+                    child: Image.asset(
+                      asset,
+                      width: fw,
+                      height: fh,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                    ),
+                  )
+                : Image.asset(
+                    asset,
+                    width: fw,
+                    height: fh,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                  ),
           ),
         ),
         if (draggable)
@@ -2249,7 +2318,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     return (cx: pt.dx, cy: pt.dy, widthFrac: w, aspect: asp);
   }
 
-  Widget _buildRoomPet(_RoamingPet p, double w, double h) {
+  Widget _buildRoomPet(
+    _RoamingPet p,
+    double w,
+    double h, {
+    ColorFilter? tintFilter,
+  }) {
     final spriteSet = _HouseCatSpriteSet.forSkinId(p.skin.id);
     final chasingLaser = _laserMode && _laserPos != null;
     final boxW = spriteSet != null ? 104.0 : 68.0;
@@ -2441,7 +2515,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                           alignment: Alignment.bottomCenter,
                           scaleX: scaleX,
                           scaleY: scaleY,
-                          child: withAcc,
+                          child: tintFilter != null
+                              ? ColorFiltered(
+                                  colorFilter: tintFilter,
+                                  child: withAcc,
+                                )
+                              : withAcc,
                         ),
                       ),
                     ),

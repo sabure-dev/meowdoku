@@ -7,15 +7,15 @@ import 'cat_house_snapshot.dart';
 import 'room_ambient_overlay.dart';
 
 /// Second room inside the **Кото-дом**: the sunlit **Оранжерея / Садик** with:
-/// - ONE **fixed petite low ceramic planter** (`tree_pot_petite.png` + 3D front lip)
-///   whose size NEVER shifts across all 8 stages!
-/// - Pure pot-less tree crowns (`tree_crown_1..4.png`) growing **strictly
-///   monotonically** from tiny sprout to huge grand cat-tree!
-/// - Cozy hand-drawn **oak wooden branch perches** where cats comfortably rest
-///   and sway naturally right along with the tree!
+/// - **8 distinct hand-painted watercolor tree stages** (`tree_v2_1..8.png`)
+///   calibrated so every single cream ceramic dish renders at the **exact same
+///   pixel width, horizontal center, and floor baseline** across all 8 stages!
+/// - Cats seated directly on the **real painted wooden perch platforms**
+///   (Stages 6, 7, 8) and swaying naturally right along with the tree!
+/// - Soft pulsing golden glow on the **hanging tree lanterns** (Stages 7–8)!
+/// - Cozy **night-mode moonlight tint** affecting the tree, furniture, and cats!
 /// - Full **seasonal weather atmosphere** synced with the Living Room window!
-/// - Real watercolor **Садик** shop items (birdhouse, watering can, bench, lights)
-///   and our adorable **cuddling cat pair** (`house_cuddle_pair.png`)!
+/// - Draggable & flippable **Садик** shop items (watering can, bench, lights)!
 class GardenRoomView extends StatefulWidget {
   const GardenRoomView({
     super.key,
@@ -74,24 +74,69 @@ class _GardenRoomViewState extends State<GardenRoomView>
   ];
   static const List<int> _stageThresholds = <int>[0, 3, 7, 12, 18, 26, 36, 50];
 
-  // Strictly monotonic width progression using pure pot-less crowns!
-  static const List<int> _crownForStage = <int>[1, 1, 2, 2, 3, 3, 4, 4];
-  static const List<double> _crownWidthN = <double>[
-    0.13,
-    0.20,
-    0.30,
-    0.39,
-    0.50,
-    0.61,
-    0.74,
-    0.88,
+  static const Color _nightSpriteTint = Color(0xFFB4BBD8);
+
+  // Pixel-measured calibration for assets/icons/tree_v2_1..8.png so EVERY
+  // cream ceramic dish renders at the EXACT same width, center & baseline!
+  static const List<
+    ({
+      double aspect,
+      double dishWFrac,
+      double dishCxFrac,
+      double dishBottomFrac,
+    })
+  >
+  _treeMeta = <
+    ({
+      double aspect,
+      double dishWFrac,
+      double dishCxFrac,
+      double dishBottomFrac,
+    })
+  >[
+    (aspect: 2.1729, dishWFrac: 0.9550, dishCxFrac: 0.4983, dishBottomFrac: 0.9624),
+    (aspect: 1.3196, dishWFrac: 0.9550, dishCxFrac: 0.4983, dishBottomFrac: 0.9772),
+    (aspect: 0.8838, dishWFrac: 0.9550, dishCxFrac: 0.4983, dishBottomFrac: 0.9847),
+    (aspect: 0.7066, dishWFrac: 0.9550, dishCxFrac: 0.4983, dishBottomFrac: 0.9853),
+    (aspect: 1.2278, dishWFrac: 0.5975, dishCxFrac: 0.5189, dishBottomFrac: 0.9961),
+    (aspect: 1.0201, dishWFrac: 0.4581, dishCxFrac: 0.4803, dishBottomFrac: 0.9975),
+    (aspect: 0.9813, dishWFrac: 0.4576, dishCxFrac: 0.5064, dishBottomFrac: 0.9896),
+    (aspect: 0.9413, dishWFrac: 0.4216, dishCxFrac: 0.5189, dishBottomFrac: 0.9911),
   ];
-  static const List<double> _crownAspects = <double>[
-    87 / 65,
-    187 / 205,
-    292 / 263,
-    411 / 297,
-  ];
+
+  // Pixel-measured wooden oak perch top surfaces (normalized to tree_v2_N.png).
+  static const Map<
+    int,
+    List<({double cx, double topY, double widthFrac, String asset, double catScale})>
+  >
+  _perchCats = <
+    int,
+    List<({double cx, double topY, double widthFrac, String asset, double catScale})>
+  >{
+    5: <({double cx, double topY, double widthFrac, String asset, double catScale})>[
+      (cx: 0.2315, topY: 0.4749, widthFrac: 0.4261, asset: 'assets/icons/house_calico_sleep.png', catScale: 0.94),
+    ],
+    6: <({double cx, double topY, double widthFrac, String asset, double catScale})>[
+      (cx: 0.2617, topY: 0.3784, widthFrac: 0.3475, asset: 'assets/icons/house_calico_sleep.png', catScale: 0.94),
+      (cx: 0.7532, topY: 0.4802, widthFrac: 0.3644, asset: 'assets/icons/house_tuxedo_sit.png', catScale: 0.78),
+    ],
+    7: <({double cx, double topY, double widthFrac, String asset, double catScale})>[
+      (cx: 0.2788, topY: 0.4947, widthFrac: 0.3100, asset: 'assets/icons/house_calico_sleep.png', catScale: 0.94),
+      (cx: 0.7798, topY: 0.5872, widthFrac: 0.2949, asset: 'assets/icons/house_tuxedo_sit.png', catScale: 0.78),
+      (cx: 0.5463, topY: 0.2135, widthFrac: 0.3195, asset: 'assets/icons/house_apricot_sleep.png', catScale: 0.94),
+    ],
+  };
+
+  // Pixel-measured hanging lantern glass centers (normalized to tree_v2_N.png).
+  static const Map<int, List<Offset>> _lanternAnchors = <int, List<Offset>>{
+    6: <Offset>[Offset(0.2365, 0.5522)],
+    7: <Offset>[
+      Offset(0.2298, 0.6479),
+      Offset(0.6069, 0.3783),
+      Offset(0.8458, 0.4816),
+      Offset(0.8136, 0.7517),
+    ],
+  };
 
   final Map<String, Offset> _localDrag = <String, Offset>{};
 
@@ -103,6 +148,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
     required double defBottomN,
     required double widthN,
     required double aspect,
+    ColorFilter? tintFilter,
   }) {
     final pos = _localDrag[layoutKey] ??
         widget.furnitureLayout[layoutKey] ??
@@ -112,10 +158,13 @@ class _GardenRoomViewState extends State<GardenRoomView>
     final fh = fw / aspect;
     final left = imgRect.left + imgRect.width * pos.dx;
     final top = imgRect.top + imgRect.height * pos.dy - fh;
-    final img = Transform.flip(
+    Widget img = Transform.flip(
       flipX: flipped,
       child: Image.asset(asset, width: fw, height: fh, fit: BoxFit.contain),
     );
+    if (tintFilter != null) {
+      img = ColorFiltered(colorFilter: tintFilter, child: img);
+    }
     if (!widget.designMode) {
       return Positioned(
         left: left,
@@ -188,33 +237,30 @@ class _GardenRoomViewState extends State<GardenRoomView>
         .clamp(0, 7);
     final stage = _previewStage ?? realStage;
     final isPreviewing = _previewStage != null;
-    final crownIdx = _crownForStage[stage];
+    final meta = _treeMeta[stage];
     final (curMin, nextTarget) = catTreeProgressBounds(widget.completedLevels);
     final progress = nextTarget == null
         ? 1.0
         : ((widget.completedLevels - curMin) / max(1, nextTarget - curMin))
               .clamp(0.0, 1.0);
-    final crownAsset = 'assets/icons/tree_crown_$crownIdx.png';
+    final treeAsset = 'assets/icons/tree_v2_${stage + 1}.png';
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
         final imgRect = RoomAmbientOverlayPainter.coverRect(size);
 
-        // 100% FIXED petite ceramic bowl across ALL 8 stages!
-        final potW = imgRect.width * 0.25;
-        final potH = potW * (73 / 166);
-        final potLeft = imgRect.left + (imgRect.width - potW) * 0.5;
-        final potBottom = imgRect.top + imgRect.height * 0.845;
-        final potTop = potBottom - potH;
-
-        // Pure crown grows strictly larger every stage out of the soil center!
-        final crownW = imgRect.width * _crownWidthN[stage];
-        final crownH = crownW / _crownAspects[crownIdx - 1];
-        final crownLeft = imgRect.left + (imgRect.width - crownW) * 0.5;
-        // Bottom edge of trunk sits INSIDE the pot soil rim!
-        final crownBottom = potTop + potH * 0.42;
-        final crownTop = crownBottom - crownH;
+        // 100% IDENTICAL ceramic dish width, center & baseline across ALL 8 stages!
+        final potTargetW = imgRect.width * 0.275;
+        final potBaselineY = imgRect.top + imgRect.height * 0.865;
+        final potCenterX = imgRect.left + imgRect.width * 0.50;
+        final treeW = potTargetW / meta.dishWFrac;
+        final treeH = treeW / meta.aspect;
+        final treeLeft = potCenterX - meta.dishCxFrac * treeW;
+        final treeTop = potBaselineY - meta.dishBottomFrac * treeH;
+        final potLeft = potCenterX - potTargetW * 0.5;
+        final perches = _perchCats[stage] ?? const [];
+        final lanterns = _lanternAnchors[stage] ?? const [];
 
         final hasBench = widget.gardenItems.contains('garden_bench');
         final hasCan = widget.gardenItems.contains('garden_watering_can');
@@ -230,393 +276,398 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 _ => Colors.transparent,
               };
 
-        return Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            // 1. Conservatory background with smooth weather/night grading.
-            Image.asset(
-              'assets/icons/room_garden.jpg',
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-            ),
-            if (weatherTint != Colors.transparent)
-              IgnorePointer(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 480),
-                  color: weatherTint,
+        return TweenAnimationBuilder<Color?>(
+          tween: ColorTween(
+            end: widget.showNight ? _nightSpriteTint : Colors.white,
+          ),
+          duration: const Duration(milliseconds: 420),
+          builder: (context, spriteTint, _) {
+            final tintFilter = ColorFilter.mode(
+              spriteTint ?? Colors.white,
+              BlendMode.modulate,
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                // 1. Conservatory background with smooth weather/night grading.
+                Image.asset(
+                  'assets/icons/room_garden.jpg',
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
                 ),
-              ),
-            // 2. Subtle weather particles strictly inside the upper arched glass!
-            if (widget.windowId == 'win_snow' ||
-                widget.windowId == 'win_rain' ||
-                widget.windowId == 'win_sakura' ||
-                hasLights ||
-                widget.showNight)
-              IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: widget.ambient,
-                  builder: (_, _) => CustomPaint(
-                    size: size,
-                    painter: _GardenAtmospherePainter(
-                      t: widget.ambient.value,
-                      imgRect: imgRect,
-                      windowId: widget.windowId,
-                      showNight: widget.showNight,
-                      showLights: hasLights,
+                if (weatherTint != Colors.transparent)
+                  IgnorePointer(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 480),
+                      color: weatherTint,
+                    ),
+                  ),
+                // 2. Subtle weather particles strictly inside the upper arched glass!
+                if (widget.windowId == 'win_snow' ||
+                    widget.windowId == 'win_rain' ||
+                    widget.windowId == 'win_sakura' ||
+                    hasLights ||
+                    widget.showNight)
+                  IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: widget.ambient,
+                      builder: (_, _) => CustomPaint(
+                        size: size,
+                        painter: _GardenAtmospherePainter(
+                          t: widget.ambient.value,
+                          imgRect: imgRect,
+                          windowId: widget.windowId,
+                          showNight: widget.showNight,
+                          showLights: hasLights,
+                        ),
+                      ),
+                    ),
+                  ),
+                // 3. Soft oval shadow beneath the ceramic dish (identical width!).
+                Positioned(
+                  left: potLeft + potTargetW * 0.08,
+                  top: potBaselineY - 9,
+                  width: potTargetW * 0.84,
+                  height: 15,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4E362C).withValues(alpha: 0.24),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            // 3. Soft oval shadow beneath the FIXED petite planter pot.
-            Positioned(
-              left: potLeft + potW * 0.08,
-              top: potBottom - 9,
-              width: potW * 0.84,
-              height: 15,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4E362C).withValues(alpha: 0.24),
-                    borderRadius: BorderRadius.circular(999),
+                // 4. Optional draggable & flippable garden bench (night-tinted!).
+                if (hasBench)
+                  _gardenItem(
+                    imgRect: imgRect,
+                    layoutKey: 'g_bench',
+                    asset: 'assets/icons/garden_bench.png',
+                    defLeftN: 0.04,
+                    defBottomN: 0.80,
+                    widthN: 0.34,
+                    aspect: 320 / 273,
+                    tintFilter: tintFilter,
+                  ),
+                // 5. Swaying storybook cat-tree + cats seated on real wooden perches!
+                Positioned(
+                  left: treeLeft,
+                  top: treeTop,
+                  width: treeW,
+                  height: treeH,
+                  child: GestureDetector(
+                    onTap: _rustleTree,
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge(<Listenable>[
+                        _sway,
+                        widget.ambient,
+                      ]),
+                      builder: (_, _) {
+                        final v = _sway.value;
+                        final angle = sin(v * pi * 4) * 0.022 * (1 - v);
+                        final bob = sin(widget.ambient.value * 2 * pi) * 0.9;
+                        return Transform.rotate(
+                          alignment: Alignment(
+                            meta.dishCxFrac * 2 - 1,
+                            meta.dishBottomFrac * 2 - 1,
+                          ),
+                          angle: angle,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: <Widget>[
+                              // Night-tinted tree + seated cats.
+                              ColorFiltered(
+                                colorFilter: tintFilter,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: <Widget>[
+                                    Image.asset(
+                                      treeAsset,
+                                      width: treeW,
+                                      height: treeH,
+                                      fit: BoxFit.fill,
+                                      gaplessPlayback: true,
+                                    ),
+                                    for (var i = 0; i < perches.length; i++)
+                                      Builder(
+                                        builder: (_) {
+                                          final p = perches[i];
+                                          final catW =
+                                              treeW * p.widthFrac * p.catScale;
+                                          final catH = catW; // 320x320 aspect 1
+                                          final catLeft =
+                                              p.cx * treeW - catW * 0.5;
+                                          // 0.9531 = exact painted bottom of cat sprites.
+                                          final catTop =
+                                              p.topY * treeH +
+                                              2.0 -
+                                              0.9531 * catH +
+                                              catH * 0.015 +
+                                              bob * (i.isEven ? 0.3 : -0.25);
+                                          return Positioned(
+                                            left: catLeft,
+                                            top: catTop,
+                                            width: catW,
+                                            height: catH,
+                                            child: IgnorePointer(
+                                              child: Image.asset(
+                                                p.asset,
+                                                fit: BoxFit.contain,
+                                                gaplessPlayback: true,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              // Warm glowing haloes over hanging lanterns (un-tinted!).
+                              if (lanterns.isNotEmpty)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _LanternGlowPainter(
+                                        t: widget.ambient.value,
+                                        anchors: lanterns,
+                                        showNight: widget.showNight,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-            ),
-            // 4. Optional draggable & flippable garden bench!
-            if (hasBench)
-              _gardenItem(
-                imgRect: imgRect,
-                layoutKey: 'g_bench',
-                asset: 'assets/icons/garden_bench.png',
-                defLeftN: 0.04,
-                defBottomN: 0.80,
-                widthN: 0.34,
-                aspect: 320 / 273,
-              ),
-            // 5. Back half of the FIXED petite pot (soil visible behind trunk).
-            Positioned(
-              left: potLeft,
-              top: potTop,
-              width: potW,
-              height: potH,
-              child: IgnorePointer(
-                child: Image.asset(
-                  'assets/icons/tree_pot_petite.png',
-                  fit: BoxFit.fill,
-                  gaplessPlayback: true,
-                ),
-              ),
-            ),
-            // 6. Swaying tree crown + wooden perch shelves + seated cats!
-            Positioned(
-              left: crownLeft,
-              top: crownTop,
-              width: crownW,
-              height: crownH,
-              child: GestureDetector(
-                onTap: _rustleTree,
-                child: AnimatedBuilder(
-                  animation: Listenable.merge(<Listenable>[
-                    _sway,
-                    widget.ambient,
-                  ]),
+                // 6. Optional draggable & flippable mint watering can (night-tinted!).
+                if (hasCan)
+                  _gardenItem(
+                    imgRect: imgRect,
+                    layoutKey: 'g_can',
+                    asset: 'assets/icons/garden_watering_can.png',
+                    defLeftN: 0.64,
+                    defBottomN: 0.835,
+                    widthN: 0.15,
+                    aspect: 240 / 215,
+                    tintFilter: tintFilter,
+                  ),
+                if (widget.designMode && widget.onResetLayout != null)
+                  Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: FilledButton.tonalIcon(
+                      onPressed: widget.onResetLayout,
+                      icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                      label: const Text('Сброс'),
+                    ),
+                  ),
+                // 7. Ground floor cat admiring the garden (night-tinted!).
+                AnimatedBuilder(
+                  animation: widget.ambient,
                   builder: (_, _) {
-                    final v = _sway.value;
-                    final angle = sin(v * pi * 4) * 0.025 * (1 - v);
-                    final bob = sin(widget.ambient.value * 2 * pi) * 1.2;
-                    return Transform.rotate(
-                      alignment: Alignment.bottomCenter,
-                      angle: angle,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: <Widget>[
-                          Image.asset(
-                            crownAsset,
-                            width: crownW,
-                            height: crownH,
-                            fit: BoxFit.contain,
-                            gaplessPlayback: true,
+                    final breath =
+                        1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.022;
+                    return Positioned(
+                      left: imgRect.left + imgRect.width * 0.72,
+                      top: imgRect.top + imgRect.height * 0.76,
+                      width: 68,
+                      child: IgnorePointer(
+                        child: ColorFiltered(
+                          colorFilter: tintFilter,
+                          child: Transform.scale(
+                            alignment: Alignment.bottomCenter,
+                            scaleY: breath,
+                            child: Image.asset(
+                              'assets/icons/house_british_sit.png',
+                              fit: BoxFit.contain,
+                            ),
                           ),
-                          // Cozy wooden plank perch on left branch (Stage 6+)!
-                          if (stage >= 5)
-                            Positioned(
-                              left: crownW * (crownIdx == 4 ? 0.08 : 0.06),
-                              top: crownH * (crownIdx == 4 ? 0.56 : 0.52),
-                              child: _BranchPerchWithCat(
-                                width: crownW * 0.27,
-                                catAsset: 'assets/icons/house_calico_sleep.png',
-                                bob: bob,
-                              ),
-                            ),
-                          // Cozy wooden plank perch on right branch (Stage 7+)!
-                          if (stage >= 6)
-                            Positioned(
-                              left: crownW * 0.66,
-                              top: crownH * 0.49,
-                              child: _BranchPerchWithCat(
-                                width: crownW * 0.26,
-                                catAsset: 'assets/icons/house_tuxedo_sit.png',
-                                bob: -bob * 0.6,
-                              ),
-                            ),
-                          // Cozy upper crown perch (Stage 8 — Great Cat-Tree!)
-                          if (stage >= 7)
-                            Positioned(
-                              left: crownW * 0.36,
-                              top: crownH * 0.14,
-                              child: _BranchPerchWithCat(
-                                width: crownW * 0.28,
-                                catAsset: 'assets/icons/house_apricot_sleep.png',
-                                bob: bob * 0.4,
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     );
                   },
                 ),
-              ),
-            ),
-            // 7. Front curved lip of FIXED petite pot (true 3D depth over trunk base!).
-            Positioned(
-              left: potLeft,
-              top: potTop,
-              width: potW,
-              height: potH,
-              child: IgnorePointer(
-                child: Image.asset(
-                  'assets/icons/tree_pot_front_lip.png',
-                  fit: BoxFit.fill,
-                  gaplessPlayback: true,
-                ),
-              ),
-            ),
-            // 8. Optional draggable & flippable mint watering can!
-            if (hasCan)
-              _gardenItem(
-                imgRect: imgRect,
-                layoutKey: 'g_can',
-                asset: 'assets/icons/garden_watering_can.png',
-                defLeftN: 0.64,
-                defBottomN: 0.835,
-                widthN: 0.15,
-                aspect: 240 / 215,
-              ),
-            if (widget.designMode && widget.onResetLayout != null)
-              Positioned(
-                right: 12,
-                bottom: 12,
-                child: FilledButton.tonalIcon(
-                  onPressed: widget.onResetLayout,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                  label: const Text('Сброс'),
-                ),
-              ),
-            // 9. Ground floor cat admiring the garden on the right side.
-            AnimatedBuilder(
-              animation: widget.ambient,
-              builder: (_, _) {
-                final breath =
-                    1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.022;
-                return Positioned(
-                  left: imgRect.left + imgRect.width * 0.72,
-                  top: imgRect.top + imgRect.height * 0.76,
-                  width: 68,
-                  child: IgnorePointer(
-                    child: Transform.scale(
-                      alignment: Alignment.bottomCenter,
-                      scaleY: breath,
-                      child: Image.asset(
-                        'assets/icons/house_british_sit.png',
-                        fit: BoxFit.contain,
-                      ),
+                // 8. Compact growth stage pill at top with subtle stage preview toggle!
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  top: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                  ),
-                );
-              },
-            ),
-            // 11. Compact growth stage pill at top with subtle stage preview toggle!
-            Positioned(
-              left: 14,
-              right: 14,
-              top: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.90),
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.07),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        const Icon(
-                          Icons.park_rounded,
-                          size: 16,
-                          color: Color(0xFF40916C),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.07),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${_stageNames[stage]} (${stage + 1}/8)',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF4E362C),
-                            ),
-                          ),
-                        ),
-                        if (isPreviewing) ...<Widget>[
-                          InkWell(
-                            onTap: () => setState(
-                              () => _previewStage = (stage - 1).clamp(0, 7),
-                            ),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 4),
-                              child: Icon(Icons.chevron_left_rounded, size: 20),
-                            ),
-                          ),
-                          InkWell(
-                            onTap: () => setState(
-                              () => _previewStage = (stage + 1).clamp(0, 7),
-                            ),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 4),
-                              child: Icon(Icons.chevron_right_rounded, size: 20),
-                            ),
-                          ),
-                        ] else
-                          Text(
-                            widget.visitTreeStage != null
-                                ? 'Садик друга'
-                                : (nextTarget == null
-                                      ? 'Макс! 3 котика'
-                                      : '${widget.completedLevels}/$nextTarget ур.'),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF6B5347),
-                            ),
-                          ),
-                        if (widget.visitTreeStage == null) ...<Widget>[
-                          const SizedBox(width: 4),
-                          InkWell(
-                            onTap: () => setState(
-                              () => _previewStage = isPreviewing
-                                  ? null
-                                  : realStage,
-                            ),
-                            child: Icon(
-                              isPreviewing
-                                  ? Icons.close_rounded
-                                  : Icons.visibility_rounded,
-                              size: 17,
-                              color: isPreviewing
-                                  ? const Color(0xFFD85B7B)
-                                  : const Color(0xFF6B5347),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    if (isPreviewing)
-                      Text(
-                        'Превью • открывается на ${_stageThresholds[stage]} ур.',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFB36E18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            const Icon(
+                              Icons.park_rounded,
+                              size: 16,
+                              color: Color(0xFF40916C),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${_stageNames[stage]} (${stage + 1}/8)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF4E362C),
+                                ),
+                              ),
+                            ),
+                            if (isPreviewing) ...<Widget>[
+                              InkWell(
+                                onTap: () => setState(
+                                  () => _previewStage = (stage - 1).clamp(0, 7),
+                                ),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4),
+                                  child: Icon(
+                                    Icons.chevron_left_rounded,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => setState(
+                                  () => _previewStage = (stage + 1).clamp(0, 7),
+                                ),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4),
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ] else
+                              Text(
+                                widget.visitTreeStage != null
+                                    ? 'Садик друга'
+                                    : (nextTarget == null
+                                          ? 'Макс! 3 котика'
+                                          : '${widget.completedLevels}/$nextTarget ур.'),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF6B5347),
+                                ),
+                              ),
+                            if (widget.visitTreeStage == null) ...<Widget>[
+                              const SizedBox(width: 4),
+                              InkWell(
+                                onTap: () => setState(
+                                  () => _previewStage = isPreviewing
+                                      ? null
+                                      : realStage,
+                                ),
+                                child: Icon(
+                                  isPreviewing
+                                      ? Icons.close_rounded
+                                      : Icons.visibility_rounded,
+                                  size: 17,
+                                  color: isPreviewing
+                                      ? const Color(0xFFD85B7B)
+                                      : const Color(0xFF6B5347),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      )
-                    else if (widget.visitTreeStage == null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 5.5,
-                          backgroundColor: const Color(0xFFE7DFD3),
-                          color: const Color(0xFF63A675),
-                        ),
-                      ),
-                  ],
+                        const SizedBox(height: 5),
+                        if (isPreviewing)
+                          Text(
+                            'Превью • открывается на ${_stageThresholds[stage]} ур.',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFB36E18),
+                            ),
+                          )
+                        else if (widget.visitTreeStage == null)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 5.5,
+                              backgroundColor: const Color(0xFFE7DFD3),
+                              color: const Color(0xFF63A675),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
   }
 }
 
-/// Cozy hand-drawn oak wooden branch perch with a cat resting naturally on top!
-class _BranchPerchWithCat extends StatelessWidget {
-  const _BranchPerchWithCat({
-    required this.width,
-    required this.catAsset,
-    required this.bob,
+/// Soft pulsing golden glow over the hanging watercolor lanterns (Stages 7–8).
+class _LanternGlowPainter extends CustomPainter {
+  const _LanternGlowPainter({
+    required this.t,
+    required this.anchors,
+    required this.showNight,
   });
 
-  final double width;
-  final String catAsset;
-  final double bob;
+  final double t;
+  final List<Offset> anchors;
+  final bool showNight;
 
   @override
-  Widget build(BuildContext context) {
-    final perchW = max(56.0, width);
-    return IgnorePointer(
-      child: SizedBox(
-        width: perchW,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
-          children: <Widget>[
-            // Cozy oak plank shelf tucked firmly on the branch!
-            Container(
-              width: perchW,
-              height: 11,
-              decoration: BoxDecoration(
-                color: const Color(0xFFD8AF82),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF5A4035), width: 1.8),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: const Color(0xFF4E362C).withValues(alpha: 0.24),
-                    blurRadius: 3,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-            ),
-            // Cat seated flush on the wooden perch!
-            Padding(
-              padding: EdgeInsets.only(bottom: 7 + bob * 0.35),
-              child: Image.asset(
-                catAsset,
-                width: perchW * 0.86,
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < anchors.length; i++) {
+      final pt = Offset(
+        anchors[i].dx * size.width,
+        anchors[i].dy * size.height,
+      );
+      final pulse = 0.88 + 0.12 * sin(t * 2 * pi * 1.5 + i * 1.7);
+      final radius = (showNight ? 28.0 : 15.0) * pulse;
+      final peakAlpha = showNight ? 0.50 : 0.22;
+      canvas.drawCircle(
+        pt,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: <Color>[
+              const Color(0xFFFFE58A).withValues(alpha: peakAlpha),
+              const Color(0xFFFFD166).withValues(alpha: peakAlpha * 0.35),
+              const Color(0xFFFFD166).withValues(alpha: 0.0),
+            ],
+            stops: const <double>[0.0, 0.45, 1.0],
+          ).createShader(Rect.fromCircle(center: pt, radius: radius)),
+      );
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant _LanternGlowPainter old) =>
+      old.t != t || old.showNight != showNight || old.anchors != anchors;
 }
 
 /// Subtle seasonal atmosphere & arched-glass weather particles for **Садик**.
