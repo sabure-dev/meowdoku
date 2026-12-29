@@ -16,6 +16,7 @@ import '../features/multiplayer/local_demo_multiplayer_repository.dart';
 import '../features/multiplayer/multiplayer_repository.dart';
 import '../features/multiplayer/multiplayer_service.dart';
 import '../features/multiplayer/presentation/multiplayer_hub_screen.dart';
+import '../features/raid/raid_demo_screen.dart';
 import '../features/settings/app_settings_controller.dart';
 import '../features/star_battle/star_battle_levels_screen.dart';
 import 'theme/app_colors.dart';
@@ -168,6 +169,17 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     );
   }
 
+  void _openRaidDemo(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RaidDemoScreen(
+          settings: _settings,
+          feedback: _feedback,
+        ),
+      ),
+    );
+  }
+
   void _openRandom(BuildContext navContext) {
     if (_levels.isEmpty) return;
     final uncompletedIndices = <int>[
@@ -273,6 +285,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                   onOpenDaily: () => _openDaily(navContext),
                   onOpenStarBattle: () => _openStarBattle(navContext),
                   onOpenMarathon: () => _openMarathon(navContext),
+                  onOpenRaidDemo: () => _openRaidDemo(navContext),
                 ),
               };
               return Scaffold(

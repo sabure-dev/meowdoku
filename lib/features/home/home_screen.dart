@@ -24,6 +24,7 @@ class HomeScreen extends StatelessWidget {
     this.onOpenCatHouse,
     this.onOpenStarBattle,
     this.onOpenMarathon,
+    this.onOpenRaidDemo,
   });
 
   final AppSettingsController settings;
@@ -36,6 +37,7 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback? onOpenCatHouse;
   final VoidCallback? onOpenStarBattle;
   final VoidCallback? onOpenMarathon;
+  final VoidCallback? onOpenRaidDemo;
 
   @override
   Widget build(BuildContext context) {
@@ -338,6 +340,19 @@ class HomeScreen extends StatelessWidget {
                             surfaceColor: const Color(0xFFEAF7EE),
                             textColor: const Color(0xFF2D6A4F),
                             onTap: onOpenMarathon!,
+                          ),
+                        ),
+                      ],
+                      if (onOpenRaidDemo != null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: _SecondaryCardButton(
+                            icon: Icons.sports_esports_rounded,
+                            label: 'Кото-поход  •  Демо боссов и гачи',
+                            surfaceColor: const Color(0xFFFFF1E6),
+                            textColor: const Color(0xFF9C4221),
+                            onTap: onOpenRaidDemo!,
                           ),
                         ),
                       ],
