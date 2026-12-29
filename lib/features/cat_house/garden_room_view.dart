@@ -105,25 +105,28 @@ class _GardenRoomViewState extends State<GardenRoomView>
   ];
 
   // Pixel-measured wooden oak perch top surfaces (normalized to tree_v2_N.png).
+  // ALL 4 cats share ONE unified sprite size (0.185 * imgRect.width) so
+  // sitting & sleeping cats match in true visual body mass across ALL stages!
+  static const double _unifiedCatSizeFrac = 0.185;
   static const Map<
     int,
-    List<({double cx, double topY, double widthFrac, String asset, double catScale})>
+    List<({double cx, double topY, String asset})>
   >
   _perchCats = <
     int,
-    List<({double cx, double topY, double widthFrac, String asset, double catScale})>
+    List<({double cx, double topY, String asset})>
   >{
-    5: <({double cx, double topY, double widthFrac, String asset, double catScale})>[
-      (cx: 0.2315, topY: 0.4749, widthFrac: 0.4261, asset: 'assets/icons/house_calico_sleep.png', catScale: 0.94),
+    5: <({double cx, double topY, String asset})>[
+      (cx: 0.2315, topY: 0.4749, asset: 'assets/icons/house_calico_sleep.png'),
     ],
-    6: <({double cx, double topY, double widthFrac, String asset, double catScale})>[
-      (cx: 0.2617, topY: 0.3784, widthFrac: 0.3475, asset: 'assets/icons/house_calico_sleep.png', catScale: 0.94),
-      (cx: 0.7532, topY: 0.4802, widthFrac: 0.3644, asset: 'assets/icons/house_tuxedo_sit.png', catScale: 0.78),
+    6: <({double cx, double topY, String asset})>[
+      (cx: 0.2617, topY: 0.3784, asset: 'assets/icons/house_calico_sleep.png'),
+      (cx: 0.7532, topY: 0.4802, asset: 'assets/icons/house_tuxedo_sit.png'),
     ],
-    7: <({double cx, double topY, double widthFrac, String asset, double catScale})>[
-      (cx: 0.2788, topY: 0.4947, widthFrac: 0.3100, asset: 'assets/icons/house_calico_sleep.png', catScale: 0.94),
-      (cx: 0.7798, topY: 0.5872, widthFrac: 0.2949, asset: 'assets/icons/house_tuxedo_sit.png', catScale: 0.78),
-      (cx: 0.5463, topY: 0.2135, widthFrac: 0.3195, asset: 'assets/icons/house_apricot_sleep.png', catScale: 0.94),
+    7: <({double cx, double topY, String asset})>[
+      (cx: 0.2788, topY: 0.4947, asset: 'assets/icons/house_calico_sleep.png'),
+      (cx: 0.7798, topY: 0.5872, asset: 'assets/icons/house_tuxedo_sit.png'),
+      (cx: 0.5463, topY: 0.2135, asset: 'assets/icons/house_apricot_sleep.png'),
     ],
   };
 
@@ -254,6 +257,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
         final potTargetW = imgRect.width * 0.275;
         final potBaselineY = imgRect.top + imgRect.height * 0.865;
         final potCenterX = imgRect.left + imgRect.width * 0.50;
+        final catSize = imgRect.width * _unifiedCatSizeFrac;
         final treeW = potTargetW / meta.dishWFrac;
         final treeH = treeW / meta.aspect;
         final treeLeft = potCenterX - meta.dishCxFrac * treeW;
@@ -263,6 +267,14 @@ class _GardenRoomViewState extends State<GardenRoomView>
         final lanterns = _lanternAnchors[stage] ?? const [];
 
         final hasBench = widget.gardenItems.contains('garden_bench');
+        final benchPos = _localDrag['g_bench'] ??
+            widget.furnitureLayout['g_bench'] ??
+            const Offset(0.04, 0.80);
+        final benchW = imgRect.width * 0.34;
+        final benchH = benchW / (320 / 273);
+        final benchLeft = imgRect.left + imgRect.width * benchPos.dx;
+        final benchTop = imgRect.top + imgRect.height * benchPos.dy - benchH;
+        final benchFlipped = widget.furnitureFlips.contains('g_bench');
         final hasCan = widget.gardenItems.contains('garden_watering_can');
         final hasLights = widget.gardenItems.contains('garden_lights');
 
@@ -393,23 +405,20 @@ class _GardenRoomViewState extends State<GardenRoomView>
                                       Builder(
                                         builder: (_) {
                                           final p = perches[i];
-                                          final catW =
-                                              treeW * p.widthFrac * p.catScale;
-                                          final catH = catW; // 320x320 aspect 1
                                           final catLeft =
-                                              p.cx * treeW - catW * 0.5;
+                                              p.cx * treeW - catSize * 0.5;
                                           // 0.9531 = exact painted bottom of cat sprites.
                                           final catTop =
                                               p.topY * treeH +
                                               2.0 -
-                                              0.9531 * catH +
-                                              catH * 0.015 +
+                                              0.9531 * catSize +
+                                              catSize * 0.03 +
                                               bob * (i.isEven ? 0.3 : -0.25);
                                           return Positioned(
                                             left: catLeft,
                                             top: catTop,
-                                            width: catW,
-                                            height: catH,
+                                            width: catSize,
+                                            height: catSize,
                                             child: IgnorePointer(
                                               child: Image.asset(
                                                 p.asset,
@@ -465,25 +474,40 @@ class _GardenRoomViewState extends State<GardenRoomView>
                       label: const Text('Сброс'),
                     ),
                   ),
-                // 7. Ground floor cat admiring the garden (night-tinted!).
+                // 7. British cat: sits on the tufted bench cushion if owned
+                // (following drag & flip!), otherwise admires from the floor.
+                // Uses the EXACT same `catSize` as all tree cats!
                 AnimatedBuilder(
                   animation: widget.ambient,
                   builder: (_, _) {
                     final breath =
                         1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.022;
+                    final seatCx = benchFlipped ? (1.0 - 0.59) : 0.59;
+                    final britishLeft = hasBench
+                        ? benchLeft + benchW * seatCx - catSize * 0.5
+                        : imgRect.left + imgRect.width * 0.72;
+                    final britishTop = hasBench
+                        ? benchTop + benchH * 0.56 - 0.950 * catSize
+                        : imgRect.top +
+                              imgRect.height * 0.875 -
+                              0.950 * catSize;
                     return Positioned(
-                      left: imgRect.left + imgRect.width * 0.72,
-                      top: imgRect.top + imgRect.height * 0.76,
-                      width: 68,
+                      left: britishLeft,
+                      top: britishTop,
+                      width: catSize,
+                      height: catSize,
                       child: IgnorePointer(
                         child: ColorFiltered(
                           colorFilter: tintFilter,
-                          child: Transform.scale(
-                            alignment: Alignment.bottomCenter,
-                            scaleY: breath,
-                            child: Image.asset(
-                              'assets/icons/house_british_sit.png',
-                              fit: BoxFit.contain,
+                          child: Transform.flip(
+                            flipX: hasBench && benchFlipped,
+                            child: Transform.scale(
+                              alignment: Alignment.bottomCenter,
+                              scaleY: breath,
+                              child: Image.asset(
+                                'assets/icons/house_british_sit.png',
+                                fit: BoxFit.contain,
+                              ),
                             ),
                           ),
                         ),
