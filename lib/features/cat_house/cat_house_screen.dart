@@ -10,6 +10,7 @@ import '../../core/pets/animated_pet_head.dart';
 import '../../core/pets/pet_skin.dart';
 import '../game/presentation/widgets/confetti_overlay.dart';
 import '../settings/app_settings_controller.dart';
+import 'cat_accessory_placement.dart';
 import 'cat_house_catalog.dart';
 import 'cat_house_snapshot.dart';
 import 'cat_house_social_service.dart';
@@ -1341,6 +1342,15 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           ? (_visitSnapshot?.gardenItems ??
                                                 const <String>{})
                                           : widget.settings.equippedGardenItems,
+                                      catAccessories: <String, String>{
+                                        for (final id in const <String>[
+                                          'cat',
+                                          'ginger_cat',
+                                          'calico',
+                                          'british',
+                                        ])
+                                          id: _curCatAccessory(id),
+                                      },
                                       designMode: _designMode && !widget.isVisiting,
                                       furnitureLayout: widget.isVisiting
                                           ? (_visitSnapshot?.furnitureOffsets ??
@@ -2279,45 +2289,6 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     );
   }
 
-  /// Pixel-verified per-pose anchor `(cx, cy, widthFrac, aspect)` matching
-  /// every sprite frame so crowns, daisies & bows ride smoothly during walks!
-  static ({double cx, double cy, double widthFrac, double aspect})?
-  _accessoryPlacement(String pose, String accId) {
-    final (double w, double asp) = switch (accId) {
-      'acc_crown' => (0.21, 180 / 133),
-      'acc_daisy' => (0.18, 179 / 180),
-      'acc_bow' => (0.19, 180 / 104),
-      _ => (0.0, 1.0),
-    };
-    if (w == 0) return null;
-
-    final Offset pt = switch ((pose, accId)) {
-      ('sit', 'acc_crown') => const Offset(0.56, 0.23),
-      ('sit', 'acc_daisy') => const Offset(0.63, 0.27),
-      ('sit', 'acc_bow') => const Offset(0.59, 0.56),
-      ('walk_a', 'acc_crown') => const Offset(0.70, 0.35),
-      ('walk_a', 'acc_daisy') => const Offset(0.64, 0.37),
-      ('walk_a', 'acc_bow') => const Offset(0.74, 0.64),
-      ('walk_b', 'acc_crown') => const Offset(0.68, 0.32),
-      ('walk_b', 'acc_daisy') => const Offset(0.61, 0.35),
-      ('walk_b', 'acc_bow') => const Offset(0.70, 0.61),
-      ('strut', 'acc_crown') => const Offset(0.71, 0.30),
-      ('strut', 'acc_daisy') => const Offset(0.64, 0.33),
-      ('strut', 'acc_bow') => const Offset(0.72, 0.60),
-      ('stroll', 'acc_crown') => const Offset(0.72, 0.44),
-      ('stroll', 'acc_daisy') => const Offset(0.64, 0.47),
-      ('stroll', 'acc_bow') => const Offset(0.73, 0.72),
-      ('hop', 'acc_crown') => const Offset(0.72, 0.23),
-      ('hop', 'acc_daisy') => const Offset(0.63, 0.26),
-      ('hop', 'acc_bow') => const Offset(0.72, 0.52),
-      ('crouch', 'acc_crown') => const Offset(0.68, 0.56),
-      ('crouch', 'acc_daisy') => const Offset(0.60, 0.59),
-      ('crouch', 'acc_bow') => const Offset(0.68, 0.81),
-      _ => const Offset(0.56, 0.23),
-    };
-    return (cx: pt.dx, cy: pt.dy, widthFrac: w, aspect: asp);
-  }
-
   Widget _buildRoomPet(
     _RoamingPet p,
     double w,
@@ -2450,30 +2421,33 @@ class _CatHouseScreenState extends State<CatHouseScreen>
 
                   Widget withAcc = visual;
                   final catAccId = _curCatAccessory(p.skin.id);
-                  if (spriteSet != null &&
-                      catAccId != 'acc_none' &&
-                      !p.sleeping) {
-                    final poseKey = p.hop > 0.025 || (chasingLaser && p.isMoving)
-                        ? 'hop'
-                        : (chasingLaser && !p.isMoving && spriteSet.crouch != null
-                              ? 'crouch'
-                              : (p.isMoving
-                                    ? ((spriteSet.walkB != null &&
-                                              spriteSet.strut != null)
-                                          ? switch ((p.walkPhase / 1.25)
-                                                .floor()
-                                                .abs() %
-                                              4) {
-                                              0 => 'walk_a',
-                                              1 => 'walk_b',
-                                              2 => 'strut',
-                                              _ => spriteSet.stroll != null
-                                                  ? 'stroll'
-                                                  : 'walk_b',
-                                            }
-                                          : 'walk_a')
-                                    : 'sit'));
-                    final placement = _accessoryPlacement(poseKey, catAccId);
+                  if (spriteSet != null && catAccId != 'acc_none') {
+                    final poseKey = p.sleeping
+                        ? 'sleep'
+                        : (p.hop > 0.025 || (chasingLaser && p.isMoving)
+                              ? 'hop'
+                              : (chasingLaser &&
+                                        !p.isMoving &&
+                                        spriteSet.crouch != null
+                                    ? 'crouch'
+                                    : (p.isMoving
+                                          ? ((spriteSet.walkB != null &&
+                                                    spriteSet.strut != null)
+                                                ? switch ((p.walkPhase / 1.25)
+                                                      .floor()
+                                                      .abs() %
+                                                    4) {
+                                                    0 => 'walk_a',
+                                                    1 => 'walk_b',
+                                                    2 => 'strut',
+                                                    _ =>
+                                                      spriteSet.stroll != null
+                                                          ? 'stroll'
+                                                          : 'walk_b',
+                                                  }
+                                                : 'walk_a')
+                                          : 'sit')));
+                    final placement = catAccessoryPlacement(poseKey, catAccId);
                     if (placement != null) {
                       const box = 98.0;
                       final accW = box * placement.widthFrac;

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/feedback_service.dart';
+import 'cat_accessory_placement.dart';
 import 'cat_house_snapshot.dart';
 import 'room_ambient_overlay.dart';
 
@@ -24,6 +25,7 @@ class GardenRoomView extends StatefulWidget {
     this.windowId = 'win_sunny',
     this.showNight = false,
     this.gardenItems = const <String>{},
+    this.catAccessories = const <String, String>{},
     this.designMode = false,
     this.furnitureLayout = const <String, Offset>{},
     this.furnitureFlips = const <String>{},
@@ -40,6 +42,7 @@ class GardenRoomView extends StatefulWidget {
   final String windowId;
   final bool showNight;
   final Set<String> gardenItems;
+  final Map<String, String> catAccessories;
   final bool designMode;
   final Map<String, Offset> furnitureLayout;
   final Set<String> furnitureFlips;
@@ -110,23 +113,23 @@ class _GardenRoomViewState extends State<GardenRoomView>
   static const double _unifiedCatSizeFrac = 0.185;
   static const Map<
     int,
-    List<({double cx, double topY, String asset})>
+    List<({double cx, double topY, String asset, String skinId, String pose})>
   >
   _perchCats = <
     int,
-    List<({double cx, double topY, String asset})>
+    List<({double cx, double topY, String asset, String skinId, String pose})>
   >{
-    5: <({double cx, double topY, String asset})>[
-      (cx: 0.2315, topY: 0.4749, asset: 'assets/icons/house_calico_sleep.png'),
+    5: <({double cx, double topY, String asset, String skinId, String pose})>[
+      (cx: 0.2315, topY: 0.4749, asset: 'assets/icons/house_calico_sleep.png', skinId: 'calico', pose: 'sleep'),
     ],
-    6: <({double cx, double topY, String asset})>[
-      (cx: 0.2617, topY: 0.3784, asset: 'assets/icons/house_calico_sleep.png'),
-      (cx: 0.7532, topY: 0.4802, asset: 'assets/icons/house_tuxedo_sit.png'),
+    6: <({double cx, double topY, String asset, String skinId, String pose})>[
+      (cx: 0.2617, topY: 0.3784, asset: 'assets/icons/house_calico_sleep.png', skinId: 'calico', pose: 'sleep'),
+      (cx: 0.7532, topY: 0.4802, asset: 'assets/icons/house_tuxedo_sit.png', skinId: 'cat', pose: 'sit'),
     ],
-    7: <({double cx, double topY, String asset})>[
-      (cx: 0.2788, topY: 0.4947, asset: 'assets/icons/house_calico_sleep.png'),
-      (cx: 0.7798, topY: 0.5872, asset: 'assets/icons/house_tuxedo_sit.png'),
-      (cx: 0.5463, topY: 0.2135, asset: 'assets/icons/house_apricot_sleep.png'),
+    7: <({double cx, double topY, String asset, String skinId, String pose})>[
+      (cx: 0.2788, topY: 0.4947, asset: 'assets/icons/house_calico_sleep.png', skinId: 'calico', pose: 'sleep'),
+      (cx: 0.7798, topY: 0.5872, asset: 'assets/icons/house_tuxedo_sit.png', skinId: 'cat', pose: 'sit'),
+      (cx: 0.5463, topY: 0.2135, asset: 'assets/icons/house_apricot_sleep.png', skinId: 'ginger_cat', pose: 'sleep'),
     ],
   };
 
@@ -420,10 +423,14 @@ class _GardenRoomViewState extends State<GardenRoomView>
                                             width: catSize,
                                             height: catSize,
                                             child: IgnorePointer(
-                                              child: Image.asset(
-                                                p.asset,
-                                                fit: BoxFit.contain,
-                                                gaplessPlayback: true,
+                                              child: buildCatWithAccessory(
+                                                asset: p.asset,
+                                                pose: p.pose,
+                                                accessoryId:
+                                                    widget.catAccessories[p
+                                                        .skinId] ??
+                                                    'acc_none',
+                                                boxSize: catSize,
                                               ),
                                             ),
                                           );
@@ -504,9 +511,13 @@ class _GardenRoomViewState extends State<GardenRoomView>
                             child: Transform.scale(
                               alignment: Alignment.bottomCenter,
                               scaleY: breath,
-                              child: Image.asset(
-                                'assets/icons/house_british_sit.png',
-                                fit: BoxFit.contain,
+                              child: buildCatWithAccessory(
+                                asset: 'assets/icons/house_british_sit.png',
+                                pose: 'sit',
+                                accessoryId:
+                                    widget.catAccessories['british'] ??
+                                    'acc_none',
+                                boxSize: catSize,
                               ),
                             ),
                           ),

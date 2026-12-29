@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
@@ -62,54 +61,6 @@ class SettingsSheet extends StatelessWidget {
       await settings.resetProgress();
       if (context.mounted) Navigator.of(context).pop();
     }
-  }
-
-  Future<void> _showAboutDialog(BuildContext context) {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: settings.activeTheme.surface,
-        title: const Text(
-          'Meowdoku v0.8.5 🐾',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: const Text(
-          'Что нового:\n'
-          '• Splash-экран, иконка и авто-тема\n'
-          '• Двухшаговые подсказки и фикс 402-го уровня\n'
-          '• Громкость SFX/музыки и звуковое комбо\n'
-          '• Фильтры уровней, черновик-точки и обучение\n'
-          '• Достижения, заморозка стрика и 4 новых питомца\n'
-          '• Пинг клетки, реакции в коопе и Share-карточка\n'
-          '• Облачное сохранение и постоянная подпись APK',
-          style: TextStyle(fontSize: 13, height: 1.4),
-        ),
-        actions: <Widget>[
-          TextButton.icon(
-            onPressed: () async {
-              final diag = 'Meowdoku v0.8.5 | levels=${settings.completedLevels.length} '
-                  '| score=${settings.totalScore} | streak=${settings.currentStreak} '
-                  '| freezes=${settings.streakFreezes}';
-              await Clipboard.setData(ClipboardData(text: diag));
-              if (dialogCtx.mounted) {
-                Navigator.of(dialogCtx).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Диагностика скопирована в буфер обмена.'),
-                  ),
-                );
-              }
-            },
-            icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Диагностика'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Закрыть'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -439,21 +390,20 @@ class SettingsSheet extends StatelessWidget {
                     }
                   },
                 ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.info_outline_rounded),
-                  title: const Text(
-                    'О приложении',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text(
-                    'Meowdoku v${AppVersion.name} • Что нового',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _showAboutDialog(context),
-                ),
                 const Divider(height: 20),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Center(
+                    child: Text(
+                      'v${AppVersion.name}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF9A8B80),
+                      ),
+                    ),
+                  ),
+                ),
                 SizedBox(
                   width: double.infinity,
                   child: TextButton.icon(
