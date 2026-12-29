@@ -8,6 +8,7 @@ enum RoomSlot {
   accessory('Наряды', Icons.checkroom_rounded),
   toy('Игрушка', Icons.toys_rounded),
   plant('Уют', Icons.local_florist_rounded),
+  garden('Садик', Icons.park_rounded),
   bowl('Мисочка', Icons.rice_bowl_rounded);
 
   const RoomSlot(this.labelRu, this.icon);
@@ -331,6 +332,43 @@ class CatHouseCatalog {
       price: 150,
       swatch: Color(0xFFE07A48),
       previewAsset: 'assets/icons/furn_fireplace.png',
+    ),
+
+    // --- GARDEN / CONSERVATORY ---
+    RoomItem(
+      id: 'garden_watering_can',
+      slot: RoomSlot.garden,
+      name: 'Мятная лейка',
+      subtitle: 'Уютная лейка у дерева',
+      price: 55,
+      swatch: Color(0xFF9AC5B4),
+      previewAsset: 'assets/icons/garden_watering_can.png',
+    ),
+    RoomItem(
+      id: 'garden_birdhouse',
+      slot: RoomSlot.garden,
+      name: 'Скворечник с птичкой',
+      subtitle: 'Маленький гость в садике',
+      price: 75,
+      swatch: Color(0xFFA7C49C),
+      previewAsset: 'assets/icons/garden_birdhouse.png',
+    ),
+    RoomItem(
+      id: 'garden_lights',
+      slot: RoomSlot.garden,
+      name: 'Фонарики под куполом',
+      subtitle: 'Тёплый свет в оранжерее',
+      price: 85,
+      swatch: Color(0xFFFFD873),
+    ),
+    RoomItem(
+      id: 'garden_bench',
+      slot: RoomSlot.garden,
+      name: 'Скамейка с пледом',
+      subtitle: 'Место для обнимашек котиков',
+      price: 125,
+      swatch: Color(0xFFD9B28C),
+      previewAsset: 'assets/icons/garden_bench.png',
     ),
 
     // --- BOWL ---

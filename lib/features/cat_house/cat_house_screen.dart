@@ -343,10 +343,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/acc_daisy.png',
       'assets/icons/room_garden.jpg',
       'assets/icons/furn_gift_parcel.png',
-      'assets/icons/tree_stage_1.png',
-      'assets/icons/tree_stage_2.png',
-      'assets/icons/tree_stage_3.png',
-      'assets/icons/tree_stage_4.png',
+      'assets/icons/tree_pot_petite.png',
+      'assets/icons/tree_pot_front_lip.png',
+      'assets/icons/tree_crown_1.png',
+      'assets/icons/tree_crown_2.png',
+      'assets/icons/tree_crown_3.png',
+      'assets/icons/tree_crown_4.png',
+      'assets/icons/house_cuddle_pair.png',
+      'assets/icons/garden_birdhouse.png',
+      'assets/icons/garden_watering_can.png',
+      'assets/icons/garden_bench.png',
     ]) {
       precacheImage(AssetImage(bg), context);
     }
@@ -1331,6 +1337,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           .completedLevels
                                           .length,
                                       ambient: _ambient,
+                                      windowId: _curWindowId,
+                                      showNight: _sleepMode || !_nightLampOn,
+                                      gardenItems: widget.isVisiting
+                                          ? (_visitSnapshot?.gardenItems ??
+                                                const <String>{})
+                                          : widget.settings.equippedGardenItems,
                                       feedback: widget.feedback,
                                       visitTreeStage: widget.isVisiting
                                           ? (_visitSnapshot?.treeStage ?? 0)

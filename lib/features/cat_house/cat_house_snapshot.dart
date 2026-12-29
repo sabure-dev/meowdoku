@@ -38,6 +38,7 @@ class CatHouseSnapshot {
     this.accessoryId = 'acc_none',
     this.toys = const <String>{'toy_yarn'},
     this.plants = const <String>{},
+    this.gardenItems = const <String>{},
     this.catNames = const <String, String>{},
     this.catAccessories = const <String, String>{},
     this.furnitureOffsets = const <String, Offset>{},
@@ -52,6 +53,7 @@ class CatHouseSnapshot {
   final String accessoryId;
   final Set<String> toys;
   final Set<String> plants;
+  final Set<String> gardenItems;
   final Map<String, String> catNames;
   final Map<String, String> catAccessories;
   final Map<String, Offset> furnitureOffsets;
@@ -67,6 +69,7 @@ class CatHouseSnapshot {
       accessoryId: s.equippedItemFor(RoomSlot.accessory),
       toys: Set<String>.of(s.equippedToys),
       plants: Set<String>.of(s.equippedPlants),
+      gardenItems: Set<String>.of(s.equippedGardenItems),
       catNames: Map<String, String>.of(s.catNames),
       catAccessories: Map<String, String>.of(s.catAccessories),
       furnitureOffsets: Map<String, Offset>.of(s.furnitureLayout),
@@ -124,6 +127,7 @@ class CatHouseSnapshot {
       accessoryId: acc == 'acc_scarf' ? 'acc_none' : acc,
       toys: parseSet(json['toys'], const <String>{'toy_yarn'}),
       plants: parseSet(json['plants'], const <String>{}),
+      gardenItems: parseSet(json['gardenItems'], const <String>{}),
       catNames: parseMap(json['catNames']),
       catAccessories: parseMap(json['catAccessories']),
       furnitureOffsets: parseOffsets(json['layout']),
@@ -140,6 +144,7 @@ class CatHouseSnapshot {
     'accessory': accessoryId == 'acc_scarf' ? 'acc_none' : accessoryId,
     'toys': toys.toList(growable: false),
     'plants': plants.toList(growable: false),
+    'gardenItems': gardenItems.toList(growable: false),
     'catNames': catNames,
     'catAccessories': catAccessories,
     'layout': <String, List<double>>{

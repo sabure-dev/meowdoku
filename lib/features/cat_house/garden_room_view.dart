@@ -6,15 +6,24 @@ import '../../core/feedback/feedback_service.dart';
 import 'cat_house_snapshot.dart';
 import 'room_ambient_overlay.dart';
 
-/// Second room inside the **Кото-дом**: the sunlit **Оранжерея / Садик** with
-/// an **8-stage** magical cat-tree powered by completed Meowdoku levels!
-/// Includes a subtle preview toggle (`Icons.visibility_rounded`) so you can
-/// inspect all 8 stages at any time right in the app.
+/// Second room inside the **Кото-дом**: the sunlit **Оранжерея / Садик** with:
+/// - ONE **fixed petite low ceramic planter** (`tree_pot_petite.png` + 3D front lip)
+///   whose size NEVER shifts across all 8 stages!
+/// - Pure pot-less tree crowns (`tree_crown_1..4.png`) growing **strictly
+///   monotonically** from tiny sprout to huge grand cat-tree!
+/// - Cozy hand-drawn **oak wooden branch perches** where cats comfortably rest
+///   and sway naturally right along with the tree!
+/// - Full **seasonal weather atmosphere** synced with the Living Room window!
+/// - Real watercolor **Садик** shop items (birdhouse, watering can, bench, lights)
+///   and our adorable **cuddling cat pair** (`house_cuddle_pair.png`)!
 class GardenRoomView extends StatefulWidget {
   const GardenRoomView({
     super.key,
     required this.completedLevels,
     required this.ambient,
+    this.windowId = 'win_sunny',
+    this.showNight = false,
+    this.gardenItems = const <String>{},
     this.feedback,
     this.visitTreeStage,
     this.onTreeTap,
@@ -22,6 +31,9 @@ class GardenRoomView extends StatefulWidget {
 
   final int completedLevels;
   final Animation<double> ambient;
+  final String windowId;
+  final bool showNight;
+  final Set<String> gardenItems;
   final FeedbackService? feedback;
   final int? visitTreeStage;
   final VoidCallback? onTreeTap;
@@ -50,23 +62,23 @@ class _GardenRoomViewState extends State<GardenRoomView>
   ];
   static const List<int> _stageThresholds = <int>[0, 3, 7, 12, 18, 26, 36, 50];
 
-  // Maps 8 stages (0..7) smoothly to our 4 watercolor tree sprites & growing sizes!
-  static const List<int> _spriteForStage = <int>[1, 1, 2, 2, 3, 3, 4, 4];
-  static const List<double> _stageWidths = <double>[
+  // Strictly monotonic width progression using pure pot-less crowns!
+  static const List<int> _crownForStage = <int>[1, 1, 2, 2, 3, 3, 4, 4];
+  static const List<double> _crownWidthN = <double>[
+    0.13,
     0.20,
-    0.26,
-    0.32,
+    0.30,
     0.39,
-    0.49,
-    0.58,
-    0.68,
-    0.78,
+    0.50,
+    0.61,
+    0.74,
+    0.88,
   ];
-  static const List<double> _spriteAspects = <double>[
-    166 / 200,
-    193 / 337,
-    298 / 394,
-    417 / 429,
+  static const List<double> _crownAspects = <double>[
+    87 / 65,
+    187 / 205,
+    292 / 263,
+    411 / 297,
   ];
 
   @override
@@ -88,55 +100,146 @@ class _GardenRoomViewState extends State<GardenRoomView>
         .clamp(0, 7);
     final stage = _previewStage ?? realStage;
     final isPreviewing = _previewStage != null;
-    final spriteIdx = _spriteForStage[stage];
+    final crownIdx = _crownForStage[stage];
     final (curMin, nextTarget) = catTreeProgressBounds(widget.completedLevels);
     final progress = nextTarget == null
         ? 1.0
         : ((widget.completedLevels - curMin) / max(1, nextTarget - curMin))
               .clamp(0.0, 1.0);
-    final treeAsset = 'assets/icons/tree_stage_$spriteIdx.png';
+    final crownAsset = 'assets/icons/tree_crown_$crownIdx.png';
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
         final imgRect = RoomAmbientOverlayPainter.coverRect(size);
-        final treeW = imgRect.width * _stageWidths[stage];
-        final treeH = treeW / _spriteAspects[spriteIdx - 1];
-        final treeLeft = imgRect.left + (imgRect.width - treeW) * 0.5;
-        // Seated cleanly lower right in the middle of the round woven mat!
-        final treeBottom = imgRect.top + imgRect.height * 0.865;
-        final treeTop = treeBottom - treeH;
+
+        // 100% FIXED petite ceramic bowl across ALL 8 stages!
+        final potW = imgRect.width * 0.25;
+        final potH = potW * (73 / 166);
+        final potLeft = imgRect.left + (imgRect.width - potW) * 0.5;
+        final potBottom = imgRect.top + imgRect.height * 0.845;
+        final potTop = potBottom - potH;
+
+        // Pure crown grows strictly larger every stage out of the soil center!
+        final crownW = imgRect.width * _crownWidthN[stage];
+        final crownH = crownW / _crownAspects[crownIdx - 1];
+        final crownLeft = imgRect.left + (imgRect.width - crownW) * 0.5;
+        // Bottom edge of trunk sits INSIDE the pot soil rim!
+        final crownBottom = potTop + potH * 0.42;
+        final crownTop = crownBottom - crownH;
+
+        final hasBench = widget.gardenItems.contains('garden_bench');
+        final hasCan = widget.gardenItems.contains('garden_watering_can');
+        final hasBirdhouse = widget.gardenItems.contains('garden_birdhouse');
+        final hasLights = widget.gardenItems.contains('garden_lights');
+
+        final weatherTint = widget.showNight
+            ? const Color(0xFF1D2448).withValues(alpha: 0.44)
+            : switch (widget.windowId) {
+                'win_sunset' => const Color(0xFFFF964D).withValues(alpha: 0.22),
+                'win_snow' => const Color(0xFF9AC5E8).withValues(alpha: 0.18),
+                'win_rain' => const Color(0xFF5D768E).withValues(alpha: 0.24),
+                'win_sakura' => const Color(0xFFF6B4CA).withValues(alpha: 0.16),
+                _ => Colors.transparent,
+              };
 
         return Stack(
           fit: StackFit.expand,
           children: <Widget>[
+            // 1. Conservatory background with smooth weather/night grading.
             Image.asset(
               'assets/icons/room_garden.jpg',
               fit: BoxFit.cover,
               gaplessPlayback: true,
             ),
-            // Soft grounded oval shadow right beneath the terracotta pot.
+            if (weatherTint != Colors.transparent)
+              IgnorePointer(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 480),
+                  color: weatherTint,
+                ),
+              ),
+            // 2. Subtle weather particles strictly inside the upper arched glass!
+            if (widget.windowId == 'win_snow' ||
+                widget.windowId == 'win_rain' ||
+                widget.windowId == 'win_sakura' ||
+                hasLights ||
+                widget.showNight)
+              IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: widget.ambient,
+                  builder: (_, _) => CustomPaint(
+                    size: size,
+                    painter: _GardenAtmospherePainter(
+                      t: widget.ambient.value,
+                      imgRect: imgRect,
+                      windowId: widget.windowId,
+                      showNight: widget.showNight,
+                      showLights: hasLights,
+                    ),
+                  ),
+                ),
+              ),
+            // 3. Soft oval shadow beneath the FIXED petite planter pot.
             Positioned(
-              left: treeLeft + treeW * 0.25,
-              top: treeBottom - 11,
-              width: treeW * 0.50,
-              height: 16,
+              left: potLeft + potW * 0.08,
+              top: potBottom - 9,
+              width: potW * 0.84,
+              height: 15,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4E362C).withValues(alpha: 0.22),
+                    color: const Color(0xFF4E362C).withValues(alpha: 0.24),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
               ),
             ),
-            // Tree + perched cats grouped inside the SAME rotating Stack so
-            // cats sway naturally right along with the branches!
+            // 4. Optional garden shop decor behind/beside the tree!
+            if (hasBirdhouse)
+              Positioned(
+                left: imgRect.left + imgRect.width * 0.72,
+                top: imgRect.top + imgRect.height * 0.56,
+                width: imgRect.width * 0.19,
+                child: IgnorePointer(
+                  child: Image.asset(
+                    'assets/icons/garden_birdhouse.png',
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            if (hasBench)
+              Positioned(
+                left: imgRect.left + imgRect.width * 0.04,
+                top: imgRect.top + imgRect.height * 0.64,
+                width: imgRect.width * 0.34,
+                child: IgnorePointer(
+                  child: Image.asset(
+                    'assets/icons/garden_bench.png',
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            // 5. Back half of the FIXED petite pot (soil visible behind trunk).
             Positioned(
-              left: treeLeft,
-              top: treeTop,
-              width: treeW,
-              height: treeH,
+              left: potLeft,
+              top: potTop,
+              width: potW,
+              height: potH,
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/icons/tree_pot_petite.png',
+                  fit: BoxFit.fill,
+                  gaplessPlayback: true,
+                ),
+              ),
+            ),
+            // 6. Swaying tree crown + wooden perch shelves + seated cats!
+            Positioned(
+              left: crownLeft,
+              top: crownTop,
+              width: crownW,
+              height: crownH,
               child: GestureDetector(
                 onTap: _rustleTree,
                 child: AnimatedBuilder(
@@ -146,8 +249,8 @@ class _GardenRoomViewState extends State<GardenRoomView>
                   ]),
                   builder: (_, _) {
                     final v = _sway.value;
-                    final angle = sin(v * pi * 4) * 0.026 * (1 - v);
-                    final bob = sin(widget.ambient.value * 2 * pi) * 1.4;
+                    final angle = sin(v * pi * 4) * 0.025 * (1 - v);
+                    final bob = sin(widget.ambient.value * 2 * pi) * 1.2;
                     return Transform.rotate(
                       alignment: Alignment.bottomCenter,
                       angle: angle,
@@ -155,50 +258,43 @@ class _GardenRoomViewState extends State<GardenRoomView>
                         clipBehavior: Clip.none,
                         children: <Widget>[
                           Image.asset(
-                            treeAsset,
-                            width: treeW,
-                            height: treeH,
+                            crownAsset,
+                            width: crownW,
+                            height: crownH,
                             fit: BoxFit.contain,
                             gaplessPlayback: true,
                           ),
-                          // Stage 5+ (1 cat sleeping on left branch)
-                          if (stage >= 4)
-                            Positioned(
-                              left: treeW * (spriteIdx == 4 ? 0.11 : 0.14),
-                              top: treeH * (spriteIdx == 4 ? 0.30 : 0.22) + bob,
-                              width: treeW * 0.23,
-                              child: IgnorePointer(
-                                child: Image.asset(
-                                  'assets/icons/house_calico_sleep.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            ),
-                          // Stage 6+ (2nd cat sitting on right branch)
+                          // Cozy wooden plank perch on left branch (Stage 6+)!
                           if (stage >= 5)
                             Positioned(
-                              left: treeW * (spriteIdx == 4 ? 0.67 : 0.63),
-                              top: treeH * (spriteIdx == 4 ? 0.22 : 0.18) -
-                                  bob * 0.7,
-                              width: treeW * 0.22,
-                              child: IgnorePointer(
-                                child: Image.asset(
-                                  'assets/icons/house_tuxedo_sit.png',
-                                  fit: BoxFit.contain,
-                                ),
+                              left: crownW * (crownIdx == 4 ? 0.08 : 0.06),
+                              top: crownH * (crownIdx == 4 ? 0.56 : 0.52),
+                              child: _BranchPerchWithCat(
+                                width: crownW * 0.27,
+                                catAsset: 'assets/icons/house_calico_sleep.png',
+                                bob: bob,
                               ),
                             ),
-                          // Stage 8 (3rd cat napping on crown!)
+                          // Cozy wooden plank perch on right branch (Stage 7+)!
+                          if (stage >= 6)
+                            Positioned(
+                              left: crownW * 0.66,
+                              top: crownH * 0.49,
+                              child: _BranchPerchWithCat(
+                                width: crownW * 0.26,
+                                catAsset: 'assets/icons/house_tuxedo_sit.png',
+                                bob: -bob * 0.6,
+                              ),
+                            ),
+                          // Cozy upper crown perch (Stage 8 — Great Cat-Tree!)
                           if (stage >= 7)
                             Positioned(
-                              left: treeW * 0.39,
-                              top: treeH * 0.005 + bob * 0.5,
-                              width: treeW * 0.24,
-                              child: IgnorePointer(
-                                child: Image.asset(
-                                  'assets/icons/house_apricot_sleep.png',
-                                  fit: BoxFit.contain,
-                                ),
+                              left: crownW * 0.36,
+                              top: crownH * 0.14,
+                              child: _BranchPerchWithCat(
+                                width: crownW * 0.28,
+                                catAsset: 'assets/icons/house_apricot_sleep.png',
+                                bob: bob * 0.4,
                               ),
                             ),
                         ],
@@ -208,16 +304,71 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 ),
               ),
             ),
-            // Ground floor cat admiring the garden (pulled safely inside frame).
+            // 7. Front curved lip of FIXED petite pot (true 3D depth over trunk base!).
+            Positioned(
+              left: potLeft,
+              top: potTop,
+              width: potW,
+              height: potH,
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/icons/tree_pot_front_lip.png',
+                  fit: BoxFit.fill,
+                  gaplessPlayback: true,
+                ),
+              ),
+            ),
+            // 8. Optional mint watering can right beside the pot!
+            if (hasCan)
+              Positioned(
+                left: potLeft + potW + 8,
+                top: potBottom - 46,
+                width: 56,
+                child: IgnorePointer(
+                  child: Image.asset(
+                    'assets/icons/garden_watering_can.png',
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            // 9. Adorable cuddling tuxedo & ginger pair hugging cheek-to-cheek!
+            AnimatedBuilder(
+              animation: widget.ambient,
+              builder: (_, _) {
+                final purr =
+                    1.0 + sin(widget.ambient.value * 2 * pi * 1.1) * 0.022;
+                return Positioned(
+                  left: hasBench
+                      ? imgRect.left + imgRect.width * 0.10
+                      : imgRect.left + imgRect.width * 0.12,
+                  top: hasBench
+                      ? imgRect.top + imgRect.height * 0.635
+                      : imgRect.top + imgRect.height * 0.77,
+                  width: 78,
+                  child: IgnorePointer(
+                    child: Transform.scale(
+                      alignment: Alignment.bottomCenter,
+                      scaleX: 1.0 + (purr - 1.0) * 0.5,
+                      scaleY: purr,
+                      child: Image.asset(
+                        'assets/icons/house_cuddle_pair.png',
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            // 10. Ground floor cat admiring the garden on the right side.
             AnimatedBuilder(
               animation: widget.ambient,
               builder: (_, _) {
                 final breath =
-                    1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.025;
+                    1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.022;
                 return Positioned(
-                  left: imgRect.left + imgRect.width * 0.12,
-                  top: imgRect.top + imgRect.height * 0.75,
-                  width: 72,
+                  left: imgRect.left + imgRect.width * 0.72,
+                  top: imgRect.top + imgRect.height * 0.76,
+                  width: 68,
                   child: IgnorePointer(
                     child: Transform.scale(
                       alignment: Alignment.bottomCenter,
@@ -231,7 +382,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 );
               },
             ),
-            // Cozy growth stage pill at top with subtle stage preview toggle!
+            // 11. Compact growth stage pill at top with subtle stage preview toggle!
             Positioned(
               left: 14,
               right: 14,
@@ -357,4 +508,169 @@ class _GardenRoomViewState extends State<GardenRoomView>
       },
     );
   }
+}
+
+/// Cozy hand-drawn oak wooden branch perch with a cat resting naturally on top!
+class _BranchPerchWithCat extends StatelessWidget {
+  const _BranchPerchWithCat({
+    required this.width,
+    required this.catAsset,
+    required this.bob,
+  });
+
+  final double width;
+  final String catAsset;
+  final double bob;
+
+  @override
+  Widget build(BuildContext context) {
+    final perchW = max(56.0, width);
+    return IgnorePointer(
+      child: SizedBox(
+        width: perchW,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: <Widget>[
+            // Cozy oak plank shelf tucked firmly on the branch!
+            Container(
+              width: perchW,
+              height: 11,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD8AF82),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFF5A4035), width: 1.8),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: const Color(0xFF4E362C).withValues(alpha: 0.24),
+                    blurRadius: 3,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+            ),
+            // Cat seated flush on the wooden perch!
+            Padding(
+              padding: EdgeInsets.only(bottom: 7 + bob * 0.35),
+              child: Image.asset(
+                catAsset,
+                width: perchW * 0.86,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Subtle seasonal atmosphere & arched-glass weather particles for **Садик**.
+class _GardenAtmospherePainter extends CustomPainter {
+  const _GardenAtmospherePainter({
+    required this.t,
+    required this.imgRect,
+    required this.windowId,
+    required this.showNight,
+    required this.showLights,
+  });
+
+  final double t;
+  final Rect imgRect;
+  final String windowId;
+  final bool showNight;
+  final bool showLights;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Glass window region sits neatly in upper 62% of the conservatory.
+    final glassClip = Rect.fromLTWH(
+      imgRect.left + imgRect.width * 0.06,
+      imgRect.top + imgRect.height * 0.08,
+      imgRect.width * 0.88,
+      imgRect.height * 0.56,
+    );
+
+    if (windowId == 'win_snow' || windowId == 'win_rain' || windowId == 'win_sakura') {
+      canvas.save();
+      canvas.clipRect(glassClip);
+      for (var i = 0; i < 20; i++) {
+        final seed = i * 37.3;
+        final u = (seed % 100) / 100.0;
+        final speed = windowId == 'win_rain' ? 2.4 : 0.7;
+        final y = glassClip.top + ((t * speed + (seed * 0.13)) % 1.0) * glassClip.height;
+        final x = glassClip.left +
+            ((u + sin(t * 2 * pi + i) * 0.03) % 1.0) * glassClip.width;
+        if (windowId == 'win_snow') {
+          canvas.drawCircle(
+            Offset(x, y),
+            2.4 + (i % 3) * 1.1,
+            Paint()..color = Colors.white.withValues(alpha: 0.78),
+          );
+        } else if (windowId == 'win_rain') {
+          canvas.drawLine(
+            Offset(x, y),
+            Offset(x - 4, y + 14),
+            Paint()
+              ..color = const Color(0xFFD6EAF8).withValues(alpha: 0.55)
+              ..strokeWidth = 1.4
+              ..strokeCap = StrokeCap.round,
+          );
+        } else {
+          canvas.save();
+          canvas.translate(x, y);
+          canvas.rotate(t * 2 * pi + i);
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset.zero, width: 7.5, height: 4.5),
+            Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.86),
+          );
+          canvas.restore();
+        }
+      }
+      canvas.restore();
+    }
+
+    if (showLights) {
+      final y0 = imgRect.top + imgRect.height * 0.19;
+      final yMid = imgRect.top + imgRect.height * 0.25;
+      final path = Path()
+        ..moveTo(imgRect.left, y0)
+        ..quadraticBezierTo(imgRect.center.dx, yMid + 14, imgRect.right, y0);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFF5A4035).withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+      for (var i = 1; i <= 7; i++) {
+        final u = i / 8.0;
+        final inv = 1.0 - u;
+        final x = imgRect.left + imgRect.width * u;
+        final y = inv * inv * y0 + 2 * inv * u * (yMid + 14) + u * u * y0;
+        final glow = 0.75 + 0.25 * sin(t * 2 * pi * 2 + i * 1.3);
+        canvas.drawCircle(
+          Offset(x, y + 4),
+          (showNight ? 14 : 10) * glow,
+          Paint()
+            ..color = const Color(0xFFFFD86B).withValues(
+              alpha: showNight ? 0.55 : 0.36,
+            ),
+        );
+        canvas.drawCircle(
+          Offset(x, y + 4),
+          4.0,
+          Paint()..color = const Color(0xFFFFF5C2),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GardenAtmospherePainter old) =>
+      old.t != t ||
+      old.windowId != windowId ||
+      old.showNight != showNight ||
+      old.showLights != showLights;
 }

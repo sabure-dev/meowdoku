@@ -224,6 +224,15 @@ class AppSettingsController extends ChangeNotifier {
       ? equippedPlants.isEmpty
       : equippedPlants.contains(plantId);
 
+  /// Returns ALL currently placed garden conservatory items (multi-equip).
+  Set<String> get equippedGardenItems {
+    final raw = _equippedRoomItems['garden_items'];
+    if (raw == null || raw.isEmpty) return const <String>{};
+    return raw.split(',').where((s) => s.isNotEmpty).toSet();
+  }
+
+  bool isGardenItemEquipped(String id) => equippedGardenItems.contains(id);
+
   Map<String, String> get catNames {
     final raw = _equippedRoomItems['cat_names_json'];
     if (raw == null || raw.isEmpty) return const <String, String>{};
@@ -755,6 +764,14 @@ class AppSettingsController extends ChangeNotifier {
       if (toys.isNotEmpty) {
         _equippedRoomItems[RoomSlot.toy.name] = toys.first;
       }
+    } else if (item.slot == RoomSlot.garden) {
+      final g = Set<String>.from(equippedGardenItems);
+      if (justBought) {
+        g.add(item.id);
+      } else if (!g.remove(item.id)) {
+        g.add(item.id);
+      }
+      _equippedRoomItems['garden_items'] = g.join(',');
     } else if (item.slot == RoomSlot.plant) {
       if (item.id == 'plant_none') {
         _equippedRoomItems['plants'] = '';

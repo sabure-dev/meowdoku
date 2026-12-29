@@ -143,13 +143,16 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
                       final item = items[i];
                       final owned = widget.settings.ownsRoomItem(item.id);
                       final isMultiSlot = item.slot == RoomSlot.toy ||
+                          item.slot == RoomSlot.garden ||
                           (item.slot == RoomSlot.plant &&
                               item.id != 'plant_none');
                       final equipped = item.slot == RoomSlot.toy
                           ? widget.settings.isToyEquipped(item.id)
-                          : (item.slot == RoomSlot.plant
-                                ? widget.settings.isPlantEquipped(item.id)
-                                : item.id == equippedId);
+                          : (item.slot == RoomSlot.garden
+                                ? widget.settings.isGardenItemEquipped(item.id)
+                                : (item.slot == RoomSlot.plant
+                                      ? widget.settings.isPlantEquipped(item.id)
+                                      : item.id == equippedId));
                       final canAfford = widget.settings.paws >= item.price;
 
                       return Container(
@@ -288,7 +291,8 @@ class _RoomShopSheetState extends State<RoomShopSheet> {
         item.id == 'toy_yarn' ||
         item.id == 'toy_butterfly' ||
         item.id == 'toy_mouse' ||
-        item.id == 'plant_lights') {
+        item.id == 'plant_lights' ||
+        item.id == 'garden_lights') {
       return CustomPaint(
         size: const Size(50, 50),
         painter: _ShopItemMiniPainter(item.id),
@@ -388,7 +392,7 @@ class _ShopItemMiniPainter extends CustomPainter {
       canvas.drawOval(body, stroke);
       canvas.drawCircle(c.translate(7, -5), 3.6, Paint()..color = const Color(0xFFE2C3C7));
       canvas.drawCircle(c.translate(12, 0), 2.0, Paint()..color = const Color(0xFFE87E9C));
-    } else if (itemId == 'plant_lights') {
+    } else if (itemId == 'plant_lights' || itemId == 'garden_lights') {
       final path = Path()
         ..moveTo(5, 16)
         ..quadraticBezierTo(size.width * 0.5, 32, size.width - 5, 16);
