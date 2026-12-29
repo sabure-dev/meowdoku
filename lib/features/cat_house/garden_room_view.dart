@@ -24,6 +24,12 @@ class GardenRoomView extends StatefulWidget {
     this.windowId = 'win_sunny',
     this.showNight = false,
     this.gardenItems = const <String>{},
+    this.designMode = false,
+    this.furnitureLayout = const <String, Offset>{},
+    this.furnitureFlips = const <String>{},
+    this.onMoveItem,
+    this.onFlipItem,
+    this.onResetLayout,
     this.feedback,
     this.visitTreeStage,
     this.onTreeTap,
@@ -34,6 +40,12 @@ class GardenRoomView extends StatefulWidget {
   final String windowId;
   final bool showNight;
   final Set<String> gardenItems;
+  final bool designMode;
+  final Map<String, Offset> furnitureLayout;
+  final Set<String> furnitureFlips;
+  final void Function(String key, Offset pos)? onMoveItem;
+  final ValueChanged<String>? onFlipItem;
+  final VoidCallback? onResetLayout;
   final FeedbackService? feedback;
   final int? visitTreeStage;
   final VoidCallback? onTreeTap;
@@ -80,6 +92,82 @@ class _GardenRoomViewState extends State<GardenRoomView>
     292 / 263,
     411 / 297,
   ];
+
+  final Map<String, Offset> _localDrag = <String, Offset>{};
+
+  Widget _gardenItem({
+    required Rect imgRect,
+    required String layoutKey,
+    required String asset,
+    required double defLeftN,
+    required double defBottomN,
+    required double widthN,
+    required double aspect,
+  }) {
+    final pos = _localDrag[layoutKey] ??
+        widget.furnitureLayout[layoutKey] ??
+        Offset(defLeftN, defBottomN);
+    final flipped = widget.furnitureFlips.contains(layoutKey);
+    final fw = imgRect.width * widthN;
+    final fh = fw / aspect;
+    final left = imgRect.left + imgRect.width * pos.dx;
+    final top = imgRect.top + imgRect.height * pos.dy - fh;
+    final img = Transform.flip(
+      flipX: flipped,
+      child: Image.asset(asset, width: fw, height: fh, fit: BoxFit.contain),
+    );
+    if (!widget.designMode) {
+      return Positioned(
+        left: left,
+        top: top,
+        width: fw,
+        height: fh,
+        child: IgnorePointer(child: img),
+      );
+    }
+    return Positioned(
+      left: left,
+      top: top,
+      width: fw,
+      height: fh,
+      child: GestureDetector(
+        onTap: () => widget.onFlipItem?.call(layoutKey),
+        onPanUpdate: (d) {
+          final cur = _localDrag[layoutKey] ?? pos;
+          final nx = (cur.dx + d.delta.dx / imgRect.width)
+              .clamp(0.0, 1.0 - widthN);
+          final ny = (cur.dy + d.delta.dy / imgRect.height).clamp(0.55, 0.96);
+          setState(() => _localDrag[layoutKey] = Offset(nx, ny));
+        },
+        onPanEnd: (_) {
+          final p = _localDrag.remove(layoutKey);
+          if (p != null) widget.onMoveItem?.call(layoutKey, p);
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFFB703), width: 2),
+                color: const Color(0xFFFFF4C2).withValues(alpha: 0.22),
+              ),
+              child: img,
+            ),
+            const Positioned(
+              right: -6,
+              top: -6,
+              child: CircleAvatar(
+                radius: 11,
+                backgroundColor: Color(0xFFFFB703),
+                child: Icon(Icons.flip_rounded, size: 13, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -130,7 +218,6 @@ class _GardenRoomViewState extends State<GardenRoomView>
 
         final hasBench = widget.gardenItems.contains('garden_bench');
         final hasCan = widget.gardenItems.contains('garden_watering_can');
-        final hasBirdhouse = widget.gardenItems.contains('garden_birdhouse');
         final hasLights = widget.gardenItems.contains('garden_lights');
 
         final weatherTint = widget.showNight
@@ -195,30 +282,16 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 ),
               ),
             ),
-            // 4. Optional garden shop decor behind/beside the tree!
-            if (hasBirdhouse)
-              Positioned(
-                left: imgRect.left + imgRect.width * 0.72,
-                top: imgRect.top + imgRect.height * 0.56,
-                width: imgRect.width * 0.19,
-                child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/icons/garden_birdhouse.png',
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
+            // 4. Optional draggable & flippable garden bench!
             if (hasBench)
-              Positioned(
-                left: imgRect.left + imgRect.width * 0.04,
-                top: imgRect.top + imgRect.height * 0.64,
-                width: imgRect.width * 0.34,
-                child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/icons/garden_bench.png',
-                    fit: BoxFit.contain,
-                  ),
-                ),
+              _gardenItem(
+                imgRect: imgRect,
+                layoutKey: 'g_bench',
+                asset: 'assets/icons/garden_bench.png',
+                defLeftN: 0.04,
+                defBottomN: 0.80,
+                widthN: 0.34,
+                aspect: 320 / 273,
               ),
             // 5. Back half of the FIXED petite pot (soil visible behind trunk).
             Positioned(
@@ -318,17 +391,25 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 ),
               ),
             ),
-            // 8. Optional mint watering can right beside the pot!
+            // 8. Optional draggable & flippable mint watering can!
             if (hasCan)
+              _gardenItem(
+                imgRect: imgRect,
+                layoutKey: 'g_can',
+                asset: 'assets/icons/garden_watering_can.png',
+                defLeftN: 0.64,
+                defBottomN: 0.835,
+                widthN: 0.15,
+                aspect: 240 / 215,
+              ),
+            if (widget.designMode && widget.onResetLayout != null)
               Positioned(
-                left: potLeft + potW + 8,
-                top: potBottom - 46,
-                width: 56,
-                child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/icons/garden_watering_can.png',
-                    fit: BoxFit.contain,
-                  ),
+                right: 12,
+                bottom: 12,
+                child: FilledButton.tonalIcon(
+                  onPressed: widget.onResetLayout,
+                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                  label: const Text('Сброс'),
                 ),
               ),
             // 9. Ground floor cat admiring the garden on the right side.

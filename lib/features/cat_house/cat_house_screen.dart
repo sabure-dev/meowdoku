@@ -349,7 +349,6 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/tree_crown_2.png',
       'assets/icons/tree_crown_3.png',
       'assets/icons/tree_crown_4.png',
-      'assets/icons/garden_birdhouse.png',
       'assets/icons/garden_watering_can.png',
       'assets/icons/garden_bench.png',
     ]) {
@@ -1279,41 +1278,39 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                               if (!widget.isVisiting) ...<Widget>[
                                 const SizedBox(width: 8),
                                 Opacity(
-                                  opacity: _roomTab == 0 ? 1.0 : 0.35,
+                                  opacity: 1.0,
                                   child: IconButton.filledTonal(
                                     tooltip: _designMode
                                         ? 'Готово'
                                         : 'Переставить мебель',
                                     style: IconButton.styleFrom(
-                                      backgroundColor: _designMode && _roomTab == 0
+                                      backgroundColor: _designMode
                                           ? const Color(0xFF5D9E4E)
                                           : AppColors.surface,
-                                      foregroundColor: _designMode && _roomTab == 0
+                                      foregroundColor: _designMode
                                           ? Colors.white
                                           : AppColors.iconPrimary,
                                       minimumSize: const Size(40, 40),
                                     ),
-                                    onPressed: _roomTab == 0
-                                        ? () {
-                                            widget.feedback?.uiPop();
-                                            setState(() {
-                                              _designMode = !_designMode;
-                                              _laserMode = false;
-                                              _statusToast = _designMode
-                                                  ? 'Перетаскивайте мебель пальцем!'
-                                                  : 'Расстановка сохранена ✨';
-                                            });
-                                            if (!_designMode) {
-                                              CatHouseSocialService.publishMyRoom(
-                                                CatHouseSnapshot.fromSettings(
-                                                  widget.settings,
-                                                ),
-                                              );
-                                            }
-                                          }
-                                        : null,
+                                    onPressed: () {
+                                      widget.feedback?.uiPop();
+                                      setState(() {
+                                        _designMode = !_designMode;
+                                        _laserMode = false;
+                                        _statusToast = _designMode
+                                            ? 'Тяните для переноса • тап = зеркало ⇄'
+                                            : 'Расстановка сохранена ✨';
+                                      });
+                                      if (!_designMode) {
+                                        CatHouseSocialService.publishMyRoom(
+                                          CatHouseSnapshot.fromSettings(
+                                            widget.settings,
+                                          ),
+                                        );
+                                      }
+                                    },
                                     icon: Icon(
-                                      _designMode && _roomTab == 0
+                                      _designMode
                                           ? Icons.check_rounded
                                           : Icons.open_with_rounded,
                                       size: 19,
@@ -1342,6 +1339,31 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           ? (_visitSnapshot?.gardenItems ??
                                                 const <String>{})
                                           : widget.settings.equippedGardenItems,
+                                      designMode: _designMode && !widget.isVisiting,
+                                      furnitureLayout: widget.isVisiting
+                                          ? (_visitSnapshot?.furnitureOffsets ??
+                                                const <String, Offset>{})
+                                          : widget.settings.furnitureLayout,
+                                      furnitureFlips: widget.isVisiting
+                                          ? (_visitSnapshot?.furnitureFlips ??
+                                                const <String>{})
+                                          : widget.settings.furnitureFlips,
+                                      onMoveItem: (k, p) => widget.settings
+                                          .saveFurnitureOffset(k, p),
+                                      onFlipItem: (k) {
+                                        widget.feedback?.uiPop();
+                                        widget.settings.toggleFurnitureFlip(k);
+                                      },
+                                      onResetLayout: () async {
+                                        await widget.settings
+                                            .resetFurnitureLayout();
+                                        if (mounted) {
+                                          setState(
+                                            () => _statusToast =
+                                                'Расстановка сброшена',
+                                          );
+                                        }
+                                      },
                                       feedback: widget.feedback,
                                       visitTreeStage: widget.isVisiting
                                           ? (_visitSnapshot?.treeStage ?? 0)
@@ -2101,6 +2123,11 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     final top = imgRect.top + imgRect.height * effBottomN - fh;
     final draggable = _designMode && !widget.isVisiting && layoutKey != null;
 
+    final flipped = layoutKey != null &&
+        (widget.isVisiting
+            ? (_visitSnapshot?.furnitureFlips.contains(layoutKey) ?? false)
+            : widget.settings.isFurnitureFlipped(layoutKey));
+
     final inner = Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.bottomCenter,
@@ -2127,14 +2154,27 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                   color: const Color(0xFFFFF4C2).withValues(alpha: 0.20),
                 )
               : const BoxDecoration(),
-          child: Image.asset(
-            asset,
-            width: fw,
-            height: fh,
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
+          child: Transform.flip(
+            flipX: flipped,
+            child: Image.asset(
+              asset,
+              width: fw,
+              height: fh,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+            ),
           ),
         ),
+        if (draggable)
+          const Positioned(
+            right: -6,
+            top: -6,
+            child: CircleAvatar(
+              radius: 10,
+              backgroundColor: Color(0xFFFFB703),
+              child: Icon(Icons.flip_rounded, size: 12, color: Colors.white),
+            ),
+          ),
       ],
     );
 
@@ -2145,6 +2185,10 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       height: fh,
       child: draggable
           ? GestureDetector(
+              onTap: () {
+                widget.feedback?.uiPop();
+                widget.settings.toggleFurnitureFlip(layoutKey);
+              },
               onPanUpdate: (d) {
                 final cur = _dragOverrides[layoutKey] ??
                     Offset(effLeftN, effBottomN);

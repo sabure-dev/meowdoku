@@ -42,6 +42,7 @@ class CatHouseSnapshot {
     this.catNames = const <String, String>{},
     this.catAccessories = const <String, String>{},
     this.furnitureOffsets = const <String, Offset>{},
+    this.furnitureFlips = const <String>{},
     this.treeStage = 0,
     this.likes = 0,
   });
@@ -57,6 +58,7 @@ class CatHouseSnapshot {
   final Map<String, String> catNames;
   final Map<String, String> catAccessories;
   final Map<String, Offset> furnitureOffsets;
+  final Set<String> furnitureFlips;
   final int treeStage;
   final int likes;
 
@@ -73,6 +75,7 @@ class CatHouseSnapshot {
       catNames: Map<String, String>.of(s.catNames),
       catAccessories: Map<String, String>.of(s.catAccessories),
       furnitureOffsets: Map<String, Offset>.of(s.furnitureLayout),
+      furnitureFlips: Set<String>.of(s.furnitureFlips),
       treeStage: catTreeStageForLevels(s.completedLevels.length),
     );
   }
@@ -131,6 +134,7 @@ class CatHouseSnapshot {
       catNames: parseMap(json['catNames']),
       catAccessories: parseMap(json['catAccessories']),
       furnitureOffsets: parseOffsets(json['layout']),
+      furnitureFlips: parseSet(json['flips'], const <String>{}),
       treeStage: (json['treeStage'] as num?)?.toInt().clamp(0, 7) ?? 0,
       likes: likes,
     );
@@ -151,6 +155,7 @@ class CatHouseSnapshot {
       for (final e in furnitureOffsets.entries)
         e.key: <double>[e.value.dx, e.value.dy],
     },
+    'flips': furnitureFlips.toList(growable: false),
     'treeStage': treeStage,
   };
 }

@@ -735,6 +735,24 @@ class AppSettingsController extends ChangeNotifier {
 
   Future<void> resetFurnitureLayout() async {
     _equippedRoomItems.remove('layout_json');
+    _equippedRoomItems.remove('flips_json');
+    notifyListeners();
+    await _persistCatHouse();
+  }
+
+  /// Keys of furniture items horizontally flipped by the user in Design mode.
+  Set<String> get furnitureFlips {
+    final raw = _equippedRoomItems['flips_json'];
+    if (raw == null || raw.isEmpty) return const <String>{};
+    return raw.split(',').where((s) => s.isNotEmpty).toSet();
+  }
+
+  bool isFurnitureFlipped(String key) => furnitureFlips.contains(key);
+
+  Future<void> toggleFurnitureFlip(String key) async {
+    final flips = Set<String>.from(furnitureFlips);
+    if (!flips.remove(key)) flips.add(key);
+    _equippedRoomItems['flips_json'] = flips.join(',');
     notifyListeners();
     await _persistCatHouse();
   }

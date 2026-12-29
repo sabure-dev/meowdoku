@@ -345,15 +345,6 @@ class CatHouseCatalog {
       previewAsset: 'assets/icons/garden_watering_can.png',
     ),
     RoomItem(
-      id: 'garden_birdhouse',
-      slot: RoomSlot.garden,
-      name: 'Скворечник с птичкой',
-      subtitle: 'Маленький гость в садике',
-      price: 75,
-      swatch: Color(0xFFA7C49C),
-      previewAsset: 'assets/icons/garden_birdhouse.png',
-    ),
-    RoomItem(
       id: 'garden_lights',
       slot: RoomSlot.garden,
       name: 'Фонарики под куполом',
