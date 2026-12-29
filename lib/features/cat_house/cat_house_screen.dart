@@ -19,6 +19,7 @@ import 'cat_roster_sheet.dart';
 import 'garden_room_view.dart';
 import 'guestbook_sheet.dart';
 import 'house_events_catalog.dart';
+import 'kitchen_room_view.dart';
 import 'rare_visitors_catalog.dart';
 import 'room_ambient_overlay.dart';
 import 'room_shop_sheet.dart';
@@ -345,6 +346,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/acc_daisy.png',
       'assets/icons/room_garden.jpg',
       'assets/icons/room_attic.jpg',
+      'assets/icons/room_kitchen.jpg',
       'assets/icons/postcard_attic.jpg',
       'assets/icons/postcard_tea.jpg',
       'assets/icons/postcard_garden.jpg',
@@ -1259,22 +1261,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   segments: const <ButtonSegment<int>>[
                                     ButtonSegment<int>(
                                       value: 0,
-                                      icon: Icon(
-                                        Icons.chair_rounded,
-                                        size: 15,
-                                      ),
                                       label: Text(
-                                        'Гостиная',
+                                        'Зал',
                                         maxLines: 1,
                                         style: TextStyle(fontSize: 12),
                                       ),
                                     ),
                                     ButtonSegment<int>(
                                       value: 1,
-                                      icon: Icon(
-                                        Icons.park_rounded,
-                                        size: 15,
-                                      ),
                                       label: Text(
                                         'Садик',
                                         maxLines: 1,
@@ -1283,12 +1277,16 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     ),
                                     ButtonSegment<int>(
                                       value: 2,
-                                      icon: Icon(
-                                        Icons.nights_stay_rounded,
-                                        size: 15,
-                                      ),
                                       label: Text(
                                         'Чердак',
+                                        maxLines: 1,
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                    ButtonSegment<int>(
+                                      value: 3,
+                                      label: Text(
+                                        'Кухня',
                                         maxLines: 1,
                                         style: TextStyle(fontSize: 12),
                                       ),
@@ -1307,9 +1305,9 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                               if (!widget.isVisiting) ...<Widget>[
                                 const SizedBox(width: 8),
                                 IgnorePointer(
-                                  ignoring: _roomTab == 2,
+                                  ignoring: _roomTab >= 2,
                                   child: Opacity(
-                                    opacity: _roomTab == 2 ? 0.30 : 1.0,
+                                    opacity: _roomTab >= 2 ? 0.30 : 1.0,
                                     child: IconButton.filledTonal(
                                     tooltip: _designMode
                                         ? 'Готово'
@@ -1358,7 +1356,38 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(24),
-                              child: _roomTab == 2
+                              child: _roomTab == 3
+                                  ? KitchenRoomView(
+                                      ambient: _ambient,
+                                      showNight: _sleepMode || !_nightLampOn,
+                                      windowId: _curWindowId,
+                                      catAccessories: <String, String>{
+                                        for (final id in const <String>[
+                                          'cat',
+                                          'ginger_cat',
+                                          'calico',
+                                          'british',
+                                        ])
+                                          id: _curCatAccessory(id),
+                                      },
+                                      canBrewTea:
+                                          widget.settings.canBrewTeaToday,
+                                      isVisiting: widget.isVisiting,
+                                      feedback: widget.feedback,
+                                      onBrewTea: () async {
+                                        final ok = await widget.settings
+                                            .brewKitchenTeaToday();
+                                        if (ok && mounted) {
+                                          setState(() {
+                                            _statusToast =
+                                                'Мятный чай готов! +15 🐾';
+                                          });
+                                        }
+                                      },
+                                      onTapStatus: (msg) =>
+                                          setState(() => _statusToast = msg),
+                                    )
+                                  : _roomTab == 2
                                   ? AtticRoomView(
                                       settings: widget.settings,
                                       ambient: _ambient,
@@ -1373,6 +1402,13 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           id: _curCatAccessory(id),
                                       },
                                       feedback: widget.feedback,
+                                      visitFlawlessWins: widget.isVisiting
+                                          ? (_visitSnapshot?.flawlessWins ?? 0)
+                                          : null,
+                                      visitPostcards: widget.isVisiting
+                                          ? (_visitSnapshot?.unlockedPostcards ??
+                                                const <String>[])
+                                          : null,
                                       onTapStatus: (msg) =>
                                           setState(() => _statusToast = msg),
                                     )
@@ -1426,6 +1462,64 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                       feedback: widget.feedback,
                                       visitTreeStage: widget.isVisiting
                                           ? (_visitSnapshot?.treeStage ?? 0)
+                                          : null,
+                                      canWaterTree:
+                                          widget.settings.canWaterTreeToday,
+                                      canHarvestBlossom: widget
+                                          .settings
+                                          .canHarvestBlossomToday,
+                                      onWaterTree: () async {
+                                        final ok = await widget.settings
+                                            .waterTreeToday();
+                                        if (ok && mounted) {
+                                          setState(
+                                            () => _statusToast =
+                                                'Дерево полито! +10 🐾 💧',
+                                          );
+                                        }
+                                      },
+                                      onHarvestBlossom: () async {
+                                        final ok = await widget.settings
+                                            .harvestBlossomToday();
+                                        if (ok && mounted) {
+                                          setState(
+                                            () => _statusToast =
+                                                'Собран цветочек! +12 🐾 🌸',
+                                          );
+                                        }
+                                      },
+                                      canWaterFriendTree:
+                                          widget.isVisiting &&
+                                          widget.settings
+                                              .canWaterFriendTreeToday(
+                                                widget.visitFriendId!,
+                                              ),
+                                      onWaterFriendTree: widget.isVisiting
+                                          ? () async {
+                                              final ok = await widget.settings
+                                                  .markFriendTreeWatered(
+                                                    widget.visitFriendId!,
+                                                  );
+                                              if (!ok) return;
+                                              await CatHouseSocialService.signGuestbook(
+                                                ownerId: widget.visitFriendId!,
+                                                visitorName: widget
+                                                    .settings
+                                                    .profileName,
+                                                visitorSkinId: widget
+                                                    .settings
+                                                    .activeSkin
+                                                    .id,
+                                                message:
+                                                    'полил(а) твоё Кото-дерево 💧',
+                                              );
+                                              if (mounted) {
+                                                setState(
+                                                  () => _statusToast =
+                                                      'Вы полили дерево друга! +5 🐾',
+                                                );
+                                              }
+                                            }
                                           : null,
                                       onTreeTap: () => setState(
                                         () => _statusToast =

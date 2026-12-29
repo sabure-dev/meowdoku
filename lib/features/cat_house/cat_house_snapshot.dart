@@ -1,5 +1,6 @@
 import 'dart:ui' show Offset;
 
+import '../profile/postcards_sheet.dart';
 import '../settings/app_settings_controller.dart';
 import 'cat_house_catalog.dart';
 
@@ -46,6 +47,8 @@ class CatHouseSnapshot {
     this.furnitureOffsets = const <String, Offset>{},
     this.furnitureFlips = const <String>{},
     this.treeStage = 0,
+    this.flawlessWins = 0,
+    this.unlockedPostcards = const <String>[],
     this.likes = 0,
   });
 
@@ -62,6 +65,8 @@ class CatHouseSnapshot {
   final Map<String, Offset> furnitureOffsets;
   final Set<String> furnitureFlips;
   final int treeStage;
+  final int flawlessWins;
+  final List<String> unlockedPostcards;
   final int likes;
 
   factory CatHouseSnapshot.fromSettings(AppSettingsController s) {
@@ -79,6 +84,8 @@ class CatHouseSnapshot {
       furnitureOffsets: Map<String, Offset>.of(s.furnitureLayout),
       furnitureFlips: Set<String>.of(s.furnitureFlips),
       treeStage: catTreeStageForLevels(s.completedLevels.length),
+      flawlessWins: s.flawlessWins,
+      unlockedPostcards: PostcardsSheet.unlockedAssets(s),
     );
   }
 
@@ -138,6 +145,10 @@ class CatHouseSnapshot {
       furnitureOffsets: parseOffsets(json['layout']),
       furnitureFlips: parseSet(json['flips'], const <String>{}),
       treeStage: (json['treeStage'] as num?)?.toInt().clamp(0, 7) ?? 0,
+      flawlessWins: (json['flawlessWins'] as num?)?.toInt() ?? 0,
+      unlockedPostcards: (json['postcards'] is List)
+          ? (json['postcards'] as List).whereType<String>().toList(growable: false)
+          : const <String>[],
       likes: likes,
     );
   }
@@ -159,5 +170,7 @@ class CatHouseSnapshot {
     },
     'flips': furnitureFlips.toList(growable: false),
     'treeStage': treeStage,
+    'flawlessWins': flawlessWins,
+    'postcards': unlockedPostcards,
   };
 }

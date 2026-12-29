@@ -667,6 +667,64 @@ class AppSettingsController extends ChangeNotifier {
     return true;
   }
 
+  // ---- Living Garden & Kitchen daily interactions ----
+  bool get canWaterTreeToday =>
+      _equippedRoomItems['tree_water_date'] != dateKey(DateTime.now());
+
+  Future<bool> waterTreeToday() async {
+    final today = dateKey(DateTime.now());
+    if (_equippedRoomItems['tree_water_date'] == today) return false;
+    _equippedRoomItems['tree_water_date'] = today;
+    _paws += 10;
+    _petMood = (_petMood + 8).clamp(0, 100);
+    notifyListeners();
+    await _persistCatHouse();
+    return true;
+  }
+
+  bool get canHarvestBlossomToday =>
+      _equippedRoomItems['tree_blossom_date'] != dateKey(DateTime.now());
+
+  Future<bool> harvestBlossomToday() async {
+    final today = dateKey(DateTime.now());
+    if (_equippedRoomItems['tree_blossom_date'] == today) return false;
+    _equippedRoomItems['tree_blossom_date'] = today;
+    _paws += 12;
+    _petMood = (_petMood + 6).clamp(0, 100);
+    notifyListeners();
+    await _persistCatHouse();
+    return true;
+  }
+
+  bool canWaterFriendTreeToday(String friendId) =>
+      _equippedRoomItems['friend_water_${friendId}_date'] !=
+      dateKey(DateTime.now());
+
+  Future<bool> markFriendTreeWatered(String friendId) async {
+    final key = 'friend_water_${friendId}_date';
+    final today = dateKey(DateTime.now());
+    if (_equippedRoomItems[key] == today) return false;
+    _equippedRoomItems[key] = today;
+    _paws += 5;
+    notifyListeners();
+    await _persistCatHouse();
+    return true;
+  }
+
+  bool get canBrewTeaToday =>
+      _equippedRoomItems['kitchen_tea_date'] != dateKey(DateTime.now());
+
+  Future<bool> brewKitchenTeaToday() async {
+    final today = dateKey(DateTime.now());
+    if (_equippedRoomItems['kitchen_tea_date'] == today) return false;
+    _equippedRoomItems['kitchen_tea_date'] = today;
+    _paws += 15;
+    _petMood = (_petMood + 10).clamp(0, 100);
+    notifyListeners();
+    await _persistCatHouse();
+    return true;
+  }
+
   Future<bool> spendPaws(int amount) async {
     if (amount <= 0) return true;
     if (_paws < amount) return false;

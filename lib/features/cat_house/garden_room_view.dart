@@ -35,6 +35,12 @@ class GardenRoomView extends StatefulWidget {
     this.feedback,
     this.visitTreeStage,
     this.onTreeTap,
+    this.canWaterTree = false,
+    this.canHarvestBlossom = false,
+    this.onWaterTree,
+    this.onHarvestBlossom,
+    this.canWaterFriendTree = false,
+    this.onWaterFriendTree,
   });
 
   final int completedLevels;
@@ -52,16 +58,30 @@ class GardenRoomView extends StatefulWidget {
   final FeedbackService? feedback;
   final int? visitTreeStage;
   final VoidCallback? onTreeTap;
+  final bool canWaterTree;
+  final bool canHarvestBlossom;
+  final VoidCallback? onWaterTree;
+  final VoidCallback? onHarvestBlossom;
+  final bool canWaterFriendTree;
+  final VoidCallback? onWaterFriendTree;
 
   @override
   State<GardenRoomView> createState() => _GardenRoomViewState();
 }
 
 class _GardenRoomViewState extends State<GardenRoomView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _sway = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 620),
+  );
+  late final AnimationController _waterFx = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  );
+  late final AnimationController _blossomFx = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
   );
   int? _previewStage;
 
@@ -225,7 +245,27 @@ class _GardenRoomViewState extends State<GardenRoomView>
   @override
   void dispose() {
     _sway.dispose();
+    _waterFx.dispose();
+    _blossomFx.dispose();
     super.dispose();
+  }
+
+  void _triggerWater() {
+    widget.feedback?.levelWon();
+    _sway.forward(from: 0);
+    _waterFx.forward(from: 0);
+    if (widget.visitTreeStage != null) {
+      widget.onWaterFriendTree?.call();
+    } else {
+      widget.onWaterTree?.call();
+    }
+  }
+
+  void _triggerHarvest() {
+    widget.feedback?.levelWon();
+    _sway.forward(from: 0);
+    _blossomFx.forward(from: 0);
+    widget.onHarvestBlossom?.call();
   }
 
   void _rustleTree() {
@@ -450,10 +490,68 @@ class _GardenRoomViewState extends State<GardenRoomView>
                                     ),
                                   ),
                                 ),
+                              // Collectible glowing blossom on mature canopy (Stage 5+)!
+                              if (stage >= 4 &&
+                                  widget.visitTreeStage == null &&
+                                  !isPreviewing &&
+                                  widget.canHarvestBlossom)
+                                Positioned(
+                                  left: treeW * 0.44,
+                                  top: treeH * 0.14 + bob * 0.8,
+                                  child: GestureDetector(
+                                    onTap: _triggerHarvest,
+                                    child: Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFE0EC),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: const Color(0xFFE07A9B),
+                                          width: 1.6,
+                                        ),
+                                        boxShadow: <BoxShadow>[
+                                          BoxShadow(
+                                            color: const Color(0xFFFF8DB8)
+                                                .withValues(alpha: 0.7),
+                                            blurRadius: 12,
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Center(
+                                        child: Text(
+                                          '🌸',
+                                          style: TextStyle(fontSize: 16),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         );
                       },
+                    ),
+                  ),
+                ),
+                // Sparkling water droplets / blossom burst FX over the tree!
+                Positioned(
+                  left: treeLeft,
+                  top: treeTop,
+                  width: treeW,
+                  height: treeH,
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge(<Listenable>[
+                        _waterFx,
+                        _blossomFx,
+                      ]),
+                      builder: (_, _) => CustomPaint(
+                        painter: _GardenFxPainter(
+                          waterT: _waterFx.value,
+                          blossomT: _blossomFx.value,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -524,7 +622,42 @@ class _GardenRoomViewState extends State<GardenRoomView>
                     );
                   },
                 ),
-                // 8. Compact growth stage pill at top with subtle stage preview toggle!
+                // 8. Action pills right under top stage card (Water tree / Friend water!).
+                if (!widget.designMode &&
+                    ((widget.visitTreeStage == null &&
+                            hasCan &&
+                            widget.canWaterTree) ||
+                        (widget.visitTreeStage != null &&
+                            widget.canWaterFriendTree)))
+                  Positioned(
+                    right: 16,
+                    bottom: 14,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF4A90C2),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 9,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      onPressed: _triggerWater,
+                      icon: const Icon(Icons.water_drop_rounded, size: 17),
+                      label: Text(
+                        widget.visitTreeStage != null
+                            ? 'Полить +5 🐾'
+                            : 'Полить +10 🐾',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                // 9. Compact growth stage pill at top with subtle stage preview toggle!
                 Positioned(
                   left: 14,
                   right: 14,
@@ -701,6 +834,53 @@ class _LanternGlowPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _LanternGlowPainter old) =>
       old.t != t || old.showNight != showNight || old.anchors != anchors;
+}
+
+/// Sparkling water-drop arc & cherry-blossom harvest burst over the cat-tree.
+class _GardenFxPainter extends CustomPainter {
+  const _GardenFxPainter({required this.waterT, required this.blossomT});
+
+  final double waterT;
+  final double blossomT;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (waterT > 0.01 && waterT < 0.99) {
+      final alpha = (1.0 - waterT).clamp(0.0, 1.0);
+      for (var i = 0; i < 12; i++) {
+        final spread = (i - 5.5) / 5.5;
+        final x = size.width * (0.50 + spread * 0.30);
+        final y = size.height * (0.14 + waterT * 0.68 + (i % 3) * 0.05);
+        canvas.drawCircle(
+          Offset(x, y),
+          3.4 + (i % 2) * 1.4,
+          Paint()
+            ..color = const Color(0xFF72C5F2).withValues(alpha: alpha * 0.90),
+        );
+      }
+    }
+    if (blossomT > 0.01 && blossomT < 0.99) {
+      final alpha = (1.0 - blossomT).clamp(0.0, 1.0);
+      final origin = Offset(size.width * 0.50, size.height * 0.18);
+      for (var i = 0; i < 10; i++) {
+        final a = (i / 10) * 2 * pi;
+        final r = 12 + blossomT * 62;
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: origin + Offset(cos(a) * r, sin(a) * r),
+            width: 8.5,
+            height: 5.5,
+          ),
+          Paint()
+            ..color = const Color(0xFFFFB7CE).withValues(alpha: alpha * 0.92),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GardenFxPainter old) =>
+      old.waterT != waterT || old.blossomT != blossomT;
 }
 
 /// Subtle seasonal atmosphere & arched-glass weather particles for **Садик**.

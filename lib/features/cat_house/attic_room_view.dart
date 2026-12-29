@@ -25,6 +25,8 @@ class AtticRoomView extends StatelessWidget {
     this.catAccessories = const <String, String>{},
     this.feedback,
     this.onTapStatus,
+    this.visitFlawlessWins,
+    this.visitPostcards,
   });
 
   final AppSettingsController settings;
@@ -33,6 +35,8 @@ class AtticRoomView extends StatelessWidget {
   final Map<String, String> catAccessories;
   final FeedbackService? feedback;
   final ValueChanged<String>? onTapStatus;
+  final int? visitFlawlessWins;
+  final List<String>? visitPostcards;
 
   static const Color _nightSpriteTint = Color(0xFFB4BBD8);
 
@@ -46,14 +50,16 @@ class AtticRoomView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final flawless = settings.flawlessWins;
+    final isVisiting = visitFlawlessWins != null;
+    final flawless = visitFlawlessWins ?? settings.flawlessWins;
     final unlocked = _constellations
         .where((c) => flawless >= c.requiredFlawless)
         .length;
     final nextGoal = unlocked < _constellations.length
         ? _constellations[unlocked].requiredFlawless
         : null;
-    final unlockedPostcards = PostcardsSheet.unlockedAssets(settings);
+    final unlockedPostcards =
+        visitPostcards ?? PostcardsSheet.unlockedAssets(settings);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -109,10 +115,14 @@ class AtticRoomView extends StatelessWidget {
                   width: imgRect.width * 0.125,
                   height: imgRect.height * 0.118,
                   child: GestureDetector(
-                    onTap: () {
-                      feedback?.uiPop();
-                      PostcardsSheet.show(context, settings);
-                    },
+                    onTap: isVisiting
+                        ? () => onTapStatus?.call(
+                            'Открыток у друга: ${unlockedPostcards.length}/8',
+                          )
+                        : () {
+                            feedback?.uiPop();
+                            PostcardsSheet.show(context, settings);
+                          },
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: <Widget>[
@@ -293,10 +303,12 @@ class AtticRoomView extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         InkWell(
-                          onTap: () {
-                            feedback?.uiPop();
-                            PostcardsSheet.show(context, settings);
-                          },
+                          onTap: isVisiting
+                              ? null
+                              : () {
+                                  feedback?.uiPop();
+                                  PostcardsSheet.show(context, settings);
+                                },
                           borderRadius: BorderRadius.circular(999),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
