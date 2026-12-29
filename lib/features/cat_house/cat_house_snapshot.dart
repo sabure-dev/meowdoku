@@ -1,8 +1,27 @@
+import 'dart:ui' show Offset;
+
 import '../settings/app_settings_controller.dart';
 import 'cat_house_catalog.dart';
 
+/// Growth stage (`0..3`) of the magical cat-tree in the **Оранжерея / Садик**,
+/// powered directly by total completed Meowdoku levels!
+int catTreeStageForLevels(int completedCount) {
+  if (completedCount >= 30) return 3; // Grand cat-tree (cats sit on branches!)
+  if (completedCount >= 15) return 2; // Blooming tree
+  if (completedCount >= 5) return 1; // Young sapling
+  return 0; // Cute two-leaf sprout
+}
+
+/// Returns `(currentThreshold, nextThreshold)` for tree growth progress bar.
+(int, int?) catTreeProgressBounds(int completedCount) {
+  if (completedCount >= 30) return (30, null);
+  if (completedCount >= 15) return (15, 30);
+  if (completedCount >= 5) return (5, 15);
+  return (0, 5);
+}
+
 /// Compact serializable snapshot of a player's **Кото-дом** shared with
-/// friends via Supabase `profiles.room_snapshot` (~300 bytes).
+/// friends via Supabase `profiles.room_snapshot`.
 class CatHouseSnapshot {
   const CatHouseSnapshot({
     this.windowId = 'win_sunny',
@@ -14,6 +33,8 @@ class CatHouseSnapshot {
     this.plants = const <String>{},
     this.catNames = const <String, String>{},
     this.catAccessories = const <String, String>{},
+    this.furnitureOffsets = const <String, Offset>{},
+    this.treeStage = 0,
     this.likes = 0,
   });
 
@@ -26,6 +47,8 @@ class CatHouseSnapshot {
   final Set<String> plants;
   final Map<String, String> catNames;
   final Map<String, String> catAccessories;
+  final Map<String, Offset> furnitureOffsets;
+  final int treeStage;
   final int likes;
 
   factory CatHouseSnapshot.fromSettings(AppSettingsController s) {
@@ -39,6 +62,8 @@ class CatHouseSnapshot {
       plants: Set<String>.of(s.equippedPlants),
       catNames: Map<String, String>.of(s.catNames),
       catAccessories: Map<String, String>.of(s.catAccessories),
+      furnitureOffsets: Map<String, Offset>.of(s.furnitureLayout),
+      treeStage: catTreeStageForLevels(s.completedLevels.length),
     );
   }
 
@@ -66,6 +91,23 @@ class CatHouseSnapshot {
       return const <String, String>{};
     }
 
+    Map<String, Offset> parseOffsets(Object? raw) {
+      if (raw is Map) {
+        final out = <String, Offset>{};
+        for (final e in raw.entries) {
+          final v = e.value;
+          if (v is List && v.length == 2 && v[0] is num && v[1] is num) {
+            out['${e.key}'] = Offset(
+              (v[0] as num).toDouble(),
+              (v[1] as num).toDouble(),
+            );
+          }
+        }
+        return out;
+      }
+      return const <String, Offset>{};
+    }
+
     final acc = json['accessory'] as String? ?? 'acc_none';
     return CatHouseSnapshot(
       windowId: json['window'] as String? ?? 'win_sunny',
@@ -77,6 +119,8 @@ class CatHouseSnapshot {
       plants: parseSet(json['plants'], const <String>{}),
       catNames: parseMap(json['catNames']),
       catAccessories: parseMap(json['catAccessories']),
+      furnitureOffsets: parseOffsets(json['layout']),
+      treeStage: (json['treeStage'] as num?)?.toInt().clamp(0, 3) ?? 0,
       likes: likes,
     );
   }
@@ -91,5 +135,10 @@ class CatHouseSnapshot {
     'plants': plants.toList(growable: false),
     'catNames': catNames,
     'catAccessories': catAccessories,
+    'layout': <String, List<double>>{
+      for (final e in furnitureOffsets.entries)
+        e.key: <double>[e.value.dx, e.value.dy],
+    },
+    'treeStage': treeStage,
   };
 }

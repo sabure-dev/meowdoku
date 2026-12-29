@@ -29,7 +29,32 @@ class RoomVisitEntry {
   }
 }
 
-/// Tiny Supabase helper for **В гости в Кото-дом к другу** and **Гостевая книга**.
+/// Pending gift parcel delivered to a friend's **Кото-дом** floor.
+class RoomGiftEntry {
+  const RoomGiftEntry({
+    required this.id,
+    required this.senderName,
+    required this.giftKind,
+    required this.pawsAmount,
+    required this.message,
+  });
+
+  final int id;
+  final String senderName;
+  final String giftKind;
+  final int pawsAmount;
+  final String message;
+
+  factory RoomGiftEntry.fromMap(Map<String, Object?> m) => RoomGiftEntry(
+    id: (m['id'] as num?)?.toInt() ?? 0,
+    senderName: m['sender_name'] as String? ?? 'Друг',
+    giftKind: m['gift_kind'] as String? ?? 'paws',
+    pawsAmount: (m['paws_amount'] as num?)?.toInt() ?? 10,
+    message: m['message'] as String? ?? 'подарил(а) посылочку!',
+  );
+}
+
+/// Supabase helper for **В гости**, **Гостевая книга**, and **Посылки друзьям**.
 class CatHouseSocialService {
   const CatHouseSocialService._();
 
@@ -68,6 +93,7 @@ class CatHouseSocialService {
         accessoryId: 'acc_daisy',
         toys: <String>{'toy_yarn', 'toy_tower', 'toy_butterfly'},
         plants: <String>{'plant_lights', 'plant_arch', 'plant_cactus'},
+        treeStage: 3,
         likes: 3,
       );
     }
@@ -129,9 +155,7 @@ class CatHouseSocialService {
         'visitor_skin_id': visitorSkinId,
         'message': message,
       });
-    } catch (_) {
-      // Offline or policy miss — ignore gracefully.
-    }
+    } catch (_) {}
   }
 
   /// Loads the latest 15 guestbook notes for the signed-in owner.
@@ -159,5 +183,63 @@ class CatHouseSocialService {
     } catch (_) {
       return const <RoomVisitEntry>[];
     }
+  }
+
+  /// Sends a wrapped watercolor gift parcel to a friend's **Кото-дом**.
+  static Future<bool> sendGiftParcel({
+    required String recipientId,
+    required String senderName,
+    required String giftKind,
+    required int pawsAmount,
+    required String message,
+  }) async {
+    final client = _clientOrNull;
+    final uid = client?.auth.currentUser?.id;
+    if (client == null || uid == null || uid == recipientId) return false;
+    try {
+      await client.from('room_gifts').insert(<String, Object?>{
+        'recipient_id': recipientId,
+        'sender_id': uid,
+        'sender_name': senderName,
+        'gift_kind': giftKind,
+        'paws_amount': pawsAmount,
+        'message': message,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Fetches unclaimed gift parcels sitting on the owner's living room floor.
+  static Future<List<RoomGiftEntry>> fetchMyPendingGifts() async {
+    final client = _clientOrNull;
+    final uid = client?.auth.currentUser?.id;
+    if (client == null || uid == null) return const <RoomGiftEntry>[];
+    try {
+      final rows = await client
+          .from('room_gifts')
+          .select('id, sender_name, gift_kind, paws_amount, message')
+          .eq('recipient_id', uid)
+          .eq('claimed', false)
+          .order('created_at', ascending: true)
+          .limit(5);
+      return rows.map(RoomGiftEntry.fromMap).toList(growable: false);
+    } catch (_) {
+      return const <RoomGiftEntry>[];
+    }
+  }
+
+  static Future<void> claimGiftParcel(int giftId) async {
+    final client = _clientOrNull;
+    final uid = client?.auth.currentUser?.id;
+    if (client == null || uid == null) return;
+    try {
+      await client
+          .from('room_gifts')
+          .update(<String, Object?>{'claimed': true})
+          .eq('id', giftId)
+          .eq('recipient_id', uid);
+    } catch (_) {}
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 
@@ -654,6 +655,78 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     await _persistCatHouse();
     return true;
+  }
+
+  Future<bool> spendPaws(int amount) async {
+    if (amount <= 0) return true;
+    if (_paws < amount) return false;
+    _paws -= amount;
+    notifyListeners();
+    await _persistCatHouse();
+    return true;
+  }
+
+  Map<String, int> get discoveredVisitors {
+    final raw = _equippedRoomItems['visitors_json'];
+    if (raw == null || raw.isEmpty) return const <String, int>{};
+    try {
+      final dec = jsonDecode(raw) as Map<String, Object?>;
+      return <String, int>{
+        for (final e in dec.entries)
+          if (e.value is num) e.key: (e.value! as num).toInt(),
+      };
+    } catch (_) {
+      return const <String, int>{};
+    }
+  }
+
+  Future<void> recordVisitorMet(String visitorId) async {
+    final map = Map<String, int>.of(discoveredVisitors);
+    map[visitorId] = (map[visitorId] ?? 0) + 1;
+    _equippedRoomItems['visitors_json'] = jsonEncode(map);
+    notifyListeners();
+    await _persistCatHouse();
+  }
+
+  Map<String, Offset> get furnitureLayout {
+    final raw = _equippedRoomItems['layout_json'];
+    if (raw == null || raw.isEmpty) return const <String, Offset>{};
+    try {
+      final dec = jsonDecode(raw) as Map<String, Object?>;
+      final out = <String, Offset>{};
+      for (final e in dec.entries) {
+        final v = e.value;
+        if (v is List && v.length == 2 && v[0] is num && v[1] is num) {
+          out[e.key] = Offset(
+            (v[0] as num).toDouble(),
+            (v[1] as num).toDouble(),
+          );
+        }
+      }
+      return out;
+    } catch (_) {
+      return const <String, Offset>{};
+    }
+  }
+
+  Future<void> saveFurnitureOffset(String key, Offset value) async {
+    final map = Map<String, Offset>.of(furnitureLayout);
+    map[key] = value;
+    _equippedRoomItems['layout_json'] = jsonEncode(<String, List<double>>{
+      for (final e in map.entries)
+        e.key: <double>[
+          double.parse(e.value.dx.toStringAsFixed(3)),
+          double.parse(e.value.dy.toStringAsFixed(3)),
+        ],
+    });
+    notifyListeners();
+    await _persistCatHouse();
+  }
+
+  Future<void> resetFurnitureLayout() async {
+    _equippedRoomItems.remove('layout_json');
+    notifyListeners();
+    await _persistCatHouse();
   }
 
   Future<void> boostPetMood(int delta) async {

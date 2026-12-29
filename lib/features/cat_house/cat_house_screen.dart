@@ -14,9 +14,13 @@ import 'cat_house_catalog.dart';
 import 'cat_house_snapshot.dart';
 import 'cat_house_social_service.dart';
 import 'cat_roster_sheet.dart';
+import 'garden_room_view.dart';
 import 'guestbook_sheet.dart';
+import 'house_events_catalog.dart';
+import 'rare_visitors_catalog.dart';
 import 'room_ambient_overlay.dart';
 import 'room_shop_sheet.dart';
+import 'visitor_album_sheet.dart';
 
 class _HouseCatSpriteSet {
   const _HouseCatSpriteSet({
@@ -255,11 +259,18 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     'Пррр!',
   ];
 
-  // Interactive furniture particle bursts & visit mode state.
+  // Interactive furniture particle bursts, visit mode, rooms, design mode, visitors & parcels!
   final List<RoomFxParticle> _fxParticles = <RoomFxParticle>[];
   CatHouseSnapshot? _visitSnapshot;
   int _visitLikes = 0;
   bool _likedThisVisit = false;
+  int _roomTab = 0; // 0 = Гостиная, 1 = Садик
+  bool _designMode = false;
+  RareVisitorCat? _activeVisitor;
+  bool _visitorGreeted = false;
+  List<RoomGiftEntry> _pendingGifts = const <RoomGiftEntry>[];
+  final List<String> _diary = <String>[];
+  final Map<String, Offset> _dragOverrides = <String, Offset>{};
 
   bool _nightLampOn = true;
   bool _showConfetti = false;
@@ -285,6 +296,9 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       CatHouseSocialService.publishMyRoom(
         CatHouseSnapshot.fromSettings(widget.settings),
       );
+      _spawnRareVisitor();
+      _loadPendingGifts();
+      _appendDiaryEntry();
     }
     _motionTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
       _tickPhysics();
@@ -327,6 +341,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/acc_bow.png',
       'assets/icons/acc_crown.png',
       'assets/icons/acc_daisy.png',
+      'assets/icons/room_garden.jpg',
+      'assets/icons/furn_gift_parcel.png',
+      'assets/icons/tree_stage_1.png',
+      'assets/icons/tree_stage_2.png',
+      'assets/icons/tree_stage_3.png',
+      'assets/icons/tree_stage_4.png',
     ]) {
       precacheImage(AssetImage(bg), context);
     }
@@ -460,6 +480,98 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     setState(() {
       _visitSnapshot = snap;
       _visitLikes = snap.likes;
+    });
+  }
+
+  Future<void> _loadPendingGifts() async {
+    final gifts = await CatHouseSocialService.fetchMyPendingGifts();
+    if (!mounted || gifts.isEmpty) return;
+    setState(() => _pendingGifts = gifts);
+  }
+
+  Future<void> _claimParcel(RoomGiftEntry gift) async {
+    widget.feedback?.levelWon();
+    setState(() {
+      _pendingGifts = _pendingGifts.where((g) => g.id != gift.id).toList();
+      _showConfetti = true;
+      _statusToast =
+          'Посылка от ${gift.senderName}: ${gift.message} (+${gift.pawsAmount} 🐾)';
+      _diary.insert(
+        0,
+        'Пришла посылка от ${gift.senderName}: ${gift.message}',
+      );
+      for (final p in _pets) {
+        p.wantsSleep = false;
+        p.sleeping = false;
+        p.hopVel = 0.20;
+        p.bubble = '🎁';
+      }
+    });
+    await widget.settings.addPaws(gift.pawsAmount);
+    await CatHouseSocialService.claimGiftParcel(gift.id);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showConfetti = false);
+    });
+  }
+
+  void _spawnRareVisitor() {
+    final treeStage = catTreeStageForLevels(
+      widget.settings.completedLevels.length,
+    );
+    final matches = RareVisitorsCatalog.all
+        .where(
+          (v) => v.isAttractedBy(
+            windowId: _curWindowId,
+            rugId: _curRugId,
+            bowlId: _curBowlId,
+            toys: _curToys,
+            plants: _curPlants,
+            treeStage: treeStage,
+          ),
+        )
+        .toList();
+    if (matches.isEmpty) return;
+    // Prefer rare seasonal/special visitors over Postman when available!
+    final rares = matches.where((v) => v.id != 'postman').toList();
+    final pool = rares.isNotEmpty && _rng.nextDouble() < 0.78 ? rares : matches;
+    _activeVisitor = pool[_rng.nextInt(pool.length)];
+    _visitorGreeted = false;
+  }
+
+  String _appendDiaryEntry() {
+    final names = PetSkins.handDrawnCats
+        .map((s) => widget.settings.catNameFor(s))
+        .toList();
+    final line = HouseEventsCatalog.generateLine(
+      rng: _rng,
+      catNames: names,
+      windowId: _curWindowId,
+      toys: _curToys,
+      plants: _curPlants,
+      treeStage: catTreeStageForLevels(widget.settings.completedLevels.length),
+    );
+    _diary.insert(0, line);
+    if (_diary.length > 30) _diary.removeLast();
+    return line;
+  }
+
+  Future<void> _greetVisitor(RareVisitorCat v) async {
+    if (_visitorGreeted) return;
+    final quote = v.quotes[_rng.nextInt(v.quotes.length)];
+    widget.feedback?.levelWon();
+    setState(() {
+      _visitorGreeted = true;
+      _showConfetti = true;
+      _statusToast = '${v.name}: «$quote» (+${v.rewardPaws} 🐾 • ${v.souvenir})';
+      _diary.insert(
+        0,
+        'В гости заглянул(а) ${v.name} и оставил(а) сувенир «${v.souvenir}»!',
+      );
+    });
+    await widget.settings.addPaws(v.rewardPaws);
+    await widget.settings.recordVisitorMet(v.id);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showConfetti = false);
     });
   }
 
@@ -708,6 +820,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
   }
 
   void _handleRoomTapUp(Offset local) {
+    if (_designMode) return;
     final imgRect = RoomAmbientOverlayPainter.coverRect(
       Size(_roomWidth, _roomHeight),
     );
@@ -943,6 +1056,28 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                               ),
                               if (!widget.isVisiting) ...<Widget>[
                                 IconButton(
+                                  tooltip: 'Альбом гостей и дневник',
+                                  onPressed: () {
+                                    widget.feedback?.uiPop();
+                                    VisitorAlbumSheet.show(
+                                      context,
+                                      settings: widget.settings,
+                                      diaryEntries: _diary,
+                                      onGenerateStory: _appendDiaryEntry,
+                                    );
+                                  },
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEAF7EE),
+                                    foregroundColor: const Color(0xFF2D6A4F),
+                                    minimumSize: const Size(36, 36),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.auto_stories_rounded,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
                                   tooltip: 'Питомцы и наряды',
                                   onPressed: () {
                                     widget.feedback?.uiPop();
@@ -954,14 +1089,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   style: IconButton.styleFrom(
                                     backgroundColor: const Color(0xFFFFF4DE),
                                     foregroundColor: const Color(0xFFB36E18),
-                                    minimumSize: const Size(38, 38),
+                                    minimumSize: const Size(36, 36),
                                   ),
                                   icon: const Icon(
                                     Icons.checkroom_rounded,
-                                    size: 19,
+                                    size: 18,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 4),
                                 IconButton(
                                   tooltip: 'Гостевая книга',
                                   onPressed: () {
@@ -974,14 +1109,14 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   style: IconButton.styleFrom(
                                     backgroundColor: AppColors.surface,
                                     foregroundColor: AppColors.iconPrimary,
-                                    minimumSize: const Size(38, 38),
+                                    minimumSize: const Size(36, 36),
                                   ),
                                   icon: const Icon(
                                     Icons.menu_book_rounded,
-                                    size: 18,
+                                    size: 17,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 4),
                               ],
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -1005,12 +1140,109 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                             ],
                           ),
                         ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: SegmentedButton<int>(
+                                  style: const ButtonStyle(
+                                    visualDensity: VisualDensity.compact,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  segments: const <ButtonSegment<int>>[
+                                    ButtonSegment<int>(
+                                      value: 0,
+                                      icon: Icon(
+                                        Icons.chair_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text('Гостиная'),
+                                    ),
+                                    ButtonSegment<int>(
+                                      value: 1,
+                                      icon: Icon(
+                                        Icons.park_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text('Садик'),
+                                    ),
+                                  ],
+                                  selected: <int>{_roomTab},
+                                  onSelectionChanged: (s) {
+                                    widget.feedback?.uiPop();
+                                    setState(() {
+                                      _roomTab = s.first;
+                                      _designMode = false;
+                                    });
+                                  },
+                                ),
+                              ),
+                              if (!widget.isVisiting && _roomTab == 0) ...<Widget>[
+                                const SizedBox(width: 8),
+                                IconButton.filledTonal(
+                                  tooltip: _designMode
+                                      ? 'Готово'
+                                      : 'Переставить мебель',
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: _designMode
+                                        ? const Color(0xFF5D9E4E)
+                                        : AppColors.surface,
+                                    foregroundColor: _designMode
+                                        ? Colors.white
+                                        : AppColors.iconPrimary,
+                                  ),
+                                  onPressed: () {
+                                    widget.feedback?.uiPop();
+                                    setState(() {
+                                      _designMode = !_designMode;
+                                      _laserMode = false;
+                                      _statusToast = _designMode
+                                          ? 'Перетаскивайте мебель пальцем!'
+                                          : 'Расстановка сохранена ✨';
+                                    });
+                                    if (!_designMode) {
+                                      CatHouseSocialService.publishMyRoom(
+                                        CatHouseSnapshot.fromSettings(
+                                          widget.settings,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  icon: Icon(
+                                    _designMode
+                                        ? Icons.check_rounded
+                                        : Icons.open_with_rounded,
+                                    size: 19,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(24),
-                              child: LayoutBuilder(
+                              child: _roomTab == 1
+                                  ? GardenRoomView(
+                                      completedLevels: widget
+                                          .settings
+                                          .completedLevels
+                                          .length,
+                                      ambient: _ambient,
+                                      feedback: widget.feedback,
+                                      visitTreeStage: widget.isVisiting
+                                          ? (_visitSnapshot?.treeStage ?? 0)
+                                          : null,
+                                      onTreeTap: () => setState(
+                                        () => _statusToast =
+                                            'Листочки приятно шелестят 🌿',
+                                      ),
+                                    )
+                                  : LayoutBuilder(
                                 builder: (context, constraints) {
                                   _roomWidth = constraints.maxWidth;
                                   _roomHeight = constraints.maxHeight;
@@ -1127,6 +1359,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         if (activeToys.contains('toy_tower'))
                                           _groundedFurniture(
                                             imgRect: imgRect,
+                                            layoutKey: 'tower',
                                             asset: 'assets/icons/furn_tower.png',
                                             leftN: 0.012,
                                             bottomN: 0.718,
@@ -1136,6 +1369,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         if (activeToys.contains('toy_aquarium'))
                                           _groundedFurniture(
                                             imgRect: imgRect,
+                                            layoutKey: 'aquarium',
                                             asset: 'assets/icons/furn_aquarium.png',
                                             leftN: activeToys.contains('toy_tower')
                                                 ? 0.232
@@ -1147,6 +1381,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         if (activePlants.contains('plant_fireplace'))
                                           _groundedFurniture(
                                             imgRect: imgRect,
+                                            layoutKey: 'fireplace',
                                             asset: 'assets/icons/furn_fireplace.png',
                                             leftN: 0.505,
                                             bottomN: 0.706,
@@ -1156,6 +1391,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         if (activePlants.contains('plant_cactus'))
                                           _groundedFurniture(
                                             imgRect: imgRect,
+                                            layoutKey: 'cactus',
                                             asset: 'assets/icons/furn_cactus.png',
                                             leftN: 0.432,
                                             bottomN: 0.716,
@@ -1164,6 +1400,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                           ),
                                         _groundedFurniture(
                                           imgRect: imgRect,
+                                          layoutKey: 'bed',
                                           asset: switch (bedId) {
                                             'bed_tent' =>
                                               'assets/icons/furn_tent.png',
@@ -1194,6 +1431,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         ),
                                         _groundedFurniture(
                                           imgRect: imgRect,
+                                          layoutKey: 'bowl',
                                           asset: switch (bowlId) {
                                             'bowl_fountain' =>
                                               'assets/icons/furn_fountain.png',
@@ -1215,6 +1453,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                         if (activePlants.contains('plant_monstera'))
                                           _groundedFurniture(
                                             imgRect: imgRect,
+                                            layoutKey: 'monstera',
                                             asset: 'assets/icons/furn_monstera.png',
                                             leftN: 0.822,
                                             bottomN: 0.905,
@@ -1247,6 +1486,140 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                                     ),
                                                   ),
                                                 ),
+                                              ),
+                                            ),
+                                          ),
+                                        if (_designMode)
+                                          Positioned(
+                                            right: 12,
+                                            top: 12,
+                                            child: FilledButton.tonalIcon(
+                                              onPressed: () async {
+                                                _dragOverrides.clear();
+                                                await widget.settings
+                                                    .resetFurnitureLayout();
+                                                setState(
+                                                  () => _statusToast =
+                                                      'Расстановка сброшена',
+                                                );
+                                              },
+                                              icon: const Icon(
+                                                Icons.restart_alt_rounded,
+                                                size: 16,
+                                              ),
+                                              label: const Text('Сброс'),
+                                            ),
+                                          ),
+                                        if (!widget.isVisiting &&
+                                            !_designMode &&
+                                            _pendingGifts.isNotEmpty)
+                                          Positioned(
+                                            left: imgRect.left +
+                                                imgRect.width * 0.43,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.73,
+                                            width: 68,
+                                            child: GestureDetector(
+                                              onTap: () => _claimParcel(
+                                                _pendingGifts.first,
+                                              ),
+                                              child: Stack(
+                                                clipBehavior: Clip.none,
+                                                children: <Widget>[
+                                                  Image.asset(
+                                                    'assets/icons/furn_gift_parcel.png',
+                                                    width: 64,
+                                                    fit: BoxFit.contain,
+                                                  ),
+                                                  Positioned(
+                                                    right: -4,
+                                                    top: -6,
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 2,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                          0xFFD85B7B,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                          999,
+                                                        ),
+                                                      ),
+                                                      child: Text(
+                                                        '🎁 ${_pendingGifts.length}',
+                                                        style: const TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w900,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        if (!widget.isVisiting &&
+                                            !_designMode &&
+                                            _activeVisitor != null)
+                                          Positioned(
+                                            left: imgRect.left +
+                                                imgRect.width * 0.62,
+                                            top: imgRect.top +
+                                                imgRect.height * 0.64,
+                                            width: 78,
+                                            child: GestureDetector(
+                                              onTap: () => _greetVisitor(
+                                                _activeVisitor!,
+                                              ),
+                                              child: Stack(
+                                                clipBehavior: Clip.none,
+                                                alignment: Alignment.topCenter,
+                                                children: <Widget>[
+                                                  Image.asset(
+                                                    _activeVisitor!.asset,
+                                                    width: 74,
+                                                    fit: BoxFit.contain,
+                                                  ),
+                                                  if (!_visitorGreeted)
+                                                    Positioned(
+                                                      top: -10,
+                                                      child: Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                          horizontal: 7,
+                                                          vertical: 2,
+                                                        ),
+                                                        decoration: BoxDecoration(
+                                                          color: const Color(
+                                                            0xFFFFD86B,
+                                                          ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                          boxShadow: AppTheme
+                                                              .subtleShadow,
+                                                        ),
+                                                        child: const Text(
+                                                          'Гость! ✨',
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight:
+                                                                FontWeight.w900,
+                                                            color: Color(
+                                                              0xFF4E362C,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
                                             ),
                                           ),
@@ -1568,6 +1941,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
 
   /// Positions a watercolor furniture PNG by its **bottom floor edge**
   /// with a soft warm cocoa contact shadow so nothing ever looks floating.
+  /// Supports live Drag & Drop in **Дизайн** mode when [layoutKey] is set!
   Widget _groundedFurniture({
     required Rect imgRect,
     required String asset,
@@ -1575,43 +1949,86 @@ class _CatHouseScreenState extends State<CatHouseScreen>
     required double bottomN,
     required double widthN,
     required double aspect,
+    String? layoutKey,
     bool shadow = true,
   }) {
+    final savedLayout = widget.isVisiting
+        ? (_visitSnapshot?.furnitureOffsets ?? const <String, Offset>{})
+        : widget.settings.furnitureLayout;
+    final override = layoutKey != null
+        ? (_dragOverrides[layoutKey] ?? savedLayout[layoutKey])
+        : null;
+    final effLeftN = override?.dx ?? leftN;
+    final effBottomN = override?.dy ?? bottomN;
+
     final fw = imgRect.width * widthN;
     final fh = fw / aspect;
-    final left = imgRect.left + imgRect.width * leftN;
-    final top = imgRect.top + imgRect.height * bottomN - fh;
+    final left = imgRect.left + imgRect.width * effLeftN;
+    final top = imgRect.top + imgRect.height * effBottomN - fh;
+    final draggable = _designMode && !widget.isVisiting && layoutKey != null;
+
+    final inner = Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.bottomCenter,
+      children: <Widget>[
+        if (shadow)
+          Positioned(
+            bottom: -3,
+            child: CustomPaint(
+              size: Size(fw * 0.90, max(8.0, fw * 0.14)),
+              painter: const _FloorShadowPainter(
+                widthFactor: 0.96,
+                opacity: 0.22,
+              ),
+            ),
+          ),
+        DecoratedBox(
+          decoration: draggable
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFFFFB703),
+                    width: 2.0,
+                  ),
+                  color: const Color(0xFFFFF4C2).withValues(alpha: 0.20),
+                )
+              : const BoxDecoration(),
+          child: Image.asset(
+            asset,
+            width: fw,
+            height: fh,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+          ),
+        ),
+      ],
+    );
+
     return Positioned(
       left: left,
       top: top,
       width: fw,
       height: fh,
-      child: IgnorePointer(
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
-          children: <Widget>[
-            if (shadow)
-              Positioned(
-                bottom: -3,
-                child: CustomPaint(
-                  size: Size(fw * 0.90, max(8.0, fw * 0.14)),
-                  painter: const _FloorShadowPainter(
-                    widthFactor: 0.96,
-                    opacity: 0.22,
-                  ),
-                ),
-              ),
-            Image.asset(
-              asset,
-              width: fw,
-              height: fh,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-            ),
-          ],
-        ),
-      ),
+      child: draggable
+          ? GestureDetector(
+              onPanUpdate: (d) {
+                final cur = _dragOverrides[layoutKey] ??
+                    Offset(effLeftN, effBottomN);
+                final nx = (cur.dx + d.delta.dx / imgRect.width)
+                    .clamp(0.0, 1.0 - widthN);
+                final ny = (cur.dy + d.delta.dy / imgRect.height)
+                    .clamp(0.64, 0.96);
+                setState(() => _dragOverrides[layoutKey] = Offset(nx, ny));
+              },
+              onPanEnd: (_) {
+                final pos = _dragOverrides[layoutKey];
+                if (pos != null) {
+                  widget.settings.saveFurnitureOffset(layoutKey, pos);
+                }
+              },
+              child: inner,
+            )
+          : IgnorePointer(child: inner),
     );
   }
 

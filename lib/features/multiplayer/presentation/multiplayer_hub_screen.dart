@@ -6,6 +6,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/pets/pet_skin.dart';
 import '../../../core/feedback/feedback_service.dart';
 import '../../cat_house/cat_house_screen.dart';
+import '../../cat_house/send_gift_sheet.dart';
 import '../../game/domain/domain.dart';
 import '../../profile/avatar_frame.dart';
 import '../../settings/app_settings_controller.dart';
@@ -694,6 +695,29 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
+                IconButton.filledTonal(
+                  tooltip: 'Отправить посылку',
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xFFFDE4E8),
+                    foregroundColor: const Color(0xFFD85B7B),
+                  ),
+                  onPressed: () async {
+                    final ok = await SendGiftSheet.show(
+                      context,
+                      settings: widget.settings,
+                      friendId: rel.profile.id,
+                      friendName: rel.profile.nickname,
+                    );
+                    if (ok == true && mounted) {
+                      setState(
+                        () => _statusMessage =
+                            'Посылка для ${rel.profile.nickname} отправлена! 🎁',
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+                ),
+                const SizedBox(width: 2),
                 IconButton.filledTonal(
                   tooltip: 'В гости в Кото-дом',
                   style: IconButton.styleFrom(
