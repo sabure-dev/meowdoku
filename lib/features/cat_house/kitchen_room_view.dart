@@ -277,7 +277,7 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                         ? sLeft + sw * 0.50 - catSize * 0.5
                         : imgRect.left + imgRect.width * 0.27;
                     final top = hasStool
-                        ? sTop + sh * 0.34 - 0.953 * catSize
+                        ? sTop + sh * 0.22 - 0.953 * catSize
                         : imgRect.top + imgRect.height * 0.855 - 0.953 * catSize;
                     final apricotBubbles = <String>[
                       if (hasCake) '🍰',
