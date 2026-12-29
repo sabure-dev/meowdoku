@@ -319,15 +319,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
         final hasCan = widget.gardenItems.contains('garden_watering_can');
         final hasLights = widget.gardenItems.contains('garden_lights');
 
-        final weatherTint = widget.showNight
-            ? const Color(0xFF1D2448).withValues(alpha: 0.44)
-            : switch (widget.windowId) {
-                'win_sunset' => const Color(0xFFFF964D).withValues(alpha: 0.22),
-                'win_snow' => const Color(0xFF9AC5E8).withValues(alpha: 0.18),
-                'win_rain' => const Color(0xFF5D768E).withValues(alpha: 0.24),
-                'win_sakura' => const Color(0xFFF6B4CA).withValues(alpha: 0.16),
-                _ => Colors.transparent,
-              };
+        final weatherTint = roomWeatherTint(widget.windowId, widget.showNight);
 
         return TweenAnimationBuilder<Color?>(
           tween: ColorTween(
@@ -359,6 +351,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 if (widget.windowId == 'win_snow' ||
                     widget.windowId == 'win_rain' ||
                     widget.windowId == 'win_sakura' ||
+                    widget.windowId == 'win_sunset' ||
                     hasLights ||
                     widget.showNight)
                   IgnorePointer(
@@ -909,44 +902,14 @@ class _GardenAtmospherePainter extends CustomPainter {
       imgRect.height * 0.56,
     );
 
-    if (windowId == 'win_snow' || windowId == 'win_rain' || windowId == 'win_sakura') {
-      canvas.save();
-      canvas.clipRect(glassClip);
-      for (var i = 0; i < 20; i++) {
-        final seed = i * 37.3;
-        final u = (seed % 100) / 100.0;
-        final speed = windowId == 'win_rain' ? 2.4 : 0.7;
-        final y = glassClip.top + ((t * speed + (seed * 0.13)) % 1.0) * glassClip.height;
-        final x = glassClip.left +
-            ((u + sin(t * 2 * pi + i) * 0.03) % 1.0) * glassClip.width;
-        if (windowId == 'win_snow') {
-          canvas.drawCircle(
-            Offset(x, y),
-            2.4 + (i % 3) * 1.1,
-            Paint()..color = Colors.white.withValues(alpha: 0.78),
-          );
-        } else if (windowId == 'win_rain') {
-          canvas.drawLine(
-            Offset(x, y),
-            Offset(x - 4, y + 14),
-            Paint()
-              ..color = const Color(0xFFD6EAF8).withValues(alpha: 0.55)
-              ..strokeWidth = 1.4
-              ..strokeCap = StrokeCap.round,
-          );
-        } else {
-          canvas.save();
-          canvas.translate(x, y);
-          canvas.rotate(t * 2 * pi + i);
-          canvas.drawOval(
-            Rect.fromCenter(center: Offset.zero, width: 7.5, height: 4.5),
-            Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.86),
-          );
-          canvas.restore();
-        }
-      }
-      canvas.restore();
-    }
+    paintWindowWeather(
+      canvas,
+      glassRect: glassClip,
+      t: t,
+      windowId: windowId,
+      showNight: showNight,
+      count: 20,
+    );
 
     if (showLights) {
       final y0 = imgRect.top + imgRect.height * 0.19;

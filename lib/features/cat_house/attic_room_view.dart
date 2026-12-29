@@ -22,6 +22,7 @@ class AtticRoomView extends StatefulWidget {
     super.key,
     required this.settings,
     required this.ambient,
+    this.windowId = 'win_sunny',
     this.showNight = false,
     this.atticItems = const <String>{},
     this.catAccessories = const <String, String>{},
@@ -39,6 +40,7 @@ class AtticRoomView extends StatefulWidget {
 
   final AppSettingsController settings;
   final Animation<double> ambient;
+  final String windowId;
   final bool showNight;
   final Set<String> atticItems;
   final Map<String, String> catAccessories;
@@ -149,14 +151,15 @@ class _AtticRoomViewState extends State<AtticRoomView> {
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
                 ),
-                if (widget.showNight)
+                if (roomWeatherTint(widget.windowId, widget.showNight) !=
+                    Colors.transparent)
                   IgnorePointer(
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 480),
-                      color: const Color(0xFF1A2044).withValues(alpha: 0.34),
+                      color: roomWeatherTint(widget.windowId, widget.showNight),
                     ),
                   ),
-                // 2. Twinkling golden constellations inside the skylight glass + lantern glow!
+                // 2. Window-synced weather, constellations & lantern glow!
                 IgnorePointer(
                   child: AnimatedBuilder(
                     animation: widget.ambient,
@@ -165,6 +168,7 @@ class _AtticRoomViewState extends State<AtticRoomView> {
                       painter: _AtticAtmospherePainter(
                         t: widget.ambient.value,
                         imgRect: imgRect,
+                        windowId: widget.windowId,
                         unlockedCount: unlocked,
                         showNight: widget.showNight,
                       ),
@@ -455,17 +459,35 @@ class _AtticAtmospherePainter extends CustomPainter {
   const _AtticAtmospherePainter({
     required this.t,
     required this.imgRect,
+    required this.windowId,
     required this.unlockedCount,
     required this.showNight,
   });
 
   final double t;
   final Rect imgRect;
+  final String windowId;
   final int unlockedCount;
   final bool showNight;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Synced outside weather strictly inside the arched attic skylight!
+    paintWindowWeather(
+      canvas,
+      glassRect: Rect.fromLTWH(
+        imgRect.left + imgRect.width * 0.33,
+        imgRect.top + imgRect.height * 0.25,
+        imgRect.width * 0.34,
+        imgRect.height * 0.36,
+      ),
+      t: t,
+      windowId: windowId,
+      showNight: showNight,
+      archedTop: true,
+      count: 14,
+    );
+
     final win = Rect.fromLTWH(
       imgRect.left + imgRect.width * 0.34,
       imgRect.top + imgRect.height * 0.26,
@@ -556,6 +578,7 @@ class _AtticAtmospherePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AtticAtmospherePainter old) =>
       old.t != t ||
+      old.windowId != windowId ||
       old.unlockedCount != unlockedCount ||
       old.showNight != showNight;
 }

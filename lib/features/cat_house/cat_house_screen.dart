@@ -1425,6 +1425,7 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   ? AtticRoomView(
                                       settings: widget.settings,
                                       ambient: _ambient,
+                                      windowId: _curWindowId,
                                       showNight: _sleepMode || !_nightLampOn,
                                       atticItems: widget.isVisiting
                                           ? (_visitSnapshot?.atticItems ??

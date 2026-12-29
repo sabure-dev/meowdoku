@@ -128,15 +128,7 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
 
   @override
   Widget build(BuildContext context) {
-    final weatherTint = widget.showNight
-        ? const Color(0xFF1D2448).withValues(alpha: 0.42)
-        : switch (widget.windowId) {
-            'win_sunset' => const Color(0xFFFF964D).withValues(alpha: 0.18),
-            'win_snow' => const Color(0xFF9AC5E8).withValues(alpha: 0.14),
-            'win_rain' => const Color(0xFF5D768E).withValues(alpha: 0.20),
-            'win_sakura' => const Color(0xFFF6B4CA).withValues(alpha: 0.12),
-            _ => Colors.transparent,
-          };
+    final weatherTint = roomWeatherTint(widget.windowId, widget.showNight);
 
     final hasCake = widget.kitchenItems.contains('kitchen_cake');
     final hasCroissants = widget.kitchenItems.contains('kitchen_breadbox');
@@ -188,6 +180,7 @@ class _KitchenRoomViewState extends State<KitchenRoomView>
                         t: widget.ambient.value,
                         burst: _steamBurst.value,
                         imgRect: imgRect,
+                        windowId: widget.windowId,
                         showNight: widget.showNight,
                       ),
                     ),
@@ -440,12 +433,14 @@ class _KitchenAtmospherePainter extends CustomPainter {
     required this.t,
     required this.burst,
     required this.imgRect,
+    required this.windowId,
     required this.showNight,
   });
 
   final double t;
   final double burst;
   final Rect imgRect;
+  final String windowId;
   final bool showNight;
 
   void _paintSteam(Canvas canvas, Offset spout) {
@@ -464,6 +459,21 @@ class _KitchenAtmospherePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Synced outside weather strictly inside the 4-pane kitchen window!
+    paintWindowWeather(
+      canvas,
+      glassRect: Rect.fromLTWH(
+        imgRect.left + imgRect.width * 0.355,
+        imgRect.top + imgRect.height * 0.225,
+        imgRect.width * 0.290,
+        imgRect.height * 0.245,
+      ),
+      t: t,
+      windowId: windowId,
+      showNight: showNight,
+      count: 14,
+    );
+
     final bulb = Offset(
       imgRect.left + imgRect.width * 0.50,
       imgRect.top + imgRect.height * 0.175,
@@ -506,5 +516,8 @@ class _KitchenAtmospherePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _KitchenAtmospherePainter old) =>
-      old.t != t || old.burst != burst || old.showNight != showNight;
+      old.t != t ||
+      old.burst != burst ||
+      old.windowId != windowId ||
+      old.showNight != showNight;
 }

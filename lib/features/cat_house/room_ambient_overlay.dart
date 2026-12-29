@@ -352,3 +352,104 @@ class RoomForegroundOverlayPainter extends CustomPainter {
       old.particles.isNotEmpty ||
       particles.isNotEmpty;
 }
+
+/// Unified color grading overlay synced across ALL rooms (`Садик`, `Чердак`, `Кухня`).
+Color roomWeatherTint(String windowId, bool showNight) => showNight
+    ? const Color(0xFF1D2448).withValues(alpha: 0.42)
+    : switch (windowId) {
+        'win_sunset' => const Color(0xFFFF964D).withValues(alpha: 0.20),
+        'win_snow' => const Color(0xFF9AC5E8).withValues(alpha: 0.17),
+        'win_rain' => const Color(0xFF5D768E).withValues(alpha: 0.22),
+        'win_sakura' => const Color(0xFFF6B4CA).withValues(alpha: 0.14),
+        _ => Colors.transparent,
+      };
+
+/// Draws window-clipped seasonal weather particles (`win_snow`, `win_rain`,
+/// `win_sakura`, subtle `win_sunset` glow) identically across `Садик`, `Чердак`
+/// and `Кухня` so switching rooms always keeps the exact same outside weather!
+void paintWindowWeather(
+  Canvas canvas, {
+  required Rect glassRect,
+  required double t,
+  required String windowId,
+  required bool showNight,
+  bool archedTop = false,
+  int count = 18,
+}) {
+  if (windowId != 'win_snow' &&
+      windowId != 'win_rain' &&
+      windowId != 'win_sakura' &&
+      (windowId != 'win_sunset' || showNight)) {
+    return;
+  }
+  canvas.save();
+  if (archedTop) {
+    canvas.clipRRect(
+      RRect.fromRectAndCorners(
+        glassRect,
+        topLeft: Radius.circular(glassRect.width * 0.5),
+        topRight: Radius.circular(glassRect.width * 0.5),
+      ),
+    );
+  } else {
+    canvas.clipRect(glassRect);
+  }
+
+  if (windowId == 'win_sunset' && !showNight) {
+    final sunPt = Offset(
+      glassRect.center.dx,
+      glassRect.top + glassRect.height * 0.72,
+    );
+    canvas.drawCircle(
+      sunPt,
+      glassRect.width * 0.42,
+      Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[
+            const Color(0xFFFFE599).withValues(alpha: 0.55),
+            const Color(0xFFFF964D).withValues(alpha: 0.22),
+            const Color(0xFFFF964D).withValues(alpha: 0.0),
+          ],
+        ).createShader(
+          Rect.fromCircle(center: sunPt, radius: glassRect.width * 0.42),
+        ),
+    );
+  } else {
+    for (var i = 0; i < count; i++) {
+      final seed = i * 37.3;
+      final u = (seed % 100) / 100.0;
+      final speed = windowId == 'win_rain' ? 2.4 : 0.7;
+      final y =
+          glassRect.top + ((t * speed + (seed * 0.13)) % 1.0) * glassRect.height;
+      final x =
+          glassRect.left +
+          ((u + sin(t * 2 * pi + i) * 0.03) % 1.0) * glassRect.width;
+      if (windowId == 'win_snow') {
+        canvas.drawCircle(
+          Offset(x, y),
+          2.1 + (i % 3) * 0.9,
+          Paint()..color = Colors.white.withValues(alpha: 0.78),
+        );
+      } else if (windowId == 'win_rain') {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(x - 3.5, y + 12),
+          Paint()
+            ..color = const Color(0xFFD6EAF8).withValues(alpha: 0.58)
+            ..strokeWidth = 1.3
+            ..strokeCap = StrokeCap.round,
+        );
+      } else if (windowId == 'win_sakura') {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(t * 2 * pi + i);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: 6.5, height: 4.0),
+          Paint()..color = const Color(0xFFF6B7C9).withValues(alpha: 0.86),
+        );
+        canvas.restore();
+      }
+    }
+  }
+  canvas.restore();
+}
