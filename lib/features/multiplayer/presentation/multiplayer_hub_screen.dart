@@ -22,12 +22,14 @@ class MultiplayerHubScreen extends StatefulWidget {
     required this.settings,
     this.campaignLevels = const <Puzzle>[],
     this.feedback,
+    this.embedded = false,
   });
 
   final MultiplayerRepository repository;
   final AppSettingsController settings;
   final List<Puzzle> campaignLevels;
   final FeedbackService? feedback;
+  final bool embedded;
 
   @override
   State<MultiplayerHubScreen> createState() => _MultiplayerHubScreenState();
@@ -236,22 +238,29 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                   child: Row(
                     children: <Widget>[
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: theme.surface,
-                          shape: BoxShape.circle,
-                          boxShadow: AppTheme.softShadow,
-                        ),
-                        child: IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: AppColors.iconPrimary,
+                      if (!widget.embedded)
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: theme.surface,
+                            shape: BoxShape.circle,
+                            boxShadow: AppTheme.softShadow,
                           ),
-                        ),
-                      ),
+                          child: IconButton(
+                            onPressed: () {
+                              if (Navigator.of(context).canPop()) {
+                                Navigator.of(context).pop();
+                              }
+                            },
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              color: AppColors.iconPrimary,
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(width: 42),
                       Expanded(
                         child: Text(
                           'Онлайн',

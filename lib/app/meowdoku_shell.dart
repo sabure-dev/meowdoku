@@ -262,6 +262,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
                   settings: _settings,
                   campaignLevels: _levels,
                   feedback: _feedback,
+                  embedded: true,
                 ),
                 _ => HomeScreen(
                   settings: _settings,

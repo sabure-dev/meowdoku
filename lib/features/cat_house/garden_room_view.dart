@@ -8,8 +8,8 @@ import 'room_ambient_overlay.dart';
 
 /// Second room inside the **Кото-дом**: the sunlit **Оранжерея / Садик** with
 /// an **8-stage** magical cat-tree powered by completed Meowdoku levels!
-/// Perched cats are nested INSIDE the swaying tree layer so they move cleanly
-/// with the branches when you tap it.
+/// Includes a subtle preview toggle (`Icons.visibility_rounded`) so you can
+/// inspect all 8 stages at any time right in the app.
 class GardenRoomView extends StatefulWidget {
   const GardenRoomView({
     super.key,
@@ -36,6 +36,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
     vsync: this,
     duration: const Duration(milliseconds: 620),
   );
+  int? _previewStage;
 
   static const List<String> _stageNames = <String>[
     'Зёрнышко',
@@ -47,18 +48,19 @@ class _GardenRoomViewState extends State<GardenRoomView>
     'Раскидистое дерево',
     'Великое кото-дерево',
   ];
+  static const List<int> _stageThresholds = <int>[0, 3, 7, 12, 18, 26, 36, 50];
 
   // Maps 8 stages (0..7) smoothly to our 4 watercolor tree sprites & growing sizes!
   static const List<int> _spriteForStage = <int>[1, 1, 2, 2, 3, 3, 4, 4];
   static const List<double> _stageWidths = <double>[
-    0.19,
-    0.25,
-    0.31,
-    0.38,
-    0.48,
+    0.20,
+    0.26,
+    0.32,
+    0.39,
+    0.49,
     0.58,
-    0.69,
-    0.80,
+    0.68,
+    0.78,
   ];
   static const List<double> _spriteAspects = <double>[
     166 / 200,
@@ -81,9 +83,11 @@ class _GardenRoomViewState extends State<GardenRoomView>
 
   @override
   Widget build(BuildContext context) {
-    final stage = (widget.visitTreeStage ??
+    final realStage = (widget.visitTreeStage ??
             catTreeStageForLevels(widget.completedLevels))
         .clamp(0, 7);
+    final stage = _previewStage ?? realStage;
+    final isPreviewing = _previewStage != null;
     final spriteIdx = _spriteForStage[stage];
     final (curMin, nextTarget) = catTreeProgressBounds(widget.completedLevels);
     final progress = nextTarget == null
@@ -99,11 +103,9 @@ class _GardenRoomViewState extends State<GardenRoomView>
         final treeW = imgRect.width * _stageWidths[stage];
         final treeH = treeW / _spriteAspects[spriteIdx - 1];
         final treeLeft = imgRect.left + (imgRect.width - treeW) * 0.5;
-        final treeBottom = imgRect.top + imgRect.height * 0.805;
+        // Seated cleanly lower right in the middle of the round woven mat!
+        final treeBottom = imgRect.top + imgRect.height * 0.865;
         final treeTop = treeBottom - treeH;
-
-        final mossW = max(treeW * 0.82, imgRect.width * 0.44);
-        final mossH = mossW * (117 / 380);
 
         return Stack(
           fit: StackFit.expand,
@@ -113,16 +115,16 @@ class _GardenRoomViewState extends State<GardenRoomView>
               fit: BoxFit.cover,
               gaplessPlayback: true,
             ),
-            // Soft contact shadow directly on the woven mat.
+            // Soft grounded oval shadow right beneath the terracotta pot.
             Positioned(
-              left: imgRect.left + (imgRect.width - mossW) * 0.5 + 8,
-              top: treeBottom - 10,
-              width: mossW - 16,
-              height: 18,
+              left: treeLeft + treeW * 0.25,
+              top: treeBottom - 11,
+              width: treeW * 0.50,
+              height: 16,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4E362C).withValues(alpha: 0.20),
+                    color: const Color(0xFF4E362C).withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -144,7 +146,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                   ]),
                   builder: (_, _) {
                     final v = _sway.value;
-                    final angle = sin(v * pi * 4) * 0.028 * (1 - v);
+                    final angle = sin(v * pi * 4) * 0.026 * (1 - v);
                     final bob = sin(widget.ambient.value * 2 * pi) * 1.4;
                     return Transform.rotate(
                       alignment: Alignment.bottomCenter,
@@ -159,7 +161,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                             fit: BoxFit.contain,
                             gaplessPlayback: true,
                           ),
-                          // Stage 5+ (1 cat on left branch)
+                          // Stage 5+ (1 cat sleeping on left branch)
                           if (stage >= 4)
                             Positioned(
                               left: treeW * (spriteIdx == 4 ? 0.11 : 0.14),
@@ -172,7 +174,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                                 ),
                               ),
                             ),
-                          // Stage 6+ (2nd cat on right branch!)
+                          // Stage 6+ (2nd cat sitting on right branch)
                           if (stage >= 5)
                             Positioned(
                               left: treeW * (spriteIdx == 4 ? 0.67 : 0.63),
@@ -186,7 +188,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                                 ),
                               ),
                             ),
-                          // Stage 8 (3rd cat napping in the glowing crown!)
+                          // Stage 8 (3rd cat napping on crown!)
                           if (stage >= 7)
                             Positioned(
                               left: treeW * 0.39,
@@ -206,31 +208,16 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 ),
               ),
             ),
-            // Lush watercolor mossy daisy border tucked softly across the lower
-            // edge of the pot so the pot feels petite & nestled in the garden!
-            Positioned(
-              left: imgRect.left + (imgRect.width - mossW) * 0.5,
-              top: treeBottom - mossH * 0.90,
-              width: mossW,
-              height: mossH,
-              child: IgnorePointer(
-                child: Image.asset(
-                  'assets/icons/furn_moss_base.png',
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                ),
-              ),
-            ),
-            // Ground floor cat admiring the garden!
+            // Ground floor cat admiring the garden (pulled safely inside frame).
             AnimatedBuilder(
               animation: widget.ambient,
               builder: (_, _) {
                 final breath =
                     1.0 + sin(widget.ambient.value * 2 * pi * 1.4) * 0.025;
                 return Positioned(
-                  left: imgRect.left + imgRect.width * 0.08,
-                  top: imgRect.top + imgRect.height * 0.72,
-                  width: 78,
+                  left: imgRect.left + imgRect.width * 0.12,
+                  top: imgRect.top + imgRect.height * 0.75,
+                  width: 72,
                   child: IgnorePointer(
                     child: Transform.scale(
                       alignment: Alignment.bottomCenter,
@@ -244,18 +231,18 @@ class _GardenRoomViewState extends State<GardenRoomView>
                 );
               },
             ),
-            // Cozy growth stage pill at top.
+            // Cozy growth stage pill at top with subtle stage preview toggle!
             Positioned(
               left: 14,
               right: 14,
               top: 12,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
+                  horizontal: 12,
+                  vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.88),
+                  color: Colors.white.withValues(alpha: 0.90),
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: <BoxShadow>[
                     BoxShadow(
@@ -272,48 +259,95 @@ class _GardenRoomViewState extends State<GardenRoomView>
                       children: <Widget>[
                         const Icon(
                           Icons.park_rounded,
-                          size: 17,
+                          size: 16,
                           color: Color(0xFF40916C),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             '${_stageNames[stage]} (${stage + 1}/8)',
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF4E362C),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          widget.visitTreeStage != null
-                              ? 'Садик друга'
-                              : (nextTarget == null
-                                    ? 'Макс! 3 котика'
-                                    : '${widget.completedLevels}/$nextTarget ур.'),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF6B5347),
+                        if (isPreviewing) ...<Widget>[
+                          InkWell(
+                            onTap: () => setState(
+                              () => _previewStage = (stage - 1).clamp(0, 7),
+                            ),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(Icons.chevron_left_rounded, size: 20),
+                            ),
                           ),
-                        ),
+                          InkWell(
+                            onTap: () => setState(
+                              () => _previewStage = (stage + 1).clamp(0, 7),
+                            ),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(Icons.chevron_right_rounded, size: 20),
+                            ),
+                          ),
+                        ] else
+                          Text(
+                            widget.visitTreeStage != null
+                                ? 'Садик друга'
+                                : (nextTarget == null
+                                      ? 'Макс! 3 котика'
+                                      : '${widget.completedLevels}/$nextTarget ур.'),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF6B5347),
+                            ),
+                          ),
+                        if (widget.visitTreeStage == null) ...<Widget>[
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: () => setState(
+                              () => _previewStage = isPreviewing
+                                  ? null
+                                  : realStage,
+                            ),
+                            child: Icon(
+                              isPreviewing
+                                  ? Icons.close_rounded
+                                  : Icons.visibility_rounded,
+                              size: 17,
+                              color: isPreviewing
+                                  ? const Color(0xFFD85B7B)
+                                  : const Color(0xFF6B5347),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    if (widget.visitTreeStage == null) ...<Widget>[
-                      const SizedBox(height: 6),
+                    const SizedBox(height: 5),
+                    if (isPreviewing)
+                      Text(
+                        'Превью • открывается на ${_stageThresholds[stage]} ур.',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFB36E18),
+                        ),
+                      )
+                    else if (widget.visitTreeStage == null)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(999),
                         child: LinearProgressIndicator(
                           value: progress,
-                          minHeight: 6,
+                          minHeight: 5.5,
                           backgroundColor: const Color(0xFFE7DFD3),
                           color: const Color(0xFF63A675),
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),

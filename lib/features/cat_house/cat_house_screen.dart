@@ -343,7 +343,6 @@ class _CatHouseScreenState extends State<CatHouseScreen>
       'assets/icons/acc_daisy.png',
       'assets/icons/room_garden.jpg',
       'assets/icons/furn_gift_parcel.png',
-      'assets/icons/furn_moss_base.png',
       'assets/icons/tree_stage_1.png',
       'assets/icons/tree_stage_2.png',
       'assets/icons/tree_stage_3.png',
@@ -1130,10 +1129,12 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                     ),
                                     Text(
                                       widget.isVisiting
-                                          ? 'Погладьте котиков друга • ♥ $_visitLikes'
+                                          ? 'Погладьте котиков • ♥ $_visitLikes'
                                           : (_laserMode
-                                                ? 'Водите пальцем — котики охотятся за лазером!'
+                                                ? 'Водите пальцем по комнате 🔴'
                                                 : 'Настроение: $mood% • Уют: ${widget.settings.ownedRoomItems.length}/${CatHouseCatalog.all.length}'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
@@ -1270,42 +1271,48 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                                   },
                                 ),
                               ),
-                              if (!widget.isVisiting && _roomTab == 0) ...<Widget>[
+                              if (!widget.isVisiting) ...<Widget>[
                                 const SizedBox(width: 8),
-                                IconButton.filledTonal(
-                                  tooltip: _designMode
-                                      ? 'Готово'
-                                      : 'Переставить мебель',
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: _designMode
-                                        ? const Color(0xFF5D9E4E)
-                                        : AppColors.surface,
-                                    foregroundColor: _designMode
-                                        ? Colors.white
-                                        : AppColors.iconPrimary,
-                                  ),
-                                  onPressed: () {
-                                    widget.feedback?.uiPop();
-                                    setState(() {
-                                      _designMode = !_designMode;
-                                      _laserMode = false;
-                                      _statusToast = _designMode
-                                          ? 'Перетаскивайте мебель пальцем!'
-                                          : 'Расстановка сохранена ✨';
-                                    });
-                                    if (!_designMode) {
-                                      CatHouseSocialService.publishMyRoom(
-                                        CatHouseSnapshot.fromSettings(
-                                          widget.settings,
-                                        ),
-                                      );
-                                    }
-                                  },
-                                  icon: Icon(
-                                    _designMode
-                                        ? Icons.check_rounded
-                                        : Icons.open_with_rounded,
-                                    size: 19,
+                                Opacity(
+                                  opacity: _roomTab == 0 ? 1.0 : 0.35,
+                                  child: IconButton.filledTonal(
+                                    tooltip: _designMode
+                                        ? 'Готово'
+                                        : 'Переставить мебель',
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: _designMode && _roomTab == 0
+                                          ? const Color(0xFF5D9E4E)
+                                          : AppColors.surface,
+                                      foregroundColor: _designMode && _roomTab == 0
+                                          ? Colors.white
+                                          : AppColors.iconPrimary,
+                                      minimumSize: const Size(40, 40),
+                                    ),
+                                    onPressed: _roomTab == 0
+                                        ? () {
+                                            widget.feedback?.uiPop();
+                                            setState(() {
+                                              _designMode = !_designMode;
+                                              _laserMode = false;
+                                              _statusToast = _designMode
+                                                  ? 'Перетаскивайте мебель пальцем!'
+                                                  : 'Расстановка сохранена ✨';
+                                            });
+                                            if (!_designMode) {
+                                              CatHouseSocialService.publishMyRoom(
+                                                CatHouseSnapshot.fromSettings(
+                                                  widget.settings,
+                                                ),
+                                              );
+                                            }
+                                          }
+                                        : null,
+                                    icon: Icon(
+                                      _designMode && _roomTab == 0
+                                          ? Icons.check_rounded
+                                          : Icons.open_with_rounded,
+                                      size: 19,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1815,18 +1822,29 @@ class _CatHouseScreenState extends State<CatHouseScreen>
                             ),
                           ),
                         ),
-                        if (_statusToast != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              _statusToast!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: theme.textSecondary,
-                              ),
-                            ),
+                        // Fixed 24px slot so the room canvas NEVER jumps/resizes when a toast appears!
+                        SizedBox(
+                          height: 24,
+                          child: Center(
+                            child: _statusToast == null
+                                ? null
+                                : Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: Text(
+                                      _statusToast!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: theme.textSecondary,
+                                      ),
+                                    ),
+                                  ),
                           ),
+                        ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
                           child: widget.isVisiting
