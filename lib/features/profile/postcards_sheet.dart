@@ -30,28 +30,28 @@ class PostcardsSheet extends StatelessWidget {
       title: 'Весенняя сакура',
       caption: 'Котик и тёплый чай под лепестками',
       asset: 'assets/icons/postcard_spring.jpg',
-      requiredLevels: 5,
+      requiredLevels: 15,
     ),
     _PostcardItem(
       id: 'summer',
       title: 'Летний луг',
       caption: 'Сладкий сон в ромашках с бабочками',
       asset: 'assets/icons/postcard_summer.jpg',
-      requiredLevels: 15,
+      requiredLevels: 45,
     ),
     _PostcardItem(
       id: 'autumn',
       title: 'Осенний фонарик',
       caption: 'Игры в золотых кленовых листьях',
       asset: 'assets/icons/postcard_autumn.jpg',
-      requiredLevels: 30,
+      requiredLevels: 90,
     ),
     _PostcardItem(
       id: 'winter',
       title: 'Зимнее окошко',
       caption: 'Мягкий шарфик и первый снегопад',
       asset: 'assets/icons/postcard_winter.jpg',
-      requiredLevels: 50,
+      requiredLevels: 150,
     ),
   ];
 

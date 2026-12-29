@@ -75,8 +75,6 @@ class _GardenRoomViewState extends State<GardenRoomView>
     'Раскидистое дерево',
     'Великое кото-дерево',
   ];
-  static const List<int> _stageThresholds = <int>[0, 3, 7, 12, 18, 26, 36, 50];
-
   static const Color _nightSpriteTint = Color(0xFFB4BBD8);
 
   // Pixel-measured calibration for assets/icons/tree_v2_1..8.png so EVERY
@@ -632,7 +630,7 @@ class _GardenRoomViewState extends State<GardenRoomView>
                         const SizedBox(height: 5),
                         if (isPreviewing)
                           Text(
-                            'Превью • открывается на ${_stageThresholds[stage]} ур.',
+                            'Превью • открывается на ${kCatTreeThresholds[stage]} ур.',
                             style: const TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,

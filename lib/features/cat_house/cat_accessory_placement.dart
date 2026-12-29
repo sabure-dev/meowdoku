@@ -16,7 +16,7 @@ catAccessoryPlacement(String pose, String accId) {
   if (w == 0) return null;
 
   final Offset pt = switch ((pose, accId)) {
-    ('sleep', 'acc_crown') => const Offset(0.30, 0.44),
+    ('sleep', 'acc_crown') => const Offset(0.325, 0.465),
     ('sleep', 'acc_daisy') => const Offset(0.38, 0.49),
     ('sit', 'acc_crown') => const Offset(0.56, 0.23),
     ('sit', 'acc_daisy') => const Offset(0.63, 0.27),

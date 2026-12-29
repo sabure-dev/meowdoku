@@ -3,28 +3,30 @@ import 'dart:ui' show Offset;
 import '../settings/app_settings_controller.dart';
 import 'cat_house_catalog.dart';
 
+/// Single source of truth for the 8 growth milestones of the cat-tree in the
+/// **Оранжерея / Садик** (0..200 unique completed Meowdoku levels).
+const List<int> kCatTreeThresholds = <int>[0, 10, 25, 45, 70, 105, 150, 200];
+
 /// Growth stage (`0..7` — 8 satisfying milestones!) of the magical cat-tree
 /// in the **Оранжерея / Садик**, powered directly by completed Meowdoku levels!
 int catTreeStageForLevels(int completedCount) {
-  if (completedCount >= 50) return 7; // Grand glowing cat-tree (3 cats!)
-  if (completedCount >= 36) return 6; // Tall spreading tree (2 cats!)
-  if (completedCount >= 26) return 5; // Blooming tree (2 cats!)
-  if (completedCount >= 18) return 4; // Lush flowering bush (1 cat!)
-  if (completedCount >= 12) return 3; // Tall budding sapling
-  if (completedCount >= 7) return 2; // Young sapling
-  if (completedCount >= 3) return 1; // Growing sprout
-  return 0; // Tiny seedling
+  for (var i = kCatTreeThresholds.length - 1; i >= 0; i--) {
+    if (completedCount >= kCatTreeThresholds[i]) return i;
+  }
+  return 0;
 }
 
 /// Returns `(currentThreshold, nextThreshold)` for tree growth progress bar.
 (int, int?) catTreeProgressBounds(int completedCount) {
-  const steps = <int>[0, 3, 7, 12, 18, 26, 36, 50];
-  for (var i = steps.length - 1; i >= 0; i--) {
-    if (completedCount >= steps[i]) {
-      return (steps[i], i + 1 < steps.length ? steps[i + 1] : null);
+  for (var i = kCatTreeThresholds.length - 1; i >= 0; i--) {
+    if (completedCount >= kCatTreeThresholds[i]) {
+      return (
+        kCatTreeThresholds[i],
+        i + 1 < kCatTreeThresholds.length ? kCatTreeThresholds[i + 1] : null,
+      );
     }
   }
-  return (0, 3);
+  return (kCatTreeThresholds.first, kCatTreeThresholds[1]);
 }
 
 /// Compact serializable snapshot of a player's **Кото-дом** shared with
