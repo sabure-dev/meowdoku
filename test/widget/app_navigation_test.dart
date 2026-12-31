@@ -265,6 +265,11 @@ void main() {
     expect(apkDevice.isGardenItemEquipped('garden_bench'), isTrue);
     expect(apkDevice.profileName, 'Алиса');
 
+    // Verify cloud progress carries avatar skin & frame properly.
+    final decodedPayload = apkDevice.exportCloudProgress();
+    expect(decodedPayload.containsKey('profileAvatarSkinId'), isTrue);
+    expect(decodedPayload.containsKey('profileFrameId'), isTrue);
+
     // Invalid code safely rejected without mutating state.
     expect(await apkDevice.importTransferCode('BROKEN:123'), isFalse);
     apkDevice.dispose();

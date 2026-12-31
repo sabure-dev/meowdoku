@@ -54,4 +54,57 @@ class CloudSyncService {
     });
     return merged;
   }
+
+  /// Pushes updated player stats & avatar to the public leaderboard row
+  /// (`public.profiles`) using safe `max()` semantics so an older device can
+  /// never regress a higher score, level count, or streak.
+  static Future<void> pushProfileSummary({
+    required String nickname,
+    required String avatarSkinId,
+    required String frameId,
+    required int totalScore,
+    required int completedCount,
+    required int dailyStreak,
+  }) async {
+    if (!isAvailable) return;
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final existing = await client
+          .from('profiles')
+          .select(
+            'nickname, avatar_skin_id, frame_id, total_score, completed_count, daily_streak',
+          )
+          .eq('id', uid)
+          .maybeSingle();
+      if (existing == null) return;
+
+      final existingNick = (existing['nickname'] as String? ?? '').trim();
+      final mergedNick =
+          (nickname.trim().isEmpty || nickname.trim() == 'Игрок') &&
+                  existingNick.isNotEmpty
+              ? existingNick
+              : nickname.trim();
+      final existingScore = (existing['total_score'] as num?)?.toInt() ?? 0;
+      final existingCompleted =
+          (existing['completed_count'] as num?)?.toInt() ?? 0;
+      final existingStreak = (existing['daily_streak'] as num?)?.toInt() ?? 0;
+
+      await client.from('profiles').update(<String, Object?>{
+        'nickname': mergedNick,
+        'avatar_skin_id': avatarSkinId,
+        'frame_id': frameId,
+        'total_score': totalScore > existingScore ? totalScore : existingScore,
+        'completed_count': completedCount > existingCompleted
+            ? completedCount
+            : existingCompleted,
+        'daily_streak':
+            dailyStreak > existingStreak ? dailyStreak : existingStreak,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', uid);
+    } catch (_) {
+      // Ignore offline/network errors silently so gameplay is never interrupted.
+    }
+  }
 }

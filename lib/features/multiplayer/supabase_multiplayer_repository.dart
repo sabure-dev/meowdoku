@@ -84,6 +84,14 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
               existingNick.isNotEmpty
           ? existingNick
           : nickname;
+      final existingSkin = (existing['avatar_skin_id'] as String? ?? '').trim();
+      final mergedSkin = avatarSkinId == 'cat' && existingSkin.isNotEmpty
+          ? existingSkin
+          : avatarSkinId;
+      final existingFrame = (existing['frame_id'] as String? ?? '').trim();
+      final mergedFrame = frameId == 'gold' && existingFrame.isNotEmpty
+          ? existingFrame
+          : frameId;
       final existingScore = (existing['total_score'] as num?)?.toInt() ?? 0;
       final existingCompleted =
           (existing['completed_count'] as num?)?.toInt() ?? 0;
@@ -96,8 +104,8 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
           .from('profiles')
           .update(<String, Object?>{
             'nickname': mergedNick,
-            'avatar_skin_id': avatarSkinId,
-            'frame_id': frameId,
+            'avatar_skin_id': mergedSkin,
+            'frame_id': mergedFrame,
             'total_score': mergedScore,
             'completed_count': mergedCompleted,
             'daily_streak': mergedStreak,

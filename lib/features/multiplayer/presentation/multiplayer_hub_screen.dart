@@ -359,10 +359,16 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                     ],
                     selected: <int>{_tabIndex},
                     onSelectionChanged: (s) {
+                      final next = s.first;
                       setState(() {
-                        _tabIndex = s.first;
+                        _tabIndex = next;
                         _statusMessage = null;
                       });
+                      if (next == 1) {
+                        _reloadSocialData();
+                      } else if (next == 2) {
+                        _reloadLeaderboard(_friendsOnlyLeaderboard);
+                      }
                     },
                   ),
                 ),
@@ -833,51 +839,55 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
         _ => b.totalScore.compareTo(a.totalScore),
       });
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      children: <Widget>[
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            ChoiceChip(
-              label: const Text('Топ мира'),
-              selected: !_friendsOnlyLeaderboard,
-              onSelected: (_) => _reloadLeaderboard(false),
-            ),
-            const SizedBox(width: 8),
-            ChoiceChip(
-              label: const Text('Друзья'),
-              selected: _friendsOnlyLeaderboard,
-              onSelected: (_) => _reloadLeaderboard(true),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            for (final item in const <(int, String)>[
-              (0, 'Очки'),
-              (1, 'Серия 🔥'),
-              (2, 'Уровни'),
-            ]) ...<Widget>[
-              if (item.$1 > 0) const SizedBox(width: 6),
+    return RefreshIndicator(
+      onRefresh: () => _reloadLeaderboard(_friendsOnlyLeaderboard),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
               ChoiceChip(
-                visualDensity: VisualDensity.compact,
-                label: Text(item.$2, style: const TextStyle(fontSize: 11.5)),
-                selected: _leaderboardSort == item.$1,
-                onSelected: (_) =>
-                    setState(() => _leaderboardSort = item.$1),
+                label: const Text('Топ мира'),
+                selected: !_friendsOnlyLeaderboard,
+                onSelected: (_) => _reloadLeaderboard(false),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Друзья'),
+                selected: _friendsOnlyLeaderboard,
+                onSelected: (_) => _reloadLeaderboard(true),
               ),
             ],
-          ],
-        ),
-        const SizedBox(height: 12),
-        for (var i = 0; i < sorted.length; i++) ...<Widget>[
-          _PlayerRow(player: sorted[i], rank: i + 1),
+          ),
           const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              for (final item in const <(int, String)>[
+                (0, 'Очки'),
+                (1, 'Серия 🔥'),
+                (2, 'Уровни'),
+              ]) ...<Widget>[
+                if (item.$1 > 0) const SizedBox(width: 6),
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(item.$2, style: const TextStyle(fontSize: 11.5)),
+                  selected: _leaderboardSort == item.$1,
+                  onSelected: (_) =>
+                      setState(() => _leaderboardSort = item.$1),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < sorted.length; i++) ...<Widget>[
+            _PlayerRow(player: sorted[i], rank: i + 1),
+            const SizedBox(height: 8),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

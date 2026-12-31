@@ -607,6 +607,7 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     await _saveProgressSnapshot();
     await _persistCatHouse();
+    _pushLeaderboardQuietly();
   }
 
   /// Marks today's Daily Challenge completed, awards points, and keeps streak.
@@ -621,6 +622,7 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     await _saveProgressSnapshot();
     await _persistCatHouse();
+    _pushLeaderboardQuietly();
   }
 
   /// Records a Co-op or Versus completion so multiplayer also keeps streak.
@@ -645,6 +647,7 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     await _saveProgressSnapshot();
     await _persistCatHouse();
+    _pushLeaderboardQuietly();
   }
 
   Future<void> recordStarBattleCompleted({
@@ -660,6 +663,7 @@ class AppSettingsController extends ChangeNotifier {
     await _saveProgressSnapshot();
     await _store.saveStarBattleCompleted(_starBattleCompleted);
     await _persistCatHouse();
+    _pushLeaderboardQuietly();
   }
 
   /// Awards bonus paws & keeps streak after completing a 3-level Cat Express marathon.
@@ -670,6 +674,7 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     await _saveProgressSnapshot();
     await _persistCatHouse();
+    _pushLeaderboardQuietly();
   }
 
   Future<void> addPaws(int amount) async {
@@ -946,6 +951,22 @@ class AppSettingsController extends ChangeNotifier {
           : null,
       profileFrameId: _profileFrame.name,
     );
+    _pushLeaderboardQuietly();
+    // If signed into a permanent account, also mirror avatar photo to cloud!
+    if (accountSnapshot.isLinked) {
+      syncWithCloud();
+    }
+  }
+
+  void _pushLeaderboardQuietly() {
+    CloudSyncService.pushProfileSummary(
+      nickname: _profileName,
+      avatarSkinId: _profileAvatarSkinId,
+      frameId: _profileFrame.name,
+      totalScore: _totalScore,
+      completedCount: _completedLevels.length,
+      dailyStreak: currentStreak,
+    );
   }
 
   Future<void> setAutoCrossEnabled(bool value) async {
@@ -1094,7 +1115,9 @@ class AppSettingsController extends ChangeNotifier {
 
   /// Exports portable player progress (including full Cat House!) for safe
   /// cross-device cloud sync and offline Web ↔ Android ↔ iPhone transfer codes.
-  Map<String, Object?> exportCloudProgress() => <String, Object?>{
+  Map<String, Object?> exportCloudProgress({
+    bool includeAvatarBytes = true,
+  }) => <String, Object?>{
     'completedLevels': _completedLevels.toList(growable: false),
     'bestScores': <String, int>{
       for (final e in _bestScores.entries) '${e.key}': e.value,
@@ -1117,13 +1140,18 @@ class AppSettingsController extends ChangeNotifier {
     'equippedRoomItems': Map<String, String>.of(_equippedRoomItems),
     'petMood': _petMood,
     'profileName': _profileName,
+    'profileAvatarSkinId': _profileAvatarSkinId,
     'profileFrameId': _profileFrame.name,
+    if (includeAvatarBytes && _profileAvatarBytes != null)
+      'profileAvatarB64': base64Encode(_profileAvatarBytes!),
   };
 
   /// Encodes full progress (levels, streaks, paws, all 4 Cat House rooms,
   /// visitors, layout & flips) into a portable Web ↔ APK transfer code.
   String exportTransferCode() {
-    final jsonStr = jsonEncode(exportCloudProgress());
+    final jsonStr = jsonEncode(
+      exportCloudProgress(includeAvatarBytes: false),
+    );
     return 'MEOW1:${base64Url.encode(utf8.encode(jsonStr))}';
   }
 
@@ -1211,11 +1239,21 @@ class AppSettingsController extends ChangeNotifier {
       return a.compareTo(b) >= 0 ? a : b;
     }
 
-    final remoteName = remote['profileName'] as String?;
-    final localName = local['profileName'] as String?;
-    final pickedName = (remoteName != null && remoteName.trim().isNotEmpty)
-        ? remoteName.trim()
-        : localName;
+    String pickNonDefault(String key, String defaultValue) {
+      final r = (remote[key] as String? ?? '').trim();
+      final l = (local[key] as String? ?? '').trim();
+      if (r.isNotEmpty && r != defaultValue) return r;
+      if (l.isNotEmpty && l != defaultValue) return l;
+      return r.isNotEmpty ? r : (l.isNotEmpty ? l : defaultValue);
+    }
+
+    final remoteAvatar = remote['profileAvatarB64'] as String?;
+    final localAvatar = local['profileAvatarB64'] as String?;
+    final pickedAvatar = (remoteAvatar != null && remoteAvatar.isNotEmpty)
+        ? remoteAvatar
+        : ((localAvatar != null && localAvatar.isNotEmpty)
+              ? localAvatar
+              : null);
 
     return <String, Object?>{
       'completedLevels': completed.toList(growable: false),
@@ -1236,11 +1274,10 @@ class AppSettingsController extends ChangeNotifier {
       'ownedRoomItems': owned.toList(growable: false),
       'equippedRoomItems': equipped,
       'petMood': maxInt('petMood').clamp(0, 100),
-      'profileName': ?pickedName,
-      if (remote['profileFrameId'] is String)
-        'profileFrameId': remote['profileFrameId']
-      else if (local['profileFrameId'] is String)
-        'profileFrameId': local['profileFrameId'],
+      'profileName': pickNonDefault('profileName', 'Игрок'),
+      'profileAvatarSkinId': pickNonDefault('profileAvatarSkinId', 'cat'),
+      'profileFrameId': pickNonDefault('profileFrameId', 'gold'),
+      'profileAvatarB64': ?pickedAvatar,
     };
   }
 
@@ -1302,6 +1339,19 @@ class AppSettingsController extends ChangeNotifier {
     if (pn != null && pn.trim().isNotEmpty) {
       _profileName = pn.trim();
       profileChanged = true;
+    }
+    final pas = merged['profileAvatarSkinId'] as String?;
+    if (pas != null && pas.isNotEmpty) {
+      _profileAvatarSkinId = pas;
+      profileChanged = true;
+    }
+    final pab = merged['profileAvatarB64'] as String?;
+    if (pab != null && pab.isNotEmpty) {
+      final decoded = _decodeB64(pab);
+      if (decoded != null) {
+        _profileAvatarBytes = decoded;
+        profileChanged = true;
+      }
     }
     final pf = merged['profileFrameId'] as String?;
     if (pf != null && pf.isNotEmpty) {
