@@ -1259,12 +1259,14 @@ class AppSettingsController extends ChangeNotifier {
     if (preferLocalProfile) {
       pickedAvatar =
           (localAvatar != null && localAvatar.isNotEmpty) ? localAvatar : null;
+    } else if (remote.containsKey('profileAvatarSkinId')) {
+      pickedAvatar =
+          (remoteAvatar != null && remoteAvatar.isNotEmpty)
+              ? remoteAvatar
+              : null;
     } else {
-      pickedAvatar = (remoteAvatar != null && remoteAvatar.isNotEmpty)
-          ? remoteAvatar
-          : ((localAvatar != null && localAvatar.isNotEmpty)
-                ? localAvatar
-                : null);
+      pickedAvatar =
+          (localAvatar != null && localAvatar.isNotEmpty) ? localAvatar : null;
     }
 
     return <String, Object?>{
@@ -1293,7 +1295,10 @@ class AppSettingsController extends ChangeNotifier {
     };
   }
 
-  Future<void> _applyMergedPayload(Map<String, Object?> merged) async {
+  Future<void> _applyMergedPayload(
+    Map<String, Object?> merged, {
+    bool syncAvatarClear = false,
+  }) async {
     _completedLevels
       ..clear()
       ..addAll(
@@ -1364,6 +1369,9 @@ class AppSettingsController extends ChangeNotifier {
         _profileAvatarBytes = decoded;
         profileChanged = true;
       }
+    } else if (syncAvatarClear && _profileAvatarBytes != null) {
+      _profileAvatarBytes = null;
+      profileChanged = true;
     }
     final pf = merged['profileFrameId'] as String?;
     if (pf != null && pf.isNotEmpty) {
@@ -1400,7 +1408,7 @@ class AppSettingsController extends ChangeNotifier {
         ),
       );
       if (merged == null) return false;
-      await _applyMergedPayload(merged);
+      await _applyMergedPayload(merged, syncAvatarClear: true);
       return true;
     } catch (_) {
       return false;

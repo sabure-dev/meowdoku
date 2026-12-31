@@ -109,6 +109,10 @@ class _MeowdokuShellState extends State<MeowdokuShell>
     if (_settings.musicEnabled) {
       _feedback.ensureMusicPlaying();
     }
+    if (_settings.accountSnapshot.isLinked) {
+      // Silently keep levels, Cat House, and avatar in sync across devices.
+      _settings.syncWithCloud();
+    }
   }
 
   int _lastLevelIndex() {
