@@ -45,6 +45,7 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
     required int totalScore,
     required int completedCount,
     required int dailyStreak,
+    String? avatarB64,
   }) async {
     var user = _client.auth.currentUser;
     if (user == null) {
@@ -68,6 +69,8 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
             'friend_code': friendCode,
             'nickname': nickname,
             'avatar_skin_id': avatarSkinId,
+            if (avatarB64 != null && avatarB64.isNotEmpty)
+              'avatar_b64': avatarB64,
             'frame_id': frameId,
             'total_score': totalScore,
             'completed_count': completedCount,
@@ -92,6 +95,10 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
       final mergedFrame = frameId == 'gold' && existingFrame.isNotEmpty
           ? existingFrame
           : frameId;
+      final existingAvatarB64 = existing['avatar_b64'] as String?;
+      final mergedAvatarB64 = (avatarB64 != null && avatarB64.isNotEmpty)
+          ? avatarB64
+          : existingAvatarB64;
       final existingScore = (existing['total_score'] as num?)?.toInt() ?? 0;
       final existingCompleted =
           (existing['completed_count'] as num?)?.toInt() ?? 0;
@@ -105,6 +112,7 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
           .update(<String, Object?>{
             'nickname': mergedNick,
             'avatar_skin_id': mergedSkin,
+            'avatar_b64': mergedAvatarB64,
             'frame_id': mergedFrame,
             'total_score': mergedScore,
             'completed_count': mergedCompleted,
@@ -127,6 +135,7 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
     required int totalScore,
     required int completedCount,
     required int dailyStreak,
+    String? avatarB64,
   }) async {
     final uid = currentUserId;
     if (uid == null) return;
@@ -135,6 +144,7 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
         .update(<String, Object?>{
           'nickname': nickname,
           'avatar_skin_id': avatarSkinId,
+          'avatar_b64': ?avatarB64,
           'frame_id': frameId,
           'total_score': totalScore,
           'completed_count': completedCount,

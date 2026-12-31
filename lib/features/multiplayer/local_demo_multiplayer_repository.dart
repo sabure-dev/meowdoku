@@ -64,6 +64,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
     required int totalScore,
     required int completedCount,
     required int dailyStreak,
+    String? avatarB64,
   }) async {
     _me = PlayerProfileSummary(
       id: _meId,
@@ -74,6 +75,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
       totalScore: totalScore,
       completedCount: completedCount,
       dailyStreak: dailyStreak,
+      avatarB64: avatarB64,
       isMe: true,
     );
     return _me!;
@@ -87,6 +89,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
     required int totalScore,
     required int completedCount,
     required int dailyStreak,
+    String? avatarB64,
   }) async {
     await ensureSignedIn(
       nickname: nickname,
@@ -95,6 +98,7 @@ class LocalDemoMultiplayerRepository implements MultiplayerRepository {
       totalScore: totalScore,
       completedCount: completedCount,
       dailyStreak: dailyStreak,
+      avatarB64: avatarB64,
     );
   }
 

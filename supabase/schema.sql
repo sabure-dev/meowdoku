@@ -6,6 +6,7 @@ create table if not exists public.profiles (
   friend_code text unique not null,
   nickname text not null default 'Игрок',
   avatar_skin_id text not null default 'cat',
+  avatar_b64 text check (avatar_b64 is null or length(avatar_b64) <= 200000),
   frame_id text not null default 'gold',
   total_score integer not null default 0,
   completed_count integer not null default 0,

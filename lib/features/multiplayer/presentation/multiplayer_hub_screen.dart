@@ -89,6 +89,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
       totalScore: widget.settings.totalScore,
       completedCount: widget.settings.completedLevels.length,
       dailyStreak: widget.settings.currentStreak,
+      avatarB64: widget.settings.profileAvatarB64,
     );
     await _reloadSocialData(me: me);
   }
@@ -1016,7 +1017,13 @@ class _PlayerRow extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
-          ProfileAvatar(frame: frame, skin: skin, size: 38, borderWidth: 2.5),
+          ProfileAvatar(
+            frame: frame,
+            skin: skin,
+            customBytes: player.avatarBytes,
+            size: 38,
+            borderWidth: 2.5,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

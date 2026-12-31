@@ -16,6 +16,7 @@ abstract class MultiplayerRepository {
     required int totalScore,
     required int completedCount,
     required int dailyStreak,
+    String? avatarB64,
   });
 
   Future<void> syncProfile({
@@ -25,6 +26,7 @@ abstract class MultiplayerRepository {
     required int totalScore,
     required int completedCount,
     required int dailyStreak,
+    String? avatarB64,
   });
 
   Future<List<FriendRelation>> fetchFriendRelations();

@@ -65,6 +65,8 @@ class CloudSyncService {
     required int totalScore,
     required int completedCount,
     required int dailyStreak,
+    String? avatarB64,
+    bool updateAvatarB64 = false,
   }) async {
     if (!isAvailable) return;
     final client = Supabase.instance.client;
@@ -91,7 +93,7 @@ class CloudSyncService {
           (existing['completed_count'] as num?)?.toInt() ?? 0;
       final existingStreak = (existing['daily_streak'] as num?)?.toInt() ?? 0;
 
-      await client.from('profiles').update(<String, Object?>{
+      final payload = <String, Object?>{
         'nickname': mergedNick,
         'avatar_skin_id': avatarSkinId,
         'frame_id': frameId,
@@ -102,7 +104,15 @@ class CloudSyncService {
         'daily_streak':
             dailyStreak > existingStreak ? dailyStreak : existingStreak,
         'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', uid);
+      };
+      if (updateAvatarB64) {
+        payload['avatar_b64'] =
+            (avatarB64 != null && avatarB64.isNotEmpty && avatarB64.length <= 200000)
+                ? avatarB64
+                : null;
+      }
+
+      await client.from('profiles').update(payload).eq('id', uid);
     } catch (_) {
       // Ignore offline/network errors silently so gameplay is never interrupted.
     }

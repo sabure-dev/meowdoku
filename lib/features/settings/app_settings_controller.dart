@@ -345,6 +345,10 @@ class AppSettingsController extends ChangeNotifier {
   String get profileName => _profileName;
   String get profileAvatarSkinId => _profileAvatarSkinId;
   Uint8List? get profileAvatarBytes => _profileAvatarBytes;
+  String? get profileAvatarB64 =>
+      _profileAvatarBytes != null && _profileAvatarBytes!.isNotEmpty
+          ? base64Encode(_profileAvatarBytes!)
+          : null;
   AvatarFrame get profileFrame => _profileFrame;
   PetSkin get profileAvatarSkin =>
       PetSkins.byId(_profileAvatarSkinId, customSkin: customSkin);
@@ -951,7 +955,7 @@ class AppSettingsController extends ChangeNotifier {
           : null,
       profileFrameId: _profileFrame.name,
     );
-    _pushLeaderboardQuietly();
+    _pushLeaderboardQuietly(updateAvatar: true);
     // If signed into a permanent account, push the newly edited profile
     // (including cleared/changed avatar photo & default skin!) so remote wins
     // don't roll back the user's change.
@@ -960,7 +964,7 @@ class AppSettingsController extends ChangeNotifier {
     }
   }
 
-  void _pushLeaderboardQuietly() {
+  void _pushLeaderboardQuietly({bool updateAvatar = false}) {
     CloudSyncService.pushProfileSummary(
       nickname: _profileName,
       avatarSkinId: _profileAvatarSkinId,
@@ -968,6 +972,8 @@ class AppSettingsController extends ChangeNotifier {
       totalScore: _totalScore,
       completedCount: _completedLevels.length,
       dailyStreak: currentStreak,
+      avatarB64: profileAvatarB64,
+      updateAvatarB64: updateAvatar,
     );
   }
 
@@ -1428,6 +1434,7 @@ class AppSettingsController extends ChangeNotifier {
     );
     if (res.ok) {
       await syncWithCloud(preferLocalProfile: true);
+      _pushLeaderboardQuietly(updateAvatar: true);
       _accountRevision++;
       notifyListeners();
     }

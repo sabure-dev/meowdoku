@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import '../../game/domain/domain.dart';
 
 /// Supported multiplayer game modes.
@@ -43,14 +46,26 @@ class PlayerProfileSummary {
     required this.totalScore,
     required this.completedCount,
     required this.dailyStreak,
+    this.avatarB64,
+    this.avatarBytes,
     this.isMe = false,
   });
+
+  static Uint8List? _decodeAvatar(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return base64Decode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
 
   factory PlayerProfileSummary.fromMap(
     Map<String, Object?> map, {
     String? currentUserId,
   }) {
     final id = map['id']! as String;
+    final avatarB64 = map['avatar_b64'] as String?;
     return PlayerProfileSummary(
       id: id,
       friendCode: map['friend_code'] as String? ?? 'MEOW-0000',
@@ -60,6 +75,8 @@ class PlayerProfileSummary {
       totalScore: map['total_score'] as int? ?? 0,
       completedCount: map['completed_count'] as int? ?? 0,
       dailyStreak: map['daily_streak'] as int? ?? 0,
+      avatarB64: avatarB64,
+      avatarBytes: _decodeAvatar(avatarB64),
       isMe: currentUserId != null && id == currentUserId,
     );
   }
@@ -72,6 +89,8 @@ class PlayerProfileSummary {
   final int totalScore;
   final int completedCount;
   final int dailyStreak;
+  final String? avatarB64;
+  final Uint8List? avatarBytes;
   final bool isMe;
 }
 
