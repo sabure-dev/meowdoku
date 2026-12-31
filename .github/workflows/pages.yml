@@ -1,10 +1,14 @@
-name: Deploy Meowdoku Landing to GitHub Pages
+name: Deploy Meowdoku Site & Web App to GitHub Pages
 
 on:
   push:
     branches: ["main"]
     paths:
       - "site/**"
+      - "lib/**"
+      - "assets/**"
+      - "web/**"
+      - "pubspec.yaml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -25,6 +29,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: >
+          flutter build web --release --no-wasm-dry-run --base-href "/meowdoku/play/"
+          --dart-define=SUPABASE_URL=https://csankeglfgcgqpinhaas.supabase.co
+          --dart-define=SUPABASE_ANON_KEY=sb_publishable_e9QTSceNbj_8-JZKfUnN5Q_dP-CMYqm
+      - run: rm -rf site/play && cp -r build/web site/play
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

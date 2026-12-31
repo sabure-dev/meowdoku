@@ -218,4 +218,54 @@ void main() {
     expect(mp.isLevelCompleted(1), isTrue);
     mp.dispose();
   });
+
+  test('Transfer code safely merges levels, paws and Cat House items', () async {
+    final webDevice = AppSettingsController(
+      initial: const SavedProgress(
+        completedLevels: <int>{1, 2, 3},
+        totalScore: 420,
+        dailyStreak: 4,
+        bestStreak: 6,
+        paws: 185,
+        ownedRoomItems: <String>{'attic_moon_lamp', 'kitchen_toaster'},
+        equippedRoomItems: <String, String>{
+          'attic_items': 'attic_moon_lamp',
+          'kitchen_items': 'kitchen_toaster',
+        },
+        profileName: 'Алиса',
+      ),
+    );
+    final code = webDevice.exportTransferCode();
+    expect(code.startsWith('MEOW1:'), isTrue);
+    webDevice.dispose();
+
+    final apkDevice = AppSettingsController(
+      initial: const SavedProgress(
+        completedLevels: <int>{2, 5},
+        totalScore: 300,
+        dailyStreak: 1,
+        bestStreak: 2,
+        paws: 90,
+        ownedRoomItems: <String>{'garden_bench'},
+        equippedRoomItems: <String, String>{'garden_items': 'garden_bench'},
+      ),
+    );
+    final ok = await apkDevice.importTransferCode(code);
+    expect(ok, isTrue);
+    expect(apkDevice.completedLevels, containsAll(<int>[1, 2, 3, 5]));
+    expect(apkDevice.totalScore, 420);
+    expect(apkDevice.bestStreak, 6);
+    expect(apkDevice.paws, 185);
+    expect(apkDevice.ownsRoomItem('attic_moon_lamp'), isTrue);
+    expect(apkDevice.ownsRoomItem('kitchen_toaster'), isTrue);
+    expect(apkDevice.ownsRoomItem('garden_bench'), isTrue);
+    expect(apkDevice.isAtticItemEquipped('attic_moon_lamp'), isTrue);
+    expect(apkDevice.isKitchenItemEquipped('kitchen_toaster'), isTrue);
+    expect(apkDevice.isGardenItemEquipped('garden_bench'), isTrue);
+    expect(apkDevice.profileName, 'Алиса');
+
+    // Invalid code safely rejected without mutating state.
+    expect(await apkDevice.importTransferCode('BROKEN:123'), isFalse);
+    apkDevice.dispose();
+  });
 }

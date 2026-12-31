@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
@@ -61,6 +62,93 @@ class SettingsSheet extends StatelessWidget {
       await settings.resetProgress();
       if (context.mounted) Navigator.of(context).pop();
     }
+  }
+
+  Future<void> _showTransferDialog(BuildContext context) async {
+    final controller = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        backgroundColor: settings.activeTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text(
+          'Перенос прогресса',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const Text(
+              'Скопируйте код на одном устройстве (например, в браузере) и вставьте на другом (APK или iPhone). Объединяются все уровни, стрик, лапки и Кото-дом!',
+              style: TextStyle(fontSize: 12.5, height: 1.35),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.tonalIcon(
+              onPressed: () async {
+                final code = settings.exportTransferCode();
+                await Clipboard.setData(ClipboardData(text: code));
+                if (dCtx.mounted) {
+                  Navigator.of(dCtx).pop();
+                }
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Код переноса скопирован! Вставьте его на другом устройстве.',
+                      ),
+                    ),
+                  );
+              },
+              icon: const Icon(Icons.copy_rounded, size: 17),
+              label: const Text('Скопировать мой код'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'Вставьте код MEOW1:…',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                isDense: true,
+              ),
+              style: const TextStyle(fontSize: 11.5),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dCtx).pop(),
+            child: const Text('Закрыть'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final ok = await settings.importTransferCode(controller.text);
+              if (dCtx.mounted) {
+                Navigator.of(dCtx).pop();
+              }
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      ok
+                          ? 'Прогресс и Кото-дом успешно объединены! 🐾'
+                          : 'Не удалось прочитать код — проверьте, что скопирован целиком.',
+                    ),
+                  ),
+                );
+            },
+            child: const Text('Восстановить'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
   }
 
   @override
@@ -353,6 +441,20 @@ class SettingsSheet extends StatelessWidget {
                         ),
                       );
                   },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.sync_alt_rounded),
+                  title: const Text(
+                    'Перенос между устройствами',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Web ↔ APK ↔ iPhone по коду (уровни и Кото-дом)',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _showTransferDialog(context),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,

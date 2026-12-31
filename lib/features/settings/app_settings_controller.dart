@@ -1087,7 +1087,8 @@ class AppSettingsController extends ChangeNotifier {
     return _store.saveSessionsJson(encoded);
   }
 
-  /// Exports portable player progress for safe cross-device cloud sync.
+  /// Exports portable player progress (including full Cat House!) for safe
+  /// cross-device cloud sync and offline Web ↔ Android ↔ iPhone transfer codes.
   Map<String, Object?> exportCloudProgress() => <String, Object?>{
     'completedLevels': _completedLevels.toList(growable: false),
     'bestScores': <String, int>{
@@ -1106,7 +1107,38 @@ class AppSettingsController extends ChangeNotifier {
       for (final e in _bestTimeSecondsBySize.entries) '${e.key}': e.value,
     },
     'hasExpert9Win': _hasExpert9Win,
+    'paws': _paws,
+    'ownedRoomItems': _ownedRoomItems.toList(growable: false),
+    'equippedRoomItems': Map<String, String>.of(_equippedRoomItems),
+    'petMood': _petMood,
+    'profileName': _profileName,
+    'profileFrameId': _profileFrame.name,
   };
+
+  /// Encodes full progress (levels, streaks, paws, all 4 Cat House rooms,
+  /// visitors, layout & flips) into a portable Web ↔ APK transfer code.
+  String exportTransferCode() {
+    final jsonStr = jsonEncode(exportCloudProgress());
+    return 'MEOW1:${base64Url.encode(utf8.encode(jsonStr))}';
+  }
+
+  /// Safely merges progress from a `MEOW1:...` transfer code into this device
+  /// using union/max semantics so no levels or purchased items are ever lost.
+  Future<bool> importTransferCode(String raw) async {
+    final trimmed = raw.trim();
+    if (!trimmed.startsWith('MEOW1:')) return false;
+    try {
+      final b64 = trimmed.substring('MEOW1:'.length).replaceAll(RegExp(r'\s+'), '');
+      final decoded = jsonDecode(utf8.decode(base64Url.decode(b64)));
+      if (decoded is! Map) return false;
+      final incoming = Map<String, Object?>.from(decoded);
+      final merged = _mergeCloudPayloads(exportCloudProgress(), incoming);
+      await _applyMergedPayload(merged);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static Map<String, Object?> _mergeCloudPayloads(
     Map<String, Object?> local,
@@ -1118,6 +1150,24 @@ class AppSettingsController extends ChangeNotifier {
       ...(remote['completedLevels'] as List<dynamic>? ?? const <dynamic>[])
           .whereType<int>(),
     };
+    final owned = <String>{
+      ...CatHouseCatalog.defaultOwned,
+      ...(local['ownedRoomItems'] as List<dynamic>? ?? const <dynamic>[])
+          .whereType<String>(),
+      ...(remote['ownedRoomItems'] as List<dynamic>? ?? const <dynamic>[])
+          .whereType<String>(),
+    };
+    final equipped = <String, String>{...CatHouseCatalog.defaultEquipped};
+    if (local['equippedRoomItems'] is Map) {
+      for (final e in (local['equippedRoomItems'] as Map).entries) {
+        if (e.value is String) equipped['${e.key}'] = e.value as String;
+      }
+    }
+    if (remote['equippedRoomItems'] is Map) {
+      for (final e in (remote['equippedRoomItems'] as Map).entries) {
+        if (e.value is String) equipped['${e.key}'] = e.value as String;
+      }
+    }
     final bestScores = <String, int>{};
     for (final src in <Object?>[local['bestScores'], remote['bestScores']]) {
       if (src is Map) {
@@ -1156,6 +1206,12 @@ class AppSettingsController extends ChangeNotifier {
       return a.compareTo(b) >= 0 ? a : b;
     }
 
+    final remoteName = remote['profileName'] as String?;
+    final localName = local['profileName'] as String?;
+    final pickedName = (remoteName != null && remoteName.trim().isNotEmpty)
+        ? remoteName.trim()
+        : localName;
+
     return <String, Object?>{
       'completedLevels': completed.toList(growable: false),
       'bestScores': bestScores,
@@ -1171,7 +1227,95 @@ class AppSettingsController extends ChangeNotifier {
       'bestTimes': bestTimes,
       'hasExpert9Win': (local['hasExpert9Win'] == true) ||
           (remote['hasExpert9Win'] == true),
+      'paws': maxInt('paws'),
+      'ownedRoomItems': owned.toList(growable: false),
+      'equippedRoomItems': equipped,
+      'petMood': maxInt('petMood').clamp(0, 100),
+      'profileName': ?pickedName,
+      if (remote['profileFrameId'] is String)
+        'profileFrameId': remote['profileFrameId']
+      else if (local['profileFrameId'] is String)
+        'profileFrameId': local['profileFrameId'],
     };
+  }
+
+  Future<void> _applyMergedPayload(Map<String, Object?> merged) async {
+    _completedLevels
+      ..clear()
+      ..addAll(
+        (merged['completedLevels'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<int>(),
+      );
+    _bestScores.clear();
+    final bs = merged['bestScores'];
+    if (bs is Map) {
+      for (final e in bs.entries) {
+        final k = int.tryParse('${e.key}');
+        final v = e.value;
+        if (k != null && v is int) _bestScores[k] = v;
+      }
+    }
+    _bestTimeSecondsBySize.clear();
+    final bt = merged['bestTimes'];
+    if (bt is Map) {
+      for (final e in bt.entries) {
+        final k = int.tryParse('${e.key}');
+        final v = e.value;
+        if (k != null && v is int) _bestTimeSecondsBySize[k] = v;
+      }
+    }
+    _totalScore = merged['totalScore'] as int? ?? _totalScore;
+    _lastLevelId = merged['lastLevelId'] as int? ?? _lastLevelId;
+    _dailyStreak = merged['dailyStreak'] as int? ?? _dailyStreak;
+    _bestStreak = merged['bestStreak'] as int? ?? _bestStreak;
+    _lastPlayedDate = merged['lastPlayedDate'] as String? ?? _lastPlayedDate;
+    _lastDailyDate = merged['lastDailyDate'] as String? ?? _lastDailyDate;
+    _streakFreezes = merged['streakFreezes'] as int? ?? _streakFreezes;
+    _flawlessWins = merged['flawlessWins'] as int? ?? _flawlessWins;
+    _totalPetsPlaced = merged['totalPetsPlaced'] as int? ?? _totalPetsPlaced;
+    _hasExpert9Win = merged['hasExpert9Win'] == true;
+    _paws = merged['paws'] as int? ?? _paws;
+    _petMood = (merged['petMood'] as int? ?? _petMood).clamp(0, 100);
+    if (merged['ownedRoomItems'] is List) {
+      _ownedRoomItems
+        ..clear()
+        ..addAll(CatHouseCatalog.defaultOwned)
+        ..addAll((merged['ownedRoomItems'] as List).whereType<String>());
+    }
+    if (merged['equippedRoomItems'] is Map) {
+      _equippedRoomItems
+        ..clear()
+        ..addAll(CatHouseCatalog.defaultEquipped);
+      for (final e in (merged['equippedRoomItems'] as Map).entries) {
+        if (e.value is String) {
+          _equippedRoomItems['${e.key}'] = e.value as String;
+        }
+      }
+    }
+    var profileChanged = false;
+    final pn = merged['profileName'] as String?;
+    if (pn != null && pn.trim().isNotEmpty) {
+      _profileName = pn.trim();
+      profileChanged = true;
+    }
+    final pf = merged['profileFrameId'] as String?;
+    if (pf != null && pf.isNotEmpty) {
+      _profileFrame = AvatarFrame.byName(pf);
+      profileChanged = true;
+    }
+    if (profileChanged) {
+      await _store.saveProfile(
+        profileName: _profileName,
+        profileAvatarSkinId: _profileAvatarSkinId,
+        profileAvatarB64: _profileAvatarBytes != null
+            ? base64Encode(_profileAvatarBytes!)
+            : null,
+        profileFrameId: _profileFrame.name,
+      );
+    }
+    notifyListeners();
+    await _saveProgressSnapshot();
+    await _persistCatHouse();
   }
 
   /// Syncs progress with Supabase cloud backup using safe union/max merge.
@@ -1183,43 +1327,7 @@ class AppSettingsController extends ChangeNotifier {
         merge: _mergeCloudPayloads,
       );
       if (merged == null) return false;
-
-      _completedLevels
-        ..clear()
-        ..addAll(
-          (merged['completedLevels'] as List<dynamic>? ?? const <dynamic>[])
-              .whereType<int>(),
-        );
-      _bestScores.clear();
-      final bs = merged['bestScores'];
-      if (bs is Map) {
-        for (final e in bs.entries) {
-          final k = int.tryParse('${e.key}');
-          final v = e.value;
-          if (k != null && v is int) _bestScores[k] = v;
-        }
-      }
-      _bestTimeSecondsBySize.clear();
-      final bt = merged['bestTimes'];
-      if (bt is Map) {
-        for (final e in bt.entries) {
-          final k = int.tryParse('${e.key}');
-          final v = e.value;
-          if (k != null && v is int) _bestTimeSecondsBySize[k] = v;
-        }
-      }
-      _totalScore = merged['totalScore'] as int? ?? _totalScore;
-      _lastLevelId = merged['lastLevelId'] as int? ?? _lastLevelId;
-      _dailyStreak = merged['dailyStreak'] as int? ?? _dailyStreak;
-      _bestStreak = merged['bestStreak'] as int? ?? _bestStreak;
-      _lastPlayedDate = merged['lastPlayedDate'] as String? ?? _lastPlayedDate;
-      _lastDailyDate = merged['lastDailyDate'] as String? ?? _lastDailyDate;
-      _streakFreezes = merged['streakFreezes'] as int? ?? _streakFreezes;
-      _flawlessWins = merged['flawlessWins'] as int? ?? _flawlessWins;
-      _totalPetsPlaced = merged['totalPetsPlaced'] as int? ?? _totalPetsPlaced;
-      _hasExpert9Win = merged['hasExpert9Win'] == true;
-      notifyListeners();
-      await _saveProgressSnapshot();
+      await _applyMergedPayload(merged);
       return true;
     } catch (_) {
       return false;
