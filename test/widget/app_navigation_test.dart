@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:meowdoku/app/theme/app_theme.dart';
+import 'package:meowdoku/core/auth/account_service.dart';
 import 'package:meowdoku/core/storage/app_progress_store.dart';
 import 'package:meowdoku/features/game/domain/domain.dart';
 import 'package:meowdoku/features/game/presentation/game_screen.dart';
@@ -267,5 +268,25 @@ void main() {
     // Invalid code safely rejected without mutating state.
     expect(await apkDevice.importTransferCode('BROKEN:123'), isFalse);
     apkDevice.dispose();
+  });
+
+  test('AccountService resolves logins and emails cleanly', () {
+    expect(AccountService.resolveEmail('sabure'), 'sabure@meowdoku.app');
+    expect(AccountService.resolveEmail(' Sabure_01 '), 'sabure_01@meowdoku.app');
+    expect(AccountService.resolveEmail('ab'), isNull);
+    expect(AccountService.resolveEmail('bad login!'), isNull);
+    expect(
+      AccountService.resolveEmail('Player@Gmail.COM'),
+      'player@gmail.com',
+    );
+    expect(AccountService.resolveEmail('not-an@email'), isNull);
+    expect(
+      AccountService.formatDisplayLogin('sabure@meowdoku.app'),
+      'sabure',
+    );
+    expect(
+      AccountService.formatDisplayLogin('real@gmail.com'),
+      'real@gmail.com',
+    );
   });
 }

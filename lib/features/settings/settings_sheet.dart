@@ -6,6 +6,7 @@ import '../../core/update/app_update_service.dart';
 import '../../core/update/update_dialog.dart';
 import '../game/presentation/tutorial_dialog.dart';
 import '../pets/pet_collection_sheet.dart';
+import 'account_sheet.dart';
 import 'app_settings_controller.dart';
 import 'theme_editor_sheet.dart';
 
@@ -416,41 +417,44 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.cloud_sync_rounded),
+                  leading: Icon(
+                    settings.accountSnapshot.isLinked
+                        ? Icons.verified_user_rounded
+                        : Icons.manage_accounts_rounded,
+                    color: settings.accountSnapshot.isLinked
+                        ? const Color(0xFF4C9A6A)
+                        : null,
+                  ),
                   title: const Text(
-                    'Облачное сохранение',
+                    'Единый аккаунт и облако',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: const Text(
-                    'Сохранить и объединить прогресс в облаке',
-                    style: TextStyle(fontSize: 12),
+                  subtitle: Text(
+                    settings.accountSnapshot.isLinked
+                        ? 'Подключён: ${settings.accountSnapshot.displayLogin}'
+                        : 'Один ID, друзья и лидерборд на всех устройствах',
+                    style: const TextStyle(fontSize: 12),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final ok = await settings.syncWithCloud();
-                    messenger
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            ok
-                                ? 'Прогресс синхронизирован с облаком ☁️'
-                                : 'Облако сейчас недоступно — локальный прогресс сохранён.',
-                          ),
-                        ),
-                      );
+                  onTap: () {
+                    final navContext = Navigator.of(context).context;
+                    Navigator.of(context).pop();
+                    AccountSheet.show(
+                      navContext,
+                      settings,
+                      onOpenTransferCode: () => _showTransferDialog(navContext),
+                    );
                   },
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.sync_alt_rounded),
                   title: const Text(
-                    'Перенос между устройствами',
+                    'Резервный код (офлайн)',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
-                    'Web ↔ APK ↔ iPhone по коду (уровни и Кото-дом)',
+                    'Копия уровней и Кото-дома без привязки аккаунта',
                     style: TextStyle(fontSize: 12),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),

@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 import 'package:flutter/foundation.dart';
 
 import '../../app/theme/app_color_theme.dart';
+import '../../core/auth/account_service.dart';
 import '../../core/pets/pet_skin.dart';
 import '../../core/storage/app_progress_store.dart';
 import '../../core/storage/cloud_sync_service.dart';
@@ -75,6 +76,10 @@ class AppSettingsController extends ChangeNotifier {
        _activityCounts = Map<String, int>.from(initial.activityCounts);
 
   final AppProgressStore _store;
+
+  int _accountRevision = 0;
+  int get accountRevision => _accountRevision;
+  AccountSnapshot get accountSnapshot => AccountService.current();
 
   final Set<int> _completedLevels;
   final Map<int, int> _bestScores;
@@ -1332,6 +1337,50 @@ class AppSettingsController extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Links a login/email + password to the CURRENT anonymous user so the exact
+  /// same `auth.uid()`, friend code, friends list, leaderboard row & Cat House
+  /// are shared across Android APK, iPhone PWA, and Web.
+  Future<AccountResult> linkAccount({
+    required String loginOrEmail,
+    required String password,
+  }) async {
+    final res = await AccountService.linkCurrentUser(
+      loginOrEmail: loginOrEmail,
+      password: password,
+    );
+    if (res.ok) {
+      await syncWithCloud();
+      _accountRevision++;
+      notifyListeners();
+    }
+    return res;
+  }
+
+  /// Signs into an existing permanent account so this device joins the exact
+  /// same profile (`MEOW-XXXX`), friends list, and leaderboard entry, then
+  /// safely merges any local progress into `user_progress`.
+  Future<AccountResult> signInAccount({
+    required String loginOrEmail,
+    required String password,
+  }) async {
+    final res = await AccountService.signInExisting(
+      loginOrEmail: loginOrEmail,
+      password: password,
+    );
+    if (res.ok) {
+      await syncWithCloud();
+      _accountRevision++;
+      notifyListeners();
+    }
+    return res;
+  }
+
+  Future<void> signOutAccount() async {
+    await AccountService.signOut();
+    _accountRevision++;
+    notifyListeners();
   }
 
   Future<void> resetProgress() async {

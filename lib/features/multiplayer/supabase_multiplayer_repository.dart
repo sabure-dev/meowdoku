@@ -77,15 +77,30 @@ class SupabaseMultiplayerRepository implements MultiplayerRepository {
           .single();
       _me = PlayerProfileSummary.fromMap(inserted, currentUserId: uid);
     } else {
+      // Never let a freshly opened device overwrite an existing permanent
+      // account's nickname or higher leaderboard score/streak!
+      final existingNick = (existing['nickname'] as String? ?? '').trim();
+      final mergedNick = (nickname.trim().isEmpty || nickname.trim() == 'Игрок') &&
+              existingNick.isNotEmpty
+          ? existingNick
+          : nickname;
+      final existingScore = (existing['total_score'] as num?)?.toInt() ?? 0;
+      final existingCompleted =
+          (existing['completed_count'] as num?)?.toInt() ?? 0;
+      final existingStreak = (existing['daily_streak'] as num?)?.toInt() ?? 0;
+      final mergedScore = max(existingScore, totalScore);
+      final mergedCompleted = max(existingCompleted, completedCount);
+      final mergedStreak = max(existingStreak, dailyStreak);
+
       final updated = await _client
           .from('profiles')
           .update(<String, Object?>{
-            'nickname': nickname,
+            'nickname': mergedNick,
             'avatar_skin_id': avatarSkinId,
             'frame_id': frameId,
-            'total_score': totalScore,
-            'completed_count': completedCount,
-            'daily_streak': dailyStreak,
+            'total_score': mergedScore,
+            'completed_count': mergedCompleted,
+            'daily_streak': mergedStreak,
             'updated_at': DateTime.now().toIso8601String(),
           })
           .eq('id', uid)

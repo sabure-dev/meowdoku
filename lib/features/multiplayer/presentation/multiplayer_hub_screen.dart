@@ -9,6 +9,7 @@ import '../../cat_house/cat_house_screen.dart';
 import '../../cat_house/send_gift_sheet.dart';
 import '../../game/domain/domain.dart';
 import '../../profile/avatar_frame.dart';
+import '../../settings/account_sheet.dart';
 import '../../settings/app_settings_controller.dart';
 import '../models/mp_models.dart';
 import '../multiplayer_repository.dart';
@@ -48,6 +49,7 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
   late int _selectedCampaignLevelId;
   String? _statusMessage;
 
+  int _lastAccountRevision = 0;
   PlayerProfileSummary? _me;
   List<FriendRelation> _relations = const <FriendRelation>[];
   List<PlayerProfileSummary> _leaderboard = const <PlayerProfileSummary>[];
@@ -56,11 +58,24 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
   void initState() {
     super.initState();
     _selectedCampaignLevelId = widget.settings.lastLevelId;
+    _lastAccountRevision = widget.settings.accountRevision;
+    widget.settings.addListener(_onSettingsChanged);
     _init();
+  }
+
+  void _onSettingsChanged() {
+    if (widget.settings.accountRevision != _lastAccountRevision) {
+      _lastAccountRevision = widget.settings.accountRevision;
+      if (mounted) {
+        setState(() => _loading = true);
+        _init();
+      }
+    }
   }
 
   @override
   void dispose() {
+    widget.settings.removeListener(_onSettingsChanged);
     _roomCodeController.dispose();
     _friendCodeController.dispose();
     super.dispose();
@@ -272,7 +287,51 @@ class _MultiplayerHubScreenState extends State<MultiplayerHubScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 42),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: theme.surface,
+                              shape: BoxShape.circle,
+                              boxShadow: AppTheme.softShadow,
+                            ),
+                            child: IconButton(
+                              tooltip: 'Единый аккаунт',
+                              onPressed: () =>
+                                  AccountSheet.show(context, widget.settings),
+                              icon: Icon(
+                                widget.settings.accountSnapshot.isLinked
+                                    ? Icons.verified_user_rounded
+                                    : Icons.manage_accounts_rounded,
+                                color: widget.settings.accountSnapshot.isLinked
+                                    ? const Color(0xFF4C9A6A)
+                                    : AppColors.iconPrimary,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                          if (!widget.settings.accountSnapshot.isLinked)
+                            Positioned(
+                              right: 2,
+                              top: 2,
+                              child: Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: theme.accent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: theme.surface,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
