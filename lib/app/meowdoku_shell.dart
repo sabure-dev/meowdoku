@@ -211,7 +211,11 @@ class _MeowdokuShellState extends State<MeowdokuShell>
       listenable: _settings,
       builder: (context, _) {
         final theme = _settings.activeTheme;
-        return MaterialApp(
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerUp: (_) =>
+              _feedback.ensureMusicPlaying(fromUserGesture: true),
+          child: MaterialApp(
           title: 'Meowdoku',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.build(theme),
@@ -297,6 +301,7 @@ class _MeowdokuShellState extends State<MeowdokuShell>
               );
             },
           ),
+        ),
         );
       },
     );

@@ -16,6 +16,7 @@ class FeedbackService {
   bool _bgmStarted = false;
   bool _bgmStarting = false;
   bool _bgmPausedByLifecycle = false;
+  bool _hasUserGesture = !kIsWeb;
   bool _disposed = false;
 
   static final AudioContext _sfxAudioContext = AudioContext(
@@ -83,19 +84,25 @@ class FeedbackService {
     }
   }
 
-  /// Starts looping background music once (safe to call on first user tap).
-  Future<void> ensureMusicPlaying() async {
+  /// Starts looping background music once. On Web, browsers block autoplay
+  /// before the first user interaction, so wait until a tap/click occurs
+  /// instead of latching `_bgmStarted = true` silently.
+  Future<void> ensureMusicPlaying({bool fromUserGesture = false}) async {
+    if (fromUserGesture) _hasUserGesture = true;
     if (_disposed ||
         !musicEnabled ||
         bgmMode == 'off' ||
         _bgmStarted ||
-        _bgmStarting) {
+        _bgmStarting ||
+        (kIsWeb && !_hasUserGesture)) {
       return;
     }
     _bgmStarting = true;
     try {
       final player = _bgmPlayer ??= AudioPlayer();
-      await player.setAudioContext(_bgmAudioContext);
+      if (!kIsWeb) {
+        await player.setAudioContext(_bgmAudioContext);
+      }
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(musicVolume * 0.65);
       final asset =
@@ -150,7 +157,7 @@ class FeedbackService {
     try {
       final isNew = _sfxPlayer == null;
       final player = _sfxPlayer ??= AudioPlayer();
-      if (isNew) {
+      if (isNew && !kIsWeb) {
         await player.setAudioContext(_sfxAudioContext);
       }
       await player.stop();
@@ -187,7 +194,7 @@ class FeedbackService {
   }
 
   void uiPop() {
-    ensureMusicPlaying();
+    ensureMusicPlaying(fromUserGesture: true);
     _playSfx('sfx_ui.wav', gain: 0.45);
     _vibrate(durationMs: 12);
   }
@@ -201,13 +208,13 @@ class FeedbackService {
       _ => null,
     };
     if (file == null) return;
-    ensureMusicPlaying();
+    ensureMusicPlaying(fromUserGesture: true);
     _playSfx(file, gain: 0.68);
     _vibrate(durationMs: 16);
   }
 
   void tapCross() {
-    ensureMusicPlaying();
+    ensureMusicPlaying(fromUserGesture: true);
     // 55ms cooldown so fast 10x10 swipes feel crisp & velvety instead of rattling!
     final now = DateTime.now();
     if (now.difference(_lastTapSfxAt).inMilliseconds < 55) return;
@@ -233,7 +240,7 @@ class FeedbackService {
   }
 
   void placePetSuccess({int streak = 1, String skinId = 'cat'}) {
-    ensureMusicPlaying();
+    ensureMusicPlaying(fromUserGesture: true);
     final step = ((streak - 1) % 6) + 1;
     final pet = _voiceForSkin(skinId);
     _playSfx('sfx_pet_${pet}_$step.wav', gain: 1.0);
@@ -241,19 +248,19 @@ class FeedbackService {
   }
 
   void mistakeError() {
-    ensureMusicPlaying();
+    ensureMusicPlaying(fromUserGesture: true);
     _playSfx('sfx_error.wav', gain: 0.95);
     _vibrate(durationMs: 90, pattern: const <int>[0, 55, 40, 75]);
   }
 
   void hintRequested() {
-    ensureMusicPlaying();
+    ensureMusicPlaying(fromUserGesture: true);
     _playSfx('sfx_hint.wav', gain: 0.85);
     _vibrate(durationMs: 22);
   }
 
   void levelWon() {
-    ensureMusicPlaying();
+    ensureMusicPlaying(fromUserGesture: true);
     _playSfx('sfx_win.wav', gain: 1.0);
     _vibrate(durationMs: 140, pattern: const <int>[0, 35, 35, 35, 35, 60]);
   }
