@@ -952,9 +952,11 @@ class AppSettingsController extends ChangeNotifier {
       profileFrameId: _profileFrame.name,
     );
     _pushLeaderboardQuietly();
-    // If signed into a permanent account, also mirror avatar photo to cloud!
+    // If signed into a permanent account, push the newly edited profile
+    // (including cleared/changed avatar photo & default skin!) so remote wins
+    // don't roll back the user's change.
     if (accountSnapshot.isLinked) {
-      syncWithCloud();
+      syncWithCloud(preferLocalProfile: true);
     }
   }
 
@@ -1175,8 +1177,9 @@ class AppSettingsController extends ChangeNotifier {
 
   static Map<String, Object?> _mergeCloudPayloads(
     Map<String, Object?> local,
-    Map<String, Object?> remote,
-  ) {
+    Map<String, Object?> remote, {
+    bool preferLocalProfile = false,
+  }) {
     final completed = <int>{
       ...(local['completedLevels'] as List<dynamic>? ?? const <dynamic>[])
           .whereType<int>(),
@@ -1242,6 +1245,9 @@ class AppSettingsController extends ChangeNotifier {
     String pickNonDefault(String key, String defaultValue) {
       final r = (remote[key] as String? ?? '').trim();
       final l = (local[key] as String? ?? '').trim();
+      if (preferLocalProfile) {
+        return l.isNotEmpty ? l : (r.isNotEmpty ? r : defaultValue);
+      }
       if (r.isNotEmpty && r != defaultValue) return r;
       if (l.isNotEmpty && l != defaultValue) return l;
       return r.isNotEmpty ? r : (l.isNotEmpty ? l : defaultValue);
@@ -1249,11 +1255,17 @@ class AppSettingsController extends ChangeNotifier {
 
     final remoteAvatar = remote['profileAvatarB64'] as String?;
     final localAvatar = local['profileAvatarB64'] as String?;
-    final pickedAvatar = (remoteAvatar != null && remoteAvatar.isNotEmpty)
-        ? remoteAvatar
-        : ((localAvatar != null && localAvatar.isNotEmpty)
-              ? localAvatar
-              : null);
+    final String? pickedAvatar;
+    if (preferLocalProfile) {
+      pickedAvatar =
+          (localAvatar != null && localAvatar.isNotEmpty) ? localAvatar : null;
+    } else {
+      pickedAvatar = (remoteAvatar != null && remoteAvatar.isNotEmpty)
+          ? remoteAvatar
+          : ((localAvatar != null && localAvatar.isNotEmpty)
+                ? localAvatar
+                : null);
+    }
 
     return <String, Object?>{
       'completedLevels': completed.toList(growable: false),
@@ -1374,12 +1386,18 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   /// Syncs progress with Supabase cloud backup using safe union/max merge.
-  /// Returns true when sync succeeded.
-  Future<bool> syncWithCloud() async {
+  /// When [preferLocalProfile] is true (after a local profile edit or initial
+  /// account link), the local nickname, avatar skin, frame, and photo win over
+  /// the older remote snapshot instead of being rolled back.
+  Future<bool> syncWithCloud({bool preferLocalProfile = false}) async {
     try {
       final merged = await CloudSyncService.syncProgress(
         localPayload: exportCloudProgress(),
-        merge: _mergeCloudPayloads,
+        merge: (local, remote) => _mergeCloudPayloads(
+          local,
+          remote,
+          preferLocalProfile: preferLocalProfile,
+        ),
       );
       if (merged == null) return false;
       await _applyMergedPayload(merged);
@@ -1401,7 +1419,7 @@ class AppSettingsController extends ChangeNotifier {
       password: password,
     );
     if (res.ok) {
-      await syncWithCloud();
+      await syncWithCloud(preferLocalProfile: true);
       _accountRevision++;
       notifyListeners();
     }
